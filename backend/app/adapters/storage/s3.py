@@ -333,20 +333,19 @@ class S3StorageAdapter(StorageAdapter):
         key: str,
         data: bytes,
         content_type: str = "application/octet-stream",
-        allow_vault_overwrite: bool = False,
     ) -> StorageObjectMetadata:
         """Store raw bytes directly into the specified storage key.
 
-        Protects master-vault immutability: overwriting existing vault objects
-        is strictly forbidden unless allow_vault_overwrite is explicitly True.
+        Direct writes to master-vault keys are prohibited. Master media must be validated
+        and promoted via promote_staging_to_vault to guarantee checksum verification and
+        atomic create-if-absent immutability.
         """
-        if key.startswith(VAULT_PREFIX) and not allow_vault_overwrite:
-            existing = await self.head_object(key)
-            if existing is not None:
-                raise StorageImmutableObjectError(
-                    f"Master vault object is immutable and cannot be overwritten: {key}",
-                    details={"key": key, "existing_size": existing.content_length},
-                )
+        if key.startswith(VAULT_PREFIX):
+            raise StorageImmutableObjectError(
+                f"Direct write to master vault via put_object is prohibited: {key}. "
+                "Master media must be validated and promoted via promote_staging_to_vault.",
+                details={"key": key},
+            )
 
         canonical_uri = self._get_canonical_uri(key)
         extra_headers = {"content-type": content_type}
@@ -380,13 +379,12 @@ class S3StorageAdapter(StorageAdapter):
                 f"Storage connection error during PUT: {exc}", details={"key": key}
             ) from exc
 
-    async def delete_object(self, key: str, allow_vault_delete: bool = False) -> bool:
+    async def delete_object(self, key: str) -> bool:
         """Delete an object by key.
 
-        Protects master-vault immutability: deleting master-vault objects
-        is strictly forbidden unless allow_vault_delete is explicitly True.
+        Master-vault objects are strictly immutable and cannot be deleted through this adapter.
         """
-        if key.startswith(VAULT_PREFIX) and not allow_vault_delete:
+        if key.startswith(VAULT_PREFIX):
             raise StorageImmutableObjectError(
                 f"Master vault object is immutable and cannot be deleted: {key}",
                 details={"key": key},
@@ -411,6 +409,58 @@ class S3StorageAdapter(StorageAdapter):
                 f"Storage connection error during DELETE: {exc}", details={"key": key}
             ) from exc
 
+    async def _atomic_put_vault_object(
+        self,
+        key: str,
+        data: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> StorageObjectMetadata:
+        """Store raw bytes into master-vault with atomic create-if-absent conditional semantics.
+
+        Uses HTTP/S3 conditional write header If-None-Match: * to ensure that concurrent
+        promotions or duplicate writes cannot overwrite an existing master-vault object.
+        Precondition failures (HTTP 412) or conflicts (HTTP 409) fail closed as StorageImmutableObjectError.
+        """
+        canonical_uri = self._get_canonical_uri(key)
+        extra_headers = {
+            "content-type": content_type,
+            "if-none-match": "*",
+        }
+        headers = self._sign_headers(
+            "PUT", canonical_uri, payload=data, extra_headers=extra_headers
+        )
+        url = f"{self.endpoint_url}{canonical_uri}"
+
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                resp = await client.put(url, content=data, headers=headers)
+                if resp.status_code in (412, 409):
+                    raise StorageImmutableObjectError(
+                        f"Master vault object already exists at {key} and cannot be overwritten (conditional write conflict).",
+                        details={"key": key, "status": resp.status_code},
+                    )
+                if resp.status_code not in (200, 201):
+                    raise StorageError(
+                        f"PUT vault object failed with status {resp.status_code}: {resp.text}",
+                        details={"status": resp.status_code, "key": key},
+                    )
+
+                etag = resp.headers.get("etag", "").strip('"')
+                sha256_hash = hashlib.sha256(data).hexdigest()
+
+                return StorageObjectMetadata(
+                    key=key,
+                    content_length=len(data),
+                    content_type=content_type,
+                    etag=etag,
+                    last_modified=datetime.now(UTC),
+                    sha256_checksum=sha256_hash,
+                )
+        except httpx.RequestError as exc:
+            raise StorageError(
+                f"Storage connection error during PUT vault object: {exc}", details={"key": key}
+            ) from exc
+
     async def promote_staging_to_vault(
         self,
         staging_key: str,
@@ -419,16 +469,34 @@ class S3StorageAdapter(StorageAdapter):
     ) -> StorageObjectMetadata:
         """Promote validated staging upload to master vault and purge staging file.
 
-        Verifies whole-file SHA-256 integrity hash prior to vault placement.
-        Guarantees that existing master-vault objects cannot be silently overwritten
-        (duplicate promotion or collision detection).
-        Fails closed with StorageIntegrityError if checksum mismatches.
-        Fails closed with StorageImmutableObjectError if target vault object already exists.
+        Guarantees master media immutability:
+        1. Fast-path check: immediately checks if vault_key exists.
+        2. Whole-file SHA-256 verification: staging content must match expected_sha256.
+        3. Atomic create-if-absent: issues conditional PUT (If-None-Match: *) to eliminate
+           check-then-write race conditions.
+        4. Fails closed with StorageIntegrityError if checksum mismatches.
+        5. Fails closed with StorageImmutableObjectError if target vault object already exists.
+        6. Purges staging object only upon confirmed atomic placement.
         """
-        # 1. Download from staging to verify integrity
+        if not vault_key.startswith(VAULT_PREFIX):
+            raise ValueError(f"Target vault key must start with {VAULT_PREFIX}: {vault_key}")
+
+        # 1. Early collision check (fast path)
+        existing_vault = await self.head_object(vault_key)
+        if existing_vault is not None:
+            raise StorageImmutableObjectError(
+                f"Master vault object already exists at {vault_key} and cannot be overwritten (duplicate promotion).",
+                details={
+                    "vault_key": vault_key,
+                    "staging_key": staging_key,
+                    "existing_size": existing_vault.content_length,
+                },
+            )
+
+        # 2. Download from staging to verify integrity
         staging_obj = await self.get_object(staging_key)
 
-        # 2. Verify whole-file SHA-256 digest
+        # 3. Verify whole-file SHA-256 digest
         actual_sha256 = (
             staging_obj.metadata.sha256_checksum or hashlib.sha256(staging_obj.content).hexdigest()
         )
@@ -445,24 +513,11 @@ class S3StorageAdapter(StorageAdapter):
                     },
                 )
 
-        # 3. Check for existing vault object (collision / duplicate promotion prevention)
-        existing_vault = await self.head_object(vault_key)
-        if existing_vault is not None:
-            raise StorageImmutableObjectError(
-                f"Master vault object already exists at {vault_key} and cannot be overwritten (duplicate promotion).",
-                details={
-                    "vault_key": vault_key,
-                    "staging_key": staging_key,
-                    "existing_size": existing_vault.content_length,
-                },
-            )
-
-        # 4. Write to master-vault
-        vault_meta = await self.put_object(
+        # 4. Atomic conditional write to master-vault (eliminates check-then-write race)
+        vault_meta = await self._atomic_put_vault_object(
             key=vault_key,
             data=staging_obj.content,
             content_type=staging_obj.metadata.content_type,
-            allow_vault_overwrite=False,
         )
 
         # 5. Purge staging object

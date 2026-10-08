@@ -7,6 +7,7 @@ Verifies end-to-end S3-compatible object storage operations:
 4. Staging-to-Vault promotion with SHA-256 verification and staging cleanup.
 """
 
+import asyncio
 import hashlib
 import uuid
 
@@ -22,6 +23,18 @@ from app.adapters.storage import (
     build_vault_key,
 )
 from app.core.config import get_settings
+
+
+async def _raw_test_cleanup_key(adapter: S3StorageAdapter, key: str) -> None:
+    """Direct low-level HTTP DELETE for test harness teardown only, bypassing application adapter."""
+    canonical_uri = adapter._get_canonical_uri(key)
+    headers = adapter._sign_headers("DELETE", canonical_uri)
+    url = f"{adapter.endpoint_url}{canonical_uri}"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.delete(url, headers=headers)
+    except httpx.RequestError:
+        pass
 
 
 @pytest.fixture
@@ -189,7 +202,7 @@ async def test_live_staging_to_vault_promotion(live_storage_adapter: S3StorageAd
                 expected_sha256=sha256,
             )
 
-        # 6. Direct overwrite of existing vault object is blocked
+        # 6. Direct overwrite of existing vault object via put_object is blocked
         with pytest.raises(StorageImmutableObjectError):
             await live_storage_adapter.put_object(
                 key=vault_key,
@@ -201,10 +214,122 @@ async def test_live_staging_to_vault_promotion(live_storage_adapter: S3StorageAd
         with pytest.raises(StorageImmutableObjectError):
             live_storage_adapter.generate_presigned_put_url(key=vault_key)
 
-        # 8. Deletion of vault object without explicit override is blocked
+        # 8. Deletion of vault object is strictly blocked
         with pytest.raises(StorageImmutableObjectError):
             await live_storage_adapter.delete_object(vault_key)
 
+        # 9. Invariant: Existing vault object preserved completely after all rejected attempts
+        persisted_obj = await live_storage_adapter.get_object(vault_key)
+        assert persisted_obj.content == video_bytes
+        assert persisted_obj.metadata.sha256_checksum == sha256
+
     finally:
         await live_storage_adapter.delete_object(staging_key)
-        await live_storage_adapter.delete_object(vault_key, allow_vault_delete=True)
+        await _raw_test_cleanup_key(live_storage_adapter, vault_key)
+
+
+@pytest.mark.asyncio
+async def test_live_concurrent_duplicate_promotions_identical_content(
+    live_storage_adapter: S3StorageAdapter,
+) -> None:
+    """Adversarial Invariant: Concurrent promotions of identical content must not race or overwrite.
+
+    Simulates multiple parallel workers simultaneously promoting the same asset.
+    Exactly one must succeed; the other must receive StorageImmutableObjectError
+    via atomic conditional write (If-None-Match: *) rejection.
+    """
+    artisan_id = uuid.uuid4()
+    content = b"Artisanal bronze casting technique recording."
+    sha256 = hashlib.sha256(content).hexdigest()
+    vault_key = build_vault_key(artisan_id, sha256, ext="mp4")
+
+    staging_1 = build_staging_key(artisan_id, "upload_worker_1.mp4")
+    staging_2 = build_staging_key(artisan_id, "upload_worker_2.mp4")
+
+    try:
+        # Upload both staging objects
+        await live_storage_adapter.put_object(staging_1, content, "video/mp4")
+        await live_storage_adapter.put_object(staging_2, content, "video/mp4")
+
+        # Execute concurrent promotions
+        results = await asyncio.gather(
+            live_storage_adapter.promote_staging_to_vault(
+                staging_1, vault_key, expected_sha256=sha256
+            ),
+            live_storage_adapter.promote_staging_to_vault(
+                staging_2, vault_key, expected_sha256=sha256
+            ),
+            return_exceptions=True,
+        )
+
+        successes = [r for r in results if not isinstance(r, Exception)]
+        failures = [r for r in results if isinstance(r, Exception)]
+
+        # Invariant: Exactly one promotion succeeds
+        assert len(successes) == 1, f"Expected exactly 1 success, got {len(successes)}"
+        assert len(failures) == 1, f"Expected exactly 1 failure, got {len(failures)}"
+        assert isinstance(failures[0], StorageImmutableObjectError)
+
+        # Invariant: Vault object is intact and matches content
+        vault_obj = await live_storage_adapter.get_object(vault_key)
+        assert vault_obj.content == content
+        assert vault_obj.metadata.sha256_checksum == sha256
+
+    finally:
+        await live_storage_adapter.delete_object(staging_1)
+        await live_storage_adapter.delete_object(staging_2)
+        await _raw_test_cleanup_key(live_storage_adapter, vault_key)
+
+
+@pytest.mark.asyncio
+async def test_live_concurrent_different_content_promotions_to_same_vault_key(
+    live_storage_adapter: S3StorageAdapter,
+) -> None:
+    """Adversarial Invariant: Concurrent promotions of different content targeting the same vault key.
+
+    Verifies that an atomic conditional create (If-None-Match: *) prevents race corruption:
+    the losing concurrent write fails closed with StorageImmutableObjectError,
+    and the winner's data is never overwritten or corrupted.
+    """
+    artisan_id = uuid.uuid4()
+    content_a = b"First distinct artisanal video payload."
+    content_b = b"Second distinct artisanal video payload."
+
+    sha_a = hashlib.sha256(content_a).hexdigest()
+    sha_b = hashlib.sha256(content_b).hexdigest()
+
+    # Target key collision scenario
+    vault_key = f"master-vault/{artisan_id}/collision_target.mp4"
+    staging_a = build_staging_key(artisan_id, "artisan_a.mp4")
+    staging_b = build_staging_key(artisan_id, "artisan_b.mp4")
+
+    try:
+        await live_storage_adapter.put_object(staging_a, content_a, "video/mp4")
+        await live_storage_adapter.put_object(staging_b, content_b, "video/mp4")
+
+        # Concurrent promotion race targeting the same vault key
+        results = await asyncio.gather(
+            live_storage_adapter.promote_staging_to_vault(
+                staging_a, vault_key, expected_sha256=sha_a
+            ),
+            live_storage_adapter.promote_staging_to_vault(
+                staging_b, vault_key, expected_sha256=sha_b
+            ),
+            return_exceptions=True,
+        )
+
+        successes = [r for r in results if not isinstance(r, Exception)]
+        failures = [r for r in results if isinstance(r, Exception)]
+
+        assert len(successes) == 1, f"Expected 1 winner, got {len(successes)}"
+        assert len(failures) == 1, f"Expected 1 conflict rejection, got {len(failures)}"
+        assert isinstance(failures[0], StorageImmutableObjectError)
+
+        # Invariant: Target object matches whichever content won; was never corrupted
+        vault_obj = await live_storage_adapter.get_object(vault_key)
+        assert vault_obj.content in (content_a, content_b)
+
+    finally:
+        await live_storage_adapter.delete_object(staging_a)
+        await live_storage_adapter.delete_object(staging_b)
+        await _raw_test_cleanup_key(live_storage_adapter, vault_key)

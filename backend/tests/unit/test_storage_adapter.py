@@ -11,6 +11,7 @@ Validates:
 8. Storage exceptions (StorageIntegrityError, ObjectNotFoundError).
 """
 
+import inspect
 import urllib.parse
 import uuid
 from datetime import UTC, datetime
@@ -555,7 +556,7 @@ def test_vault_immutability_prohibits_presigned_put(storage_adapter: S3StorageAd
 
 
 @pytest.mark.asyncio
-async def test_vault_immutability_prohibits_deletion_without_override(
+async def test_vault_immutability_prohibits_deletion(
     storage_adapter: S3StorageAdapter,
 ) -> None:
     """Architectural Invariant: Master vault objects cannot be deleted by ordinary operations."""
@@ -568,36 +569,67 @@ async def test_vault_immutability_prohibits_deletion_without_override(
 
 
 @pytest.mark.asyncio
-async def test_vault_immutability_prohibits_direct_overwrite_if_exists(
+async def test_vault_immutability_prohibits_direct_put(
     storage_adapter: S3StorageAdapter,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Architectural Invariant: Overwriting an existing master-vault object is prohibited."""
+    """Architectural Invariant: Direct write to master-vault via put_object is strictly prohibited."""
     vault_key = "master-vault/artisan_123/master.mp4"
-    existing_meta = StorageObjectMetadata(
-        key=vault_key,
-        content_length=1024,
-        content_type="video/mp4",
-        etag="etag123",
-    )
-    monkeypatch.setattr(storage_adapter, "head_object", AsyncMock(return_value=existing_meta))
-
     with pytest.raises(
-        StorageImmutableObjectError, match="immutable and cannot be overwritten"
+        StorageImmutableObjectError,
+        match="Direct write to master vault via put_object is prohibited",
     ) as exc_info:
-        await storage_adapter.put_object(key=vault_key, data=b"new data")
+        await storage_adapter.put_object(key=vault_key, data=b"raw payload")
     assert exc_info.value.details["key"] == vault_key
-    assert exc_info.value.details["existing_size"] == 1024
+
+
+def test_immutability_has_no_public_method_bypass_arguments(
+    storage_adapter: S3StorageAdapter,
+) -> None:
+    """Architectural Invariant: Ordinary storage callers cannot bypass vault protections via flags."""
+    put_params = inspect.signature(storage_adapter.put_object).parameters
+    delete_params = inspect.signature(storage_adapter.delete_object).parameters
+
+    assert "allow_vault_overwrite" not in put_params
+    assert "allow_vault_delete" not in delete_params
 
 
 @pytest.mark.asyncio
-async def test_promote_staging_to_vault_prohibits_duplicate_promotion(
+async def test_promote_staging_to_vault_fast_path_duplicate_detection(
     storage_adapter: S3StorageAdapter,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Architectural Invariant: Staging-to-vault promotion cannot overwrite existing master object."""
+    """Architectural Invariant: Staging-to-vault promotion early-rejects existing vault objects."""
     staging_key = "staging/artisan_123/clip.mp4"
     sha = "c" * 64
+    vault_key = f"master-vault/artisan_123/{sha}.mp4"
+    content = b"Artisanal video data"
+
+    existing_vault_meta = StorageObjectMetadata(
+        key=vault_key,
+        content_length=len(content),
+        content_type="video/mp4",
+        etag="vault_etag",
+    )
+
+    monkeypatch.setattr(storage_adapter, "head_object", AsyncMock(return_value=existing_vault_meta))
+
+    with pytest.raises(StorageImmutableObjectError, match="already exists") as exc_info:
+        await storage_adapter.promote_staging_to_vault(
+            staging_key=staging_key,
+            vault_key=vault_key,
+            expected_sha256=sha,
+        )
+    assert exc_info.value.details["vault_key"] == vault_key
+
+
+@pytest.mark.asyncio
+async def test_promote_staging_to_vault_atomic_conditional_write_precondition_failed_412(
+    storage_adapter: S3StorageAdapter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Architectural Invariant: Race-safe conditional PUT failure (HTTP 412) raises StorageImmutableObjectError."""
+    staging_key = "staging/artisan_123/clip.mp4"
+    sha = "d" * 64
     vault_key = f"master-vault/artisan_123/{sha}.mp4"
     content = b"Artisanal video data"
 
@@ -610,21 +642,77 @@ async def test_promote_staging_to_vault_prohibits_duplicate_promotion(
         ),
         content=content,
     )
-    existing_vault_meta = StorageObjectMetadata(
-        key=vault_key,
-        content_length=len(content),
-        content_type="video/mp4",
-        etag="vault_etag",
+
+    # Fast path check returns None (simulating race window where object did not yet exist)
+    monkeypatch.setattr(storage_adapter, "head_object", AsyncMock(return_value=None))
+    monkeypatch.setattr(storage_adapter, "get_object", AsyncMock(return_value=staging_obj))
+
+    # _atomic_put_vault_object raises StorageImmutableObjectError on 412 Precondition Failed
+    conflict_err = StorageImmutableObjectError(
+        "Master vault object already exists at master-vault/... and cannot be overwritten (conditional write conflict).",
+        details={"key": vault_key, "status": 412},
+    )
+    monkeypatch.setattr(
+        storage_adapter, "_atomic_put_vault_object", AsyncMock(side_effect=conflict_err)
     )
 
-    monkeypatch.setattr(storage_adapter, "get_object", AsyncMock(return_value=staging_obj))
-    monkeypatch.setattr(storage_adapter, "head_object", AsyncMock(return_value=existing_vault_meta))
-
-    with pytest.raises(StorageImmutableObjectError, match="already exists") as exc_info:
+    with pytest.raises(StorageImmutableObjectError, match="conditional write conflict") as exc_info:
         await storage_adapter.promote_staging_to_vault(
             staging_key=staging_key,
             vault_key=vault_key,
             expected_sha256=sha,
         )
-    assert exc_info.value.details["vault_key"] == vault_key
-    assert exc_info.value.details["staging_key"] == staging_key
+    assert exc_info.value.details["status"] == 412
+
+
+@pytest.mark.asyncio
+async def test_promote_staging_to_vault_atomic_conditional_write_conflict_409(
+    storage_adapter: S3StorageAdapter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Architectural Invariant: S3 conditional conflict (HTTP 409) raises StorageImmutableObjectError."""
+    staging_key = "staging/artisan_123/clip.mp4"
+    sha = "e" * 64
+    vault_key = f"master-vault/artisan_123/{sha}.mp4"
+    content = b"Artisanal video data"
+
+    staging_obj = StorageObject(
+        metadata=StorageObjectMetadata(
+            key=staging_key,
+            content_length=len(content),
+            content_type="video/mp4",
+            sha256_checksum=sha,
+        ),
+        content=content,
+    )
+
+    monkeypatch.setattr(storage_adapter, "head_object", AsyncMock(return_value=None))
+    monkeypatch.setattr(storage_adapter, "get_object", AsyncMock(return_value=staging_obj))
+
+    conflict_err = StorageImmutableObjectError(
+        "Master vault object already exists and cannot be overwritten (conditional write conflict).",
+        details={"key": vault_key, "status": 409},
+    )
+    monkeypatch.setattr(
+        storage_adapter, "_atomic_put_vault_object", AsyncMock(side_effect=conflict_err)
+    )
+
+    with pytest.raises(StorageImmutableObjectError, match="conditional write conflict") as exc_info:
+        await storage_adapter.promote_staging_to_vault(
+            staging_key=staging_key,
+            vault_key=vault_key,
+            expected_sha256=sha,
+        )
+    assert exc_info.value.details["status"] == 409
+
+
+@pytest.mark.asyncio
+async def test_promote_staging_to_vault_enforces_vault_prefix(
+    storage_adapter: S3StorageAdapter,
+) -> None:
+    """Architectural Invariant: Target key for promotion must reside under master-vault/."""
+    with pytest.raises(ValueError, match="Target vault key must start with"):
+        await storage_adapter.promote_staging_to_vault(
+            staging_key="staging/123/file.mp4",
+            vault_key="derivatives/123/file.mp4",
+        )
