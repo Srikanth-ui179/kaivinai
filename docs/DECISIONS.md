@@ -460,6 +460,18 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Reversibility**: High.
 - **Status**: ADOPTED
 
+### [IMP-02-01] Typed Configuration Engine & Fail-Fast Validation (Pydantic Settings)
+- **Date**: 2026-10-08
+- **Subsystem**: Core Runtime Primitives (`backend/app/core/config.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the platform configuration engine via Pydantic Settings v2 (`pydantic_settings.BaseSettings`) with model validators enforcing fail-fast boot checks (prohibiting default secrets, debug mode, default credentials, and synchronous database drivers in staging/production).
+- **Rationale**: Realizes Phase 13 Section 17 configuration invariants and Phase 14 Layer 1 requirements with strong type safety, IDE autocompletion, environment variable overrides, `.env` file loading, and zero runtime latency via `@lru_cache` singleton accessor.
+- **Alternatives Considered**: python-decouple, dynaconf, raw os.environ access.
+- **Affected Subsystem**: `backend/app/core/config.py`, `.env.example`, `backend/tests/unit/test_config.py`.
+- **Reversibility**: High.
+- **Status**: ADOPTED
+
+
 
 
 

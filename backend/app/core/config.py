@@ -1,0 +1,111 @@
+"""Authoritative strongly-typed configuration engine for Kaivinai.
+
+Enforces fail-fast validation at startup for database, Redis, S3,
+and authentication secrets across development, test, staging, and production.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+EnvironmentType = Literal["development", "test", "staging", "production"]
+LogLevelType = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+LogFormatType = Literal["json", "text"]
+
+INSECURE_DEFAULT_SECRET = "dev-insecure-secret-key-change-in-production-min-32-chars"
+
+
+class Settings(BaseSettings):
+    """Authoritative platform configuration and secrets."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+    # Application & Environment Metadata
+    ENVIRONMENT: EnvironmentType = "development"
+    PROJECT_NAME: str = "Kaivinai"
+    VERSION: str = "0.1.0"
+    DEBUG: bool = False
+    API_V1_STR: str = "/v1"
+
+    # Security & Authentication Secrets
+    SECRET_KEY: str = INSECURE_DEFAULT_SECRET
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
+
+    # Database Configuration (PostgreSQL 16 + pgvector)
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/kaivinai_dev"
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: float = 30.0
+    DB_ECHO: bool = False
+
+    # Redis Configuration (Celery Broker & Transient State)
+    REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_MAX_CONNECTIONS: int = 20
+
+    # Worker / Celery Settings
+    CELERY_BROKER_URL: str | None = None
+    CELERY_RESULT_BACKEND: str | None = None
+
+    # S3-Compatible Object Storage (MinIO / AWS S3)
+    S3_ENDPOINT_URL: str = "http://localhost:9000"
+    S3_BUCKET_NAME: str = "kaivinai-media"
+    S3_ACCESS_KEY_ID: str = "minioadmin"
+    S3_SECRET_ACCESS_KEY: str = "minioadmin"
+    S3_REGION: str = "us-east-1"
+    S3_USE_SSL: bool = False
+
+    # Observability & Logging
+    LOG_LEVEL: LogLevelType = "INFO"
+    LOG_FORMAT: LogFormatType = "json"
+
+    @model_validator(mode="after")
+    def validate_environment_and_fail_fast(self) -> "Settings":
+        """Enforce fail-fast security constraints and driver requirements."""
+        # Enforce async driver for PostgreSQL
+        if self.DATABASE_URL.startswith("postgresql://"):
+            raise ValueError(
+                "DATABASE_URL must specify an async driver: 'postgresql+asyncpg://...'"
+            )
+
+        # Fall back Celery URLs to REDIS_URL if not explicitly specified
+        if self.CELERY_BROKER_URL is None:
+            self.CELERY_BROKER_URL = self.REDIS_URL
+        if self.CELERY_RESULT_BACKEND is None:
+            self.CELERY_RESULT_BACKEND = self.REDIS_URL
+
+        # Strict fail-fast validations for Staging and Production
+        if self.ENVIRONMENT in ("staging", "production"):
+            if self.DEBUG:
+                raise ValueError(f"DEBUG mode must be False in '{self.ENVIRONMENT}' environment")
+
+            if self.SECRET_KEY == INSECURE_DEFAULT_SECRET or len(self.SECRET_KEY) < 32:
+                raise ValueError(
+                    f"SECRET_KEY must be a secure random string of at least 32 characters in '{self.ENVIRONMENT}'"
+                )
+
+            if self.S3_ACCESS_KEY_ID == "minioadmin" or self.S3_SECRET_ACCESS_KEY == "minioadmin":
+                raise ValueError(
+                    f"Default MinIO credentials are prohibited in '{self.ENVIRONMENT}'"
+                )
+
+            if "postgres:postgres" in self.DATABASE_URL:
+                raise ValueError(
+                    f"Default PostgreSQL credentials (postgres:postgres) are prohibited in '{self.ENVIRONMENT}'"
+                )
+
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached singleton instance of Settings."""
+    return Settings()
