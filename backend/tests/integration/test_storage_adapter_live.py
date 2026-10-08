@@ -16,6 +16,7 @@ import pytest
 from app.adapters.storage import (
     ObjectNotFoundError,
     S3StorageAdapter,
+    StorageImmutableObjectError,
     StorageIntegrityError,
     build_staging_key,
     build_vault_key,
@@ -175,6 +176,35 @@ async def test_live_staging_to_vault_promotion(live_storage_adapter: S3StorageAd
         assert vault_obj.content == video_bytes
         assert await live_storage_adapter.head_object(staging_key) is None
 
+        # 5. Duplicate promotion prevention: re-uploading staging and attempting duplicate promotion fails
+        await live_storage_adapter.put_object(
+            key=staging_key,
+            data=video_bytes,
+            content_type="video/mp4",
+        )
+        with pytest.raises(StorageImmutableObjectError):
+            await live_storage_adapter.promote_staging_to_vault(
+                staging_key=staging_key,
+                vault_key=vault_key,
+                expected_sha256=sha256,
+            )
+
+        # 6. Direct overwrite of existing vault object is blocked
+        with pytest.raises(StorageImmutableObjectError):
+            await live_storage_adapter.put_object(
+                key=vault_key,
+                data=b"Tampered payload",
+                content_type="video/mp4",
+            )
+
+        # 7. Presigned PUT to vault namespace is blocked
+        with pytest.raises(StorageImmutableObjectError):
+            live_storage_adapter.generate_presigned_put_url(key=vault_key)
+
+        # 8. Deletion of vault object without explicit override is blocked
+        with pytest.raises(StorageImmutableObjectError):
+            await live_storage_adapter.delete_object(vault_key)
+
     finally:
         await live_storage_adapter.delete_object(staging_key)
-        await live_storage_adapter.delete_object(vault_key)
+        await live_storage_adapter.delete_object(vault_key, allow_vault_delete=True)

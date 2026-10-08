@@ -6,6 +6,7 @@ from app.adapters.storage import (
     S3StorageAdapter,
     StorageAdapter,
     StorageError,
+    StorageImmutableObjectError,
     StorageObjectMetadata,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "S3StorageAdapter",
     "StorageAdapter",
     "StorageError",
+    "StorageImmutableObjectError",
     "StorageObjectMetadata",
 ]

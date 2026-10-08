@@ -14,6 +14,7 @@ Validates:
 import urllib.parse
 import uuid
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -21,7 +22,11 @@ from app.adapters.storage import (
     ObjectNotFoundError,
     PresignedUrlResult,
     S3StorageAdapter,
+    StorageError,
+    StorageImmutableObjectError,
     StorageIntegrityError,
+    StorageObject,
+    StorageObjectMetadata,
     build_derivative_key,
     build_staging_key,
     build_vault_key,
@@ -533,3 +538,93 @@ def test_storage_exceptions() -> None:
 
     integ_err = StorageIntegrityError("Hash mismatch")
     assert str(integ_err) == "Hash mismatch"
+    assert isinstance(integ_err, StorageError)
+
+    immut_err = StorageImmutableObjectError("Cannot overwrite vault", details={"key": "vault/test"})
+    assert immut_err.message == "Cannot overwrite vault"
+    assert immut_err.details["key"] == "vault/test"
+    assert isinstance(immut_err, StorageError)
+
+
+def test_vault_immutability_prohibits_presigned_put(storage_adapter: S3StorageAdapter) -> None:
+    """Architectural Invariant: Direct client presigned upload to master-vault is prohibited."""
+    vault_key = "master-vault/artisan_123/master.mp4"
+    with pytest.raises(StorageImmutableObjectError, match="prohibited") as exc_info:
+        storage_adapter.generate_presigned_put_url(key=vault_key)
+    assert exc_info.value.details["key"] == vault_key
+
+
+@pytest.mark.asyncio
+async def test_vault_immutability_prohibits_deletion_without_override(
+    storage_adapter: S3StorageAdapter,
+) -> None:
+    """Architectural Invariant: Master vault objects cannot be deleted by ordinary operations."""
+    vault_key = "master-vault/artisan_123/master.mp4"
+    with pytest.raises(
+        StorageImmutableObjectError, match="immutable and cannot be deleted"
+    ) as exc_info:
+        await storage_adapter.delete_object(key=vault_key)
+    assert exc_info.value.details["key"] == vault_key
+
+
+@pytest.mark.asyncio
+async def test_vault_immutability_prohibits_direct_overwrite_if_exists(
+    storage_adapter: S3StorageAdapter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Architectural Invariant: Overwriting an existing master-vault object is prohibited."""
+    vault_key = "master-vault/artisan_123/master.mp4"
+    existing_meta = StorageObjectMetadata(
+        key=vault_key,
+        content_length=1024,
+        content_type="video/mp4",
+        etag="etag123",
+    )
+    monkeypatch.setattr(storage_adapter, "head_object", AsyncMock(return_value=existing_meta))
+
+    with pytest.raises(
+        StorageImmutableObjectError, match="immutable and cannot be overwritten"
+    ) as exc_info:
+        await storage_adapter.put_object(key=vault_key, data=b"new data")
+    assert exc_info.value.details["key"] == vault_key
+    assert exc_info.value.details["existing_size"] == 1024
+
+
+@pytest.mark.asyncio
+async def test_promote_staging_to_vault_prohibits_duplicate_promotion(
+    storage_adapter: S3StorageAdapter,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Architectural Invariant: Staging-to-vault promotion cannot overwrite existing master object."""
+    staging_key = "staging/artisan_123/clip.mp4"
+    sha = "c" * 64
+    vault_key = f"master-vault/artisan_123/{sha}.mp4"
+    content = b"Artisanal video data"
+
+    staging_obj = StorageObject(
+        metadata=StorageObjectMetadata(
+            key=staging_key,
+            content_length=len(content),
+            content_type="video/mp4",
+            sha256_checksum=sha,
+        ),
+        content=content,
+    )
+    existing_vault_meta = StorageObjectMetadata(
+        key=vault_key,
+        content_length=len(content),
+        content_type="video/mp4",
+        etag="vault_etag",
+    )
+
+    monkeypatch.setattr(storage_adapter, "get_object", AsyncMock(return_value=staging_obj))
+    monkeypatch.setattr(storage_adapter, "head_object", AsyncMock(return_value=existing_vault_meta))
+
+    with pytest.raises(StorageImmutableObjectError, match="already exists") as exc_info:
+        await storage_adapter.promote_staging_to_vault(
+            staging_key=staging_key,
+            vault_key=vault_key,
+            expected_sha256=sha,
+        )
+    assert exc_info.value.details["vault_key"] == vault_key
+    assert exc_info.value.details["staging_key"] == staging_key

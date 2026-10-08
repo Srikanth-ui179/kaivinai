@@ -23,6 +23,7 @@ from app.adapters.storage.base import (
     PresignedUrlResult,
     StorageAdapter,
     StorageError,
+    StorageImmutableObjectError,
     StorageIntegrityError,
     StorageObject,
     StorageObjectMetadata,
@@ -107,6 +108,11 @@ class S3StorageAdapter(StorageAdapter):
         expires_in_seconds: int | None = None,
     ) -> PresignedUrlResult:
         """Generate a time-limited pre-signed PUT URL for direct client upload."""
+        if key.startswith(VAULT_PREFIX):
+            raise StorageImmutableObjectError(
+                f"Direct client presigned upload to master vault is prohibited: {key}",
+                details={"key": key},
+            )
         ttl = expires_in_seconds or self.default_put_ttl_seconds
         return self._generate_presigned_url(
             http_method="PUT",
@@ -327,8 +333,21 @@ class S3StorageAdapter(StorageAdapter):
         key: str,
         data: bytes,
         content_type: str = "application/octet-stream",
+        allow_vault_overwrite: bool = False,
     ) -> StorageObjectMetadata:
-        """Store raw bytes directly into the specified storage key."""
+        """Store raw bytes directly into the specified storage key.
+
+        Protects master-vault immutability: overwriting existing vault objects
+        is strictly forbidden unless allow_vault_overwrite is explicitly True.
+        """
+        if key.startswith(VAULT_PREFIX) and not allow_vault_overwrite:
+            existing = await self.head_object(key)
+            if existing is not None:
+                raise StorageImmutableObjectError(
+                    f"Master vault object is immutable and cannot be overwritten: {key}",
+                    details={"key": key, "existing_size": existing.content_length},
+                )
+
         canonical_uri = self._get_canonical_uri(key)
         extra_headers = {"content-type": content_type}
         headers = self._sign_headers(
@@ -361,8 +380,18 @@ class S3StorageAdapter(StorageAdapter):
                 f"Storage connection error during PUT: {exc}", details={"key": key}
             ) from exc
 
-    async def delete_object(self, key: str) -> bool:
-        """Delete an object by key."""
+    async def delete_object(self, key: str, allow_vault_delete: bool = False) -> bool:
+        """Delete an object by key.
+
+        Protects master-vault immutability: deleting master-vault objects
+        is strictly forbidden unless allow_vault_delete is explicitly True.
+        """
+        if key.startswith(VAULT_PREFIX) and not allow_vault_delete:
+            raise StorageImmutableObjectError(
+                f"Master vault object is immutable and cannot be deleted: {key}",
+                details={"key": key},
+            )
+
         canonical_uri = self._get_canonical_uri(key)
         headers = self._sign_headers("DELETE", canonical_uri)
         url = f"{self.endpoint_url}{canonical_uri}"
@@ -391,13 +420,19 @@ class S3StorageAdapter(StorageAdapter):
         """Promote validated staging upload to master vault and purge staging file.
 
         Verifies whole-file SHA-256 integrity hash prior to vault placement.
+        Guarantees that existing master-vault objects cannot be silently overwritten
+        (duplicate promotion or collision detection).
         Fails closed with StorageIntegrityError if checksum mismatches.
+        Fails closed with StorageImmutableObjectError if target vault object already exists.
         """
-        # Download from staging to verify integrity
+        # 1. Download from staging to verify integrity
         staging_obj = await self.get_object(staging_key)
 
+        # 2. Verify whole-file SHA-256 digest
+        actual_sha256 = (
+            staging_obj.metadata.sha256_checksum or hashlib.sha256(staging_obj.content).hexdigest()
+        )
         if expected_sha256:
-            actual_sha256 = staging_obj.metadata.sha256_checksum
             clean_expected = expected_sha256.strip().lower()
             if actual_sha256 != clean_expected:
                 raise StorageIntegrityError(
@@ -410,14 +445,27 @@ class S3StorageAdapter(StorageAdapter):
                     },
                 )
 
-        # Write to master-vault
+        # 3. Check for existing vault object (collision / duplicate promotion prevention)
+        existing_vault = await self.head_object(vault_key)
+        if existing_vault is not None:
+            raise StorageImmutableObjectError(
+                f"Master vault object already exists at {vault_key} and cannot be overwritten (duplicate promotion).",
+                details={
+                    "vault_key": vault_key,
+                    "staging_key": staging_key,
+                    "existing_size": existing_vault.content_length,
+                },
+            )
+
+        # 4. Write to master-vault
         vault_meta = await self.put_object(
             key=vault_key,
             data=staging_obj.content,
             content_type=staging_obj.metadata.content_type,
+            allow_vault_overwrite=False,
         )
 
-        # Purge staging object
+        # 5. Purge staging object
         try:
             await self.delete_object(staging_key)
         except StorageError as exc:

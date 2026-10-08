@@ -34,6 +34,12 @@ class StorageIntegrityError(StorageError):
     pass
 
 
+class StorageImmutableObjectError(StorageError):
+    """Raised when an operation attempts to overwrite or delete an immutable master-vault object."""
+
+    pass
+
+
 class PresignedUrlResult(BaseModel):
     """Time-limited pre-signed URL and invocation metadata."""
 
@@ -106,12 +112,13 @@ class StorageAdapter(ABC):
         key: str,
         data: bytes,
         content_type: str = "application/octet-stream",
+        allow_vault_overwrite: bool = False,
     ) -> StorageObjectMetadata:
         """Store raw bytes directly into the specified storage key."""
         pass
 
     @abstractmethod
-    async def delete_object(self, key: str) -> bool:
+    async def delete_object(self, key: str, allow_vault_delete: bool = False) -> bool:
         """Delete an object by key. Returns True if deleted or did not exist."""
         pass
 
