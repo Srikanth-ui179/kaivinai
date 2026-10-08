@@ -214,15 +214,15 @@ def test_storage_key_builders(sample_artisan_id: uuid.UUID) -> None:
     assert deriv_key == f"{DERIVATIVES_PREFIX}{asset_id}/keyframe_01.jpg"
 
 
-def test_opaque_evidence_token_generation() -> None:
-    """Verify opaque evidence token generation produces non-guessable, properly prefixed tokens."""
-    token1 = generate_evidence_token()
-    token2 = generate_evidence_token()
+def test_opaque_evidence_token_generation(sample_master_media: MasterMediaAsset) -> None:
+    """Verify opaque evidence token generation produces non-guessable, properly prefixed, bound tokens."""
+    token1 = generate_evidence_token(master_media_id=sample_master_media.id)
+    token2 = generate_evidence_token(master_media_id=sample_master_media.id)
 
-    assert token1.startswith("ev_ref_")
-    assert token2.startswith("ev_ref_")
+    assert token1.startswith("ev_")
+    assert token2.startswith("ev_")
     assert token1 != token2
-    assert len(token1) >= 23  # ev_ref_ + 16 hex chars
+    assert "." in token1
 
 
 def test_resolve_evidence_stream_authorized_success(
@@ -242,7 +242,12 @@ def test_resolve_evidence_stream_authorized_success(
         role=UserRole.LEARNER,
         scopes=["PUBLIC"],
     )
-    evidence_ref = generate_evidence_token()
+    evidence_ref = generate_evidence_token(
+        master_media_id=sample_master_media.id,
+        claim_id=sample_claim.id,
+        media_segment_id=sample_segment.id,
+        keyframe_id=sample_keyframe.id,
+    )
 
     resolved = resolve_evidence_stream(
         evidence_ref=evidence_ref,
@@ -297,7 +302,10 @@ def test_presigned_url_resolves_only_opaque_token(
         role=UserRole.LEARNER,
         scopes=["PUBLIC"],
     )
-    evidence_ref = generate_evidence_token()
+    evidence_ref = generate_evidence_token(
+        master_media_id=sample_master_media.id,
+        claim_id=sample_claim.id,
+    )
 
     resolved = resolve_evidence_stream(
         evidence_ref=evidence_ref,
@@ -333,7 +341,10 @@ def test_resolve_evidence_stream_fails_closed_on_revoked_consent(
         role=UserRole.LEARNER,
         scopes=["PUBLIC"],
     )
-    evidence_ref = generate_evidence_token()
+    evidence_ref = generate_evidence_token(
+        master_media_id=sample_master_media.id,
+        claim_id=sample_claim.id,
+    )
     revoked_deed = sample_consent.revoke(at_time=datetime.now(UTC))
 
     with pytest.raises(AuthorizationError) as exc_info:
@@ -369,7 +380,10 @@ def test_resolve_evidence_stream_fails_closed_on_scope_mismatch(
         role=UserRole.LEARNER,
         scopes=["PUBLIC"],  # lacks RESTRICTED_COMMUNITY
     )
-    evidence_ref = generate_evidence_token()
+    evidence_ref = generate_evidence_token(
+        master_media_id=sample_master_media.id,
+        claim_id=sample_claim.id,
+    )
 
     with pytest.raises(AuthorizationError) as exc_info:
         resolve_evidence_stream(
@@ -383,6 +397,132 @@ def test_resolve_evidence_stream_fails_closed_on_scope_mismatch(
         )
 
     assert exc_info.value.code == "INSUFFICIENT_ACCESS_SCOPE"
+
+
+def test_resolve_evidence_stream_fails_on_token_resource_substitution(
+    storage_adapter: S3StorageAdapter,
+    policy_service: PolicyService,
+    sample_master_media: MasterMediaAsset,
+    sample_claim: KnowledgeClaim,
+    sample_consent: ConsentDeed,
+) -> None:
+    """Verify token cannot be substituted to access another master media object."""
+    learner_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="learner@thanjavur.in",
+        username="learner",
+        role=UserRole.LEARNER,
+        scopes=["PUBLIC"],
+    )
+    other_media_id = uuid.uuid4()
+    # Token generated for other_media_id
+    tampered_ref = generate_evidence_token(
+        master_media_id=other_media_id,
+        claim_id=sample_claim.id,
+    )
+
+    with pytest.raises(AuthorizationError) as exc_info:
+        resolve_evidence_stream(
+            evidence_ref=tampered_ref,
+            master_media=sample_master_media,  # does not match other_media_id
+            context=learner_ctx,
+            policy_service=policy_service,
+            consent=sample_consent,
+            storage_adapter=storage_adapter,
+            claim=sample_claim,
+        )
+
+    assert exc_info.value.code == "EVIDENCE_RESOURCE_MISMATCH"
+
+
+def test_resolve_evidence_stream_fails_on_tampered_token(
+    storage_adapter: S3StorageAdapter,
+    policy_service: PolicyService,
+    sample_master_media: MasterMediaAsset,
+    sample_claim: KnowledgeClaim,
+    sample_consent: ConsentDeed,
+) -> None:
+    """Verify forged or tampered token signature is rejected fail-closed."""
+    learner_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="learner@thanjavur.in",
+        username="learner",
+        role=UserRole.LEARNER,
+        scopes=["PUBLIC"],
+    )
+    valid_token = generate_evidence_token(master_media_id=sample_master_media.id)
+    # Alter last character of signature
+    tampered_token = valid_token[:-1] + ("A" if valid_token[-1] != "A" else "B")
+
+    with pytest.raises(AuthorizationError) as exc_info:
+        resolve_evidence_stream(
+            evidence_ref=tampered_token,
+            master_media=sample_master_media,
+            context=learner_ctx,
+            policy_service=policy_service,
+            consent=sample_consent,
+            storage_adapter=storage_adapter,
+            claim=sample_claim,
+        )
+
+    assert exc_info.value.code == "INVALID_EVIDENCE_TOKEN"
+
+
+def test_resolve_evidence_stream_fails_on_expired_token(
+    storage_adapter: S3StorageAdapter,
+    policy_service: PolicyService,
+    sample_master_media: MasterMediaAsset,
+    sample_claim: KnowledgeClaim,
+    sample_consent: ConsentDeed,
+) -> None:
+    """Verify expired token is rejected fail-closed."""
+    learner_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="learner@thanjavur.in",
+        username="learner",
+        role=UserRole.LEARNER,
+        scopes=["PUBLIC"],
+    )
+    expired_token = generate_evidence_token(
+        master_media_id=sample_master_media.id,
+        ttl_seconds=-10,  # expired 10 seconds ago
+    )
+
+    with pytest.raises(AuthorizationError) as exc_info:
+        resolve_evidence_stream(
+            evidence_ref=expired_token,
+            master_media=sample_master_media,
+            context=learner_ctx,
+            policy_service=policy_service,
+            consent=sample_consent,
+            storage_adapter=storage_adapter,
+            claim=sample_claim,
+        )
+
+    assert exc_info.value.code == "EVIDENCE_TOKEN_EXPIRED"
+
+
+def test_storage_key_builders_sanitization_and_validation() -> None:
+    """Verify key builders sanitize path traversal and enforce valid hashes."""
+    artisan_id = uuid.uuid4()
+    staging_key = build_staging_key(artisan_id, "../../../etc/passwd")
+    assert ".." not in staging_key
+    assert "passwd" in staging_key
+
+    # Invalid SHA-256 for vault key must raise ValueError
+    with pytest.raises(ValueError, match="Invalid SHA-256 hash"):
+        build_vault_key(artisan_id, "invalid_short_hash")
+
+    # Vault key with path traversal extension must be sanitized
+    valid_hash = "a" * 64
+    vault_key = build_vault_key(artisan_id, valid_hash, ext="../../mp4")
+    assert ".." not in vault_key
+    assert vault_key.endswith(".mp4")
+
+    # Derivative key path traversal sanitized
+    derivative_key = build_derivative_key(uuid.uuid4(), "../../../frame_01.jpg")
+    assert ".." not in derivative_key
+    assert "frame_01.jpg" in derivative_key
 
 
 def test_storage_exceptions() -> None:

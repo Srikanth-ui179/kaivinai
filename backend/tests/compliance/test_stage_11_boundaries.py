@@ -211,7 +211,10 @@ def test_presigned_url_resolves_only_opaque_token() -> None:
         scopes=["PUBLIC"],
     )
 
-    evidence_ref = generate_evidence_token()
+    evidence_ref = generate_evidence_token(
+        master_media_id=master_media.id,
+        claim_id=claim.id,
+    )
     resolved = resolve_evidence_stream(
         evidence_ref=evidence_ref,
         master_media=master_media,

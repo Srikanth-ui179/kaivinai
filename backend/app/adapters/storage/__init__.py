@@ -10,9 +10,11 @@ from app.adapters.storage.base import (
     StorageObjectMetadata,
 )
 from app.adapters.storage.evidence_token import (
+    EvidenceTokenPayload,
     ResolvedEvidenceStream,
     generate_evidence_token,
     resolve_evidence_stream,
+    verify_evidence_token,
 )
 from app.adapters.storage.s3 import (
     DERIVATIVES_PREFIX,
@@ -28,20 +30,22 @@ from app.adapters.storage.s3 import (
 __all__ = [
     "DERIVATIVES_PREFIX",
     "EVALUATION_PREFIX",
-    "STAGING_PREFIX",
-    "VAULT_PREFIX",
+    "EvidenceTokenPayload",
     "ObjectNotFoundError",
     "PresignedUrlResult",
     "ResolvedEvidenceStream",
     "S3StorageAdapter",
+    "STAGING_PREFIX",
     "StorageAdapter",
     "StorageError",
     "StorageIntegrityError",
     "StorageObject",
     "StorageObjectMetadata",
+    "VAULT_PREFIX",
     "build_derivative_key",
     "build_staging_key",
     "build_vault_key",
     "generate_evidence_token",
     "resolve_evidence_stream",
+    "verify_evidence_token",
 ]

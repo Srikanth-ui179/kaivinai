@@ -14,6 +14,7 @@ import logging
 import urllib.parse
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 
@@ -426,20 +427,25 @@ class S3StorageAdapter(StorageAdapter):
 
 
 def build_staging_key(artisan_id: uuid.UUID, filename: str) -> str:
-    """Generate ephemeral staging object key with unique prefix."""
+    """Generate ephemeral staging object key with unique prefix and sanitized filename."""
+    base_name = Path(filename).name or "upload.bin"
+    safe_name = urllib.parse.quote(base_name, safe="-_.~")
     unique_id = uuid.uuid4().hex[:12]
-    safe_name = urllib.parse.quote(filename, safe="-_.~")
     return f"{STAGING_PREFIX}{artisan_id}/{unique_id}_{safe_name}"
 
 
 def build_vault_key(artisan_id: uuid.UUID, sha256_hash: str, ext: str = "bin") -> str:
     """Generate canonical protected master-vault key keyed by whole-file SHA-256."""
     clean_hash = sha256_hash.strip().lower()
-    clean_ext = ext.lstrip(".").lower()
+    if len(clean_hash) != 64 or not all(c in "0123456789abcdef" for c in clean_hash):
+        raise ValueError("Invalid SHA-256 hash for vault key: must be 64 hexadecimal characters.")
+    clean_ext = Path(ext).name.lstrip(".").lower() or "bin"
+    clean_ext = "".join(c for c in clean_ext if c.isalnum() or c in "-_")
     return f"{VAULT_PREFIX}{artisan_id}/{clean_hash}.{clean_ext}"
 
 
 def build_derivative_key(asset_id: uuid.UUID, derivative_name: str) -> str:
     """Generate derivative storage key for normalized media or keyframes."""
-    safe_name = urllib.parse.quote(derivative_name, safe="-_.~")
+    base_name = Path(derivative_name).name or "derivative.bin"
+    safe_name = urllib.parse.quote(base_name, safe="-_.~")
     return f"{DERIVATIVES_PREFIX}{asset_id}/{safe_name}"
