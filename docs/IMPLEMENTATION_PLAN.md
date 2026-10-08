@@ -209,7 +209,7 @@ STAGE 04: Local Development Backing Services (Docker Compose Baseline) [COMPLETE
 STAGE 05: Database Connection Pool & pgvector Extension Verification [COMPLETE/LOCKED]
 STAGE 06: Phase 3 Schema Implementation & Alembic Migration Baseline [COMPLETE/LOCKED]
 STAGE 07: Domain Entities, Repositories & Base ORM Separation (UUIDv7 Semantics) [COMPLETE/LOCKED]
-STAGE 08: FastAPI Monolith Application Shell & Health Probes (/health/*)
+STAGE 08: FastAPI Monolith Application Shell & Health Probes (/health/*) [COMPLETE/LOCKED]
 STAGE 09: Authentication & Session Token Management (Implementation-Specific Library/Format)
 STAGE 10: Contextual Authorization Model & Consent Enforcement (Identity → Role → Resource → Consent → Rights → Policy)
 STAGE 11: S3-Compatible Object Storage Abstraction & Presigned URLs
@@ -918,8 +918,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │ (UUIDv7 Semantics)            │                      │ Domain entities enforce │
 │       │                               │                      │ invariants decoupled DB.│
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **08**│ FastAPI Monolith App Shell    │ `main.py`, health    │ `/health/ready` returns │
-│       │                               │ probes               │ 200 with DB/Redis check.│
+│ **08**│ FastAPI Monolith App Shell    │ `main.py`, health    │ [COMPLETE/LOCKED]       │
+│       │                               │ probes               │ `/health/ready` returns │
+│       │                               │                      │ 200 with DB/Redis check.│
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **09**│ AuthN & Session Capabilities  │ `services/auth_*.py` │ Token issuance and auth │
 │       │ (Implementation-Specific)     │                      │ dependencies verified.  │

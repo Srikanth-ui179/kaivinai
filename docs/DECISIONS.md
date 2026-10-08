@@ -623,6 +623,8 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Alternatives Considered**: Direct exception re-raising without unified envelope (rejected per Phase 10 API error contract); hardcoded liveness ping only without deep readiness (rejected per Phase 13 Section 6.2 requirement for dependency-aware probes); separate microservices for health checks (rejected per modular monolith architecture).
 - **Affected Subsystem**: `backend/app/main.py`, `backend/app/api/health.py`, `backend/app/core/errors.py`, `backend/app/core/redis.py`, `backend/tests/unit/test_app_shell.py`, `backend/tests/integration/test_health_live.py`, `backend/tests/compliance/test_stage_08_boundaries.py`.
 - **Reversibility**: Low.
-- **Checkpoint Commit**: `42c1976` (`feat(api): implement FastAPI monolith shell, middleware, and health probes (Stage 08)`)
-- **Status**: IMPLEMENTED / PENDING FINAL STAGE LOCK
+- **Checkpoint Commits**:
+  - `42c1976` (`feat(api): implement FastAPI monolith shell, middleware, and health probes (Stage 08)`)
+  - `f37693c` (`docs(api): record Stage 08 decision IMP-08-01 and checkpoint commit`)
+- **Status**: COMPLETE / LOCKED
 
