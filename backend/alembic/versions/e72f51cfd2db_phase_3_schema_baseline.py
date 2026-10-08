@@ -208,6 +208,19 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_table(
+        "tool_usages",
+        sa.Column("id", sa.UUID(), nullable=False),
+        sa.Column("tool_id", sa.UUID(), nullable=False),
+        sa.Column("material_id", sa.UUID(), nullable=True),
+        sa.Column("context_description", sa.Text(), nullable=False),
+        sa.Column("technique_or_handling", sa.Text(), nullable=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+        sa.ForeignKeyConstraint(["tool_id"], ["tools.id"], ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["material_id"], ["materials.id"], ondelete="RESTRICT"),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_table(
         "knowledge_claims",
         sa.Column("id", sa.UUID(), nullable=False),
         sa.Column("lineage_id", sa.UUID(), nullable=False),
@@ -318,6 +331,13 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["lineage_id"], ["claim_lineages.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("claim_id", "version_number", name="uq_claim_versions_claim_version"),
+    )
+    op.create_index(
+        "uq_claim_lineage_latest_version",
+        "claim_versions",
+        ["lineage_id"],
+        unique=True,
+        postgresql_where=sa.text("is_latest_version = TRUE"),
     )
     op.create_index(
         "uq_claim_lineage_current_approved",
@@ -454,9 +474,16 @@ def downgrade() -> None:
     op.drop_table("keyframes")
     op.drop_table("consent_deeds")
     op.drop_index(
+        "uq_claim_lineage_latest_version",
+        table_name="claim_versions",
+        postgresql_where=sa.text("is_latest_version = TRUE"),
+        if_exists=True,
+    )
+    op.drop_index(
         "uq_claim_lineage_current_approved",
         table_name="claim_versions",
         postgresql_where=sa.text("is_current_approved_version = TRUE"),
+        if_exists=True,
     )
     op.drop_table("claim_versions")
     op.drop_table("claim_relationships")
@@ -464,6 +491,7 @@ def downgrade() -> None:
     op.drop_table("claim_embeddings_1024")
     op.drop_table("media_segments")
     op.drop_table("knowledge_claims")
+    op.drop_table("tool_usages", if_exists=True)
     op.drop_table("material_usages")
     op.drop_index(op.f("ix_master_media_assets_sha256_checksum"), table_name="master_media_assets")
     op.drop_table("master_media_assets")

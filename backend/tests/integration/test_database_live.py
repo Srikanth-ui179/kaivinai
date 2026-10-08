@@ -106,6 +106,7 @@ async def test_live_database_phase_3_tables_present() -> None:
         "media_segments",
         "review_events",
         "tools",
+        "tool_usages",
         "transcripts",
         "users",
     }

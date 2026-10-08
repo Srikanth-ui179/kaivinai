@@ -223,6 +223,7 @@ def verify_database_extensions_and_zero_tables() -> bool:
         "media_segments",
         "review_events",
         "tools",
+        "tool_usages",
         "transcripts",
         "users",
     }

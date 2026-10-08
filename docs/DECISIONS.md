@@ -534,26 +534,26 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Category**: IMPLEMENTATION-SPECIFIC
 - **Decision**: Implement the authoritative PostgreSQL schema and SQLAlchemy 2.0 ORM persistence models realizing the locked Phase 3 data architecture, configure the Alembic async migration baseline, and provide automated schema verification tests without introducing domain entities, repositories, or application services:
   1. **Base & UUIDv7 Identity Strategy**: `backend/app/db/base.py` establishes `Base(DeclarativeBase)` with mapped type annotations for `uuid.UUID` (`UUID(as_uuid=True)`) and `datetime` (`DateTime(timezone=True)`). Standard time-ordered UUIDv7 identity generated using Python standard library `uuid.uuid7` with monotonic sortability.
-  2. **Complete Phase 3 Schema (21 Tables)**: Defined in modular domain packages under `backend/app/db/models/`:
+  2. **Complete Phase 3 Schema (22 Tables)**: Defined in modular domain packages under `backend/app/db/models/`:
      - *Identity*: `User` (`users`)
-     - *Craft & Artisans*: `CraftTradition` (`craft_traditions`), `ArtisanProfile` (`artisan_profiles`), `Tool` (`tools`), `Material` (`materials`), `MaterialUsage` (`material_usages`)
+     - *Craft & Artisans*: `CraftTradition` (`craft_traditions`), `ArtisanProfile` (`artisan_profiles`), `Tool` (`tools`), `ToolUsage` (`tool_usages`), `Material` (`materials`), `MaterialUsage` (`material_usages`)
      - *Media & Transcripts*: `MasterMediaAsset` (`master_media_assets`), `MediaSegment` (`media_segments`), `Transcript` (`transcripts`), `Keyframe` (`keyframes`)
      - *Knowledge & Lineage*: `ClaimLineage` (`claim_lineages`), `KnowledgeClaim` (`knowledge_claims`), `ClaimVersion` (`claim_versions`), `ClaimEvidenceAnchor` (`claim_evidence_anchors`), `ClaimRelationship` (`claim_relationships`)
      - *Embeddings*: `EmbeddingModel` (`embedding_models`), `ClaimEmbedding1024` (`claim_embeddings_1024`), `ClaimEmbedding1536` (`claim_embeddings_1536`)
      - *Governance & Auditing*: `ConsentDeed` (`consent_deeds`), `ReviewEvent` (`review_events`), `GovernanceAuditLog` (`governance_audit_logs`)
   3. **Relational Invariants & Composite Constraints**:
      - *Composite Foreign Keys*: `claim_evidence_anchors` enforces composite foreign keys `(master_media_id, media_segment_id) -> media_segments(master_media_id, id)`, `(master_media_id, transcript_id) -> transcripts(master_media_id, id)`, and `(master_media_id, keyframe_id) -> keyframes(master_media_id, id)`, ensuring evidence anchors cannot point to segment/transcript/keyframe belonging to a mismatched master media asset.
-     - *Partial Unique Index*: `claim_versions` enforces `uq_claim_lineage_current_approved` where `is_current_approved_version = TRUE`, guaranteeing exactly at most one approved claim version per lineage.
+     - *Version Integrity Partial Unique Indexes*: `claim_versions` enforces `uq_claim_lineage_latest_version` where `is_latest_version = TRUE` (at most one newest draft per lineage) and `uq_claim_lineage_current_approved` where `is_current_approved_version = TRUE` (at most one approved canonical version per lineage).
      - *Dimension Integrity*: `claim_embeddings_1024` and `claim_embeddings_1536` enforce composite foreign keys `(model_id, expected_dimensions) -> embedding_models(id, dimension)` alongside check constraints (`expected_dimensions = 1024` / `1536`), guaranteeing that embeddings cannot be associated with a model of mismatched vector dimensions.
-     - *Graph Self-Loop Rejection*: `claim_relationships` enforces check constraint `ck_claim_rel_no_self_edge` (`source_claim_id <> target_claim_id`).
+     - *Claim Relationship Self-Edge Constraint*: `claim_relationships` enforces check constraint `chk_no_self_relationship` (`source_claim_id != target_claim_id`), prohibiting direct self-referential edges.
   4. **Alembic Async Migration Baseline**:
      - Configured `backend/alembic.ini` and `backend/alembic/env.py` using `async_engine_from_config` reading `DATABASE_URL` from typed `app.core.config.get_settings()`.
-     - Baseline revision `e72f51cfd2db_phase_3_schema_baseline.py` creates extensions (`uuid-ossp`, `pgcrypto`, `vector`), all 21 tables, composite keys, partial unique indexes, check constraints, and provides a clean reverse downgrade. Tested and verified for clean bidirectional migration (`upgrade head` and `downgrade base`).
+     - Baseline revision `e72f51cfd2db_phase_3_schema_baseline.py` creates extensions (`uuid-ossp`, `pgcrypto`, `vector`), all 22 tables, composite keys, partial unique indexes, check constraints, and provides a clean reverse downgrade. Tested and verified for clean bidirectional migration (`upgrade head` and `downgrade base`).
   5. **Strict Boundary Preservation**:
      - Zero domain entities (`app/domain/*`), repositories (`app/repositories/*`), or application services (`app/services/*`) created.
      - Ordinary unit and compliance tests remain 100% Docker-independent; live database relational verification is isolated in `backend/tests/integration/test_schema_migration_live.py`.
 - **Rationale**: Fulfills Phase 14 Stage 06 requirements by turning the locked Phase 3 data architecture into executable, reproducible persistence models and migrations without introducing future-stage leakage.
-- **Alternatives Considered**: Raw SQL DDL files without Alembic (rejected for lack of migration lifecycle management); single monolithic model file (rejected for unmaintainable modularity across 21 tables); soft application-level validation of media anchors (strictly rejected in favor of composite database foreign keys).
+- **Alternatives Considered**: Raw SQL DDL files without Alembic (rejected for lack of migration lifecycle management); single monolithic model file (rejected for unmaintainable modularity across 22 tables); soft application-level validation of media anchors (strictly rejected in favor of composite database foreign keys).
 - **Affected Subsystem**: `backend/app/db/`, `backend/alembic/`, `backend/tests/compliance/test_stage_06_boundaries.py`, `backend/tests/integration/test_schema_migration_live.py`.
 - **Reversibility**: Low.
 - **Status**: IMPLEMENTED — AWAITING ARCHITECTURAL REVIEW

@@ -153,6 +153,12 @@ class ClaimVersion(Base, TimestampMixin):
             name="uq_claim_versions_claim_version",
         ),
         Index(
+            "uq_claim_lineage_latest_version",
+            "lineage_id",
+            unique=True,
+            postgresql_where=text("is_latest_version = TRUE"),
+        ),
+        Index(
             "uq_claim_lineage_current_approved",
             "lineage_id",
             unique=True,

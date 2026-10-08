@@ -9,6 +9,7 @@ from app.db.models.craft import (
     Material,
     MaterialUsage,
     Tool,
+    ToolUsage,
 )
 from app.db.models.embedding import (
     ClaimEmbedding1024,
@@ -42,6 +43,7 @@ __all__ = [
     "CraftTradition",
     "ArtisanProfile",
     "Tool",
+    "ToolUsage",
     "Material",
     "MaterialUsage",
     # Media

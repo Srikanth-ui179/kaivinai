@@ -18,7 +18,11 @@ from app.db.models import (
     EmbeddingModel,
     KnowledgeClaim,
     MasterMediaAsset,
+    Material,
+    MaterialUsage,
     MediaSegment,
+    Tool,
+    ToolUsage,
     User,
 )
 from app.db.session import check_database_health, dispose_engine, get_async_session
@@ -228,6 +232,75 @@ async def test_partial_unique_index_enforces_single_current_approved_version() -
 
 
 @pytest.mark.asyncio
+async def test_partial_unique_index_enforces_single_latest_version() -> None:
+    """Verify that only one is_latest_version = TRUE is permitted per lineage."""
+    if not await check_database_health():
+        pytest.skip("Local PostgreSQL is offline; skipping live relational test.")
+
+    async for session in get_async_session():
+        tradition = CraftTradition(
+            name=f"Tradition_{uuid.uuid4().hex[:8]}",
+            code=f"TRAD_{uuid.uuid4().hex[:8]}",
+        )
+        session.add(tradition)
+        await session.flush()
+
+        artisan = ArtisanProfile(
+            tradition_id=tradition.id,
+            full_name="Artisan Latest Version Tester",
+        )
+        session.add(artisan)
+        await session.flush()
+
+        lineage = ClaimLineage(
+            tradition_id=tradition.id,
+            created_by_artisan_id=artisan.id,
+            topic_code="LATEST_VER_TEST",
+        )
+        session.add(lineage)
+        await session.flush()
+
+        claim = KnowledgeClaim(
+            lineage_id=lineage.id,
+            artisan_id=artisan.id,
+            tradition_id=tradition.id,
+            claim_type="TECHNIQUE",
+            assertion_original="வரைவு",
+            assertion_normalized_en="Draft",
+        )
+        session.add(claim)
+        await session.flush()
+
+        # Version 1 latest -> SUCCEEDS
+        v1 = ClaimVersion(
+            claim_id=claim.id,
+            lineage_id=lineage.id,
+            version_number=1,
+            is_latest_version=True,
+            is_current_approved_version=False,
+            assertion_snapshot="Draft 1 text",
+        )
+        session.add(v1)
+        await session.flush()
+
+        # Version 2 also flagged latest on same lineage -> MUST FAIL partial unique index!
+        v2 = ClaimVersion(
+            claim_id=claim.id,
+            lineage_id=lineage.id,
+            version_number=2,
+            is_latest_version=True,
+            is_current_approved_version=False,
+            assertion_snapshot="Draft 2 conflicting latest text",
+        )
+        session.add(v2)
+        with pytest.raises(IntegrityError) as exc_info:
+            await session.flush()
+        assert "uq_claim_lineage_latest_version" in str(exc_info.value)
+
+        await session.rollback()
+
+
+@pytest.mark.asyncio
 async def test_embedding_model_registry_and_dimension_constraints() -> None:
     """Verify that claim_embeddings_1024 requires model with matching 1024 dimension."""
     if not await check_database_health():
@@ -313,7 +386,7 @@ async def test_embedding_model_registry_and_dimension_constraints() -> None:
 
 @pytest.mark.asyncio
 async def test_claim_relationship_no_self_edge() -> None:
-    """Verify that claim_relationships check constraint rejects self-referential edges."""
+    """Verify that claim relationship self-edge constraint rejects direct self-reference."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL is offline; skipping live relational test.")
 
@@ -401,5 +474,57 @@ async def test_consent_deed_persistence_and_governance_integrity() -> None:
         assert deed.access_scope == "RESTRICTED_COMMUNITY"
         assert deed.usage_rights == "CUSTOM_TERMS"
         assert deed.allows_ai_processing is False
+
+        await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_tool_usage_and_material_usage_persistence() -> None:
+    """Verify ToolUsage and MaterialUsage link reusable catalogs to craft context."""
+    if not await check_database_health():
+        pytest.skip("Local PostgreSQL is offline; skipping live relational test.")
+
+    async for session in get_async_session():
+        tradition = CraftTradition(
+            name=f"Tradition_{uuid.uuid4().hex[:8]}",
+            code=f"TRAD_{uuid.uuid4().hex[:8]}",
+        )
+        session.add(tradition)
+        await session.flush()
+
+        tool = Tool(
+            tradition_id=tradition.id,
+            name_original="கலம்",
+            name_normalized_en="Kalam pen",
+            description="Bamboo pen with wool reservoir",
+        )
+        material = Material(
+            tradition_id=tradition.id,
+            name_original="கடுக்காய்",
+            name_normalized_en="Myrobalan",
+            material_type="MORDANT",
+        )
+        session.add_all([tool, material])
+        await session.flush()
+
+        tool_usage = ToolUsage(
+            tool_id=tool.id,
+            material_id=material.id,
+            context_description="Fine line drawing with fermented iron dye",
+            technique_or_handling="45-degree angle squeeze onto cotton",
+        )
+        material_usage = MaterialUsage(
+            material_id=material.id,
+            tool_id=tool.id,
+            context_description="Fabric mordanting bath before black line work",
+            proportions_or_preparation="Boiled powdered nuts mixed with buffalo milk",
+        )
+        session.add_all([tool_usage, material_usage])
+        await session.flush()
+
+        assert tool_usage.id is not None
+        assert material_usage.id is not None
+        assert tool_usage.tool_id == tool.id
+        assert material_usage.material_id == material.id
 
         await session.rollback()

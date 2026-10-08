@@ -23,6 +23,7 @@ EXPECTED_TABLES = {
     "craft_traditions",
     "artisan_profiles",
     "tools",
+    "tool_usages",
     "materials",
     "material_usages",
     "master_media_assets",
@@ -44,7 +45,7 @@ EXPECTED_TABLES = {
 
 
 def test_all_phase_3_tables_registered_in_base_metadata() -> None:
-    """Verify that Base.metadata contains exactly the 21 locked Phase 3 tables."""
+    """Verify that Base.metadata contains exactly the 22 locked Phase 3 tables."""
     registered = set(Base.metadata.tables.keys())
     assert registered == EXPECTED_TABLES, (
         f"Mismatch in registered Phase 3 tables. "
@@ -77,9 +78,12 @@ def test_composite_foreign_keys_on_evidence_anchors() -> None:
 
 
 def test_partial_unique_index_on_claim_versions() -> None:
-    """Verify partial unique index on claim_versions for is_current_approved_version."""
+    """Verify partial unique indexes on claim_versions for latest and current approved versions."""
     versions_table = Base.metadata.tables["claim_versions"]
     index_names = {idx.name for idx in versions_table.indexes}
+    assert "uq_claim_lineage_latest_version" in index_names, (
+        "Missing partial unique index 'uq_claim_lineage_latest_version' on claim_versions."
+    )
     assert "uq_claim_lineage_current_approved" in index_names, (
         "Missing partial unique index 'uq_claim_lineage_current_approved' on claim_versions."
     )

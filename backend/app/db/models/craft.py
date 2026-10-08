@@ -125,6 +125,41 @@ class Tool(Base, TimestampMixin):
     tradition: Mapped["CraftTradition"] = relationship(
         back_populates="tools",
     )
+    usages: Mapped[list["ToolUsage"]] = relationship(
+        back_populates="tool",
+    )
+
+
+class ToolUsage(Base, TimestampMixin):
+    """Contextual usage, handling, or application of a craft tool."""
+
+    __tablename__ = "tool_usages"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True,
+        default=generate_uuid7,
+    )
+    tool_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tools.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    material_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("materials.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    context_description: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+    )
+    technique_or_handling: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    tool: Mapped["Tool"] = relationship(
+        back_populates="usages",
+    )
+    material: Mapped["Material | None"] = relationship()
 
 
 class Material(Base, TimestampMixin):
