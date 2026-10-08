@@ -207,7 +207,7 @@ STAGE 02: Typed Configuration Engine & Fail-Fast Boot [COMPLETE/LOCKED]
 STAGE 03: Early Minimal CI Quality Foundation (Linting, Formatting, Typing, Unit Tests) [COMPLETE/LOCKED]
 STAGE 04: Local Development Backing Services (Docker Compose Baseline) [COMPLETE/LOCKED]
 STAGE 05: Database Connection Pool & pgvector Extension Verification [COMPLETE/LOCKED]
-STAGE 06: Phase 3 Schema Implementation & Alembic Migration Baseline
+STAGE 06: Phase 3 Schema Implementation & Alembic Migration Baseline [COMPLETE/LOCKED]
 STAGE 07: Domain Entities, Repositories & Base ORM Separation (UUIDv7 Semantics)
 STAGE 08: FastAPI Monolith Application Shell & Health Probes (/health/*)
 STAGE 09: Authentication & Session Token Management (Implementation-Specific Library/Format)
@@ -910,8 +910,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │                               │                      │ Async pool & pgvector   │
 │       │                               │                      │ operations verified.    │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **06**│ Phase 3 Schema Migrations     │ Alembic scripts      │ Schema matches Phase 3; │
-│       │                               │ realizing Phase 3 DDL│ relational FKs enforced.│
+│ **06**│ Phase 3 Schema Migrations     │ Alembic scripts,     │ [COMPLETE/LOCKED]       │
+│       │ (22 Authoritative Tables)     │ ORM models,          │ 22 tables, constraints  │
+│       │                               │ `docs/DATA_MODEL.md` │ & migrations verified.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **07**│ Domain / ORM Separation       │ `domain/*`, `db/*`   │ Domain entities enforce │
 │       │ (UUIDv7 Semantics)            │                      │ invariants decoupled DB.│

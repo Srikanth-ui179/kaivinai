@@ -556,7 +556,11 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Alternatives Considered**: Raw SQL DDL files without Alembic (rejected for lack of migration lifecycle management); single monolithic model file (rejected for unmaintainable modularity across 22 tables); soft application-level validation of media anchors (strictly rejected in favor of composite database foreign keys).
 - **Affected Subsystem**: `backend/app/db/`, `backend/alembic/`, `backend/tests/compliance/test_stage_06_boundaries.py`, `backend/tests/integration/test_schema_migration_live.py`.
 - **Reversibility**: Low.
-- **Status**: IMPLEMENTED — AWAITING ARCHITECTURAL REVIEW
+- **Checkpoint Commits**:
+  - `629978a` (`feat(db): implement Phase 3 schema models and Alembic baseline (Stage 06)`)
+  - `49fd6f0` (`fix(db): add ToolUsage model and latest-version partial unique index (Stage 06 audit)`)
+  - `775ef1c` (`docs(db): synchronize authoritative schema documentation and verify 22-table consistency (Stage 06)`)
+- **Status**: COMPLETE / LOCKED
 
 
 
