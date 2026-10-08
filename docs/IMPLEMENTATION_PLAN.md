@@ -208,7 +208,7 @@ STAGE 03: Early Minimal CI Quality Foundation (Linting, Formatting, Typing, Unit
 STAGE 04: Local Development Backing Services (Docker Compose Baseline) [COMPLETE/LOCKED]
 STAGE 05: Database Connection Pool & pgvector Extension Verification [COMPLETE/LOCKED]
 STAGE 06: Phase 3 Schema Implementation & Alembic Migration Baseline [COMPLETE/LOCKED]
-STAGE 07: Domain Entities, Repositories & Base ORM Separation (UUIDv7 Semantics)
+STAGE 07: Domain Entities, Repositories & Base ORM Separation (UUIDv7 Semantics) [COMPLETE/LOCKED]
 STAGE 08: FastAPI Monolith Application Shell & Health Probes (/health/*)
 STAGE 09: Authentication & Session Token Management (Implementation-Specific Library/Format)
 STAGE 10: Contextual Authorization Model & Consent Enforcement (Identity → Role → Resource → Consent → Rights → Policy)
@@ -914,8 +914,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │ (22 Authoritative Tables)     │ ORM models,          │ 22 tables, constraints  │
 │       │                               │ `docs/DATA_MODEL.md` │ & migrations verified.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **07**│ Domain / ORM Separation       │ `domain/*`, `db/*`   │ Domain entities enforce │
-│       │ (UUIDv7 Semantics)            │                      │ invariants decoupled DB.│
+│ **07**│ Domain / ORM Separation       │ `domain/*`, `db/*`   │ [COMPLETE/LOCKED]       │
+│       │ (UUIDv7 Semantics)            │                      │ Domain entities enforce │
+│       │                               │                      │ invariants decoupled DB.│
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **08**│ FastAPI Monolith App Shell    │ `main.py`, health    │ `/health/ready` returns │
 │       │                               │ probes               │ 200 with DB/Redis check.│
