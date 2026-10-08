@@ -13,6 +13,7 @@ from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.storage import S3StorageAdapter, StorageAdapter
 from app.core.errors import AuthenticationError, AuthorizationError
 from app.core.redis import get_redis_client
 from app.db.session import get_async_session
@@ -20,6 +21,7 @@ from app.domain.identity import SecurityContext, User, UserRole
 from app.repositories.claim_repo import ClaimRepository
 from app.repositories.consent_repo import ConsentRepository
 from app.repositories.craft_repo import CraftRepository
+from app.repositories.evidence_repo import EvidenceRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
 from app.services.policy_service import PolicyService
@@ -65,6 +67,18 @@ async def get_craft_repository(
 ) -> CraftRepository:
     """Provide CraftRepository instance bound to the request database session."""
     return CraftRepository(session)
+
+
+async def get_evidence_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> EvidenceRepository:
+    """Provide EvidenceRepository instance bound to the request database session."""
+    return EvidenceRepository(session)
+
+
+def get_storage_adapter() -> StorageAdapter:
+    """Provide S3StorageAdapter configured from current application settings."""
+    return S3StorageAdapter.from_settings()
 
 
 async def get_policy_service(

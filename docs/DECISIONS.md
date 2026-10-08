@@ -720,6 +720,40 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `3489702` (`fix(authz): clarify contextual policy implementation strategy and harden PUBLIC scope semantics (Stage 10)`)
 - **Status**: COMPLETE / LOCKED
 
+### [IMP-11-01] S3-Compatible Object Storage Abstraction & Presigned URLs Implementation
+- **Date**: 2026-10-09
+- **Subsystem**: Infrastructure & Adapters (`backend/app/adapters/storage/`, `backend/app/api/deps.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the authoritative S3-compatible object storage adapter, pure-Python AWS SigV4 presigned URL generation, opaque evidence token resolution, and staging-to-vault promotion semantics:
+  1. **Storage Adapter Architecture (`backend/app/adapters/storage/base.py`, `backend/app/adapters/storage/s3.py`)**:
+     - `StorageAdapter` abstract base class defining `generate_presigned_put_url`, `generate_presigned_get_url`, `head_object`, `get_object`, `put_object`, `delete_object`, and `promote_staging_to_vault`.
+     - Concrete `S3StorageAdapter` implementing pure-Python AWS Signature Version 4 (AWS SigV4) query-parameter signing for presigned URLs and header-based signing for async REST calls via `httpx.AsyncClient`.
+     - Zero third-party `boto3` or `botocore` runtime dependencies, ensuring lightweight and fully async I/O.
+     - Compatible with both local MinIO development stacks and production S3-compliant object stores (AWS S3, Cloudflare R2, Google Cloud Storage in S3-compatibility mode).
+  2. **Isolated Storage Key Namespaces (`build_staging_key`, `build_vault_key`, `build_derivative_key`)**:
+     - `staging/{staging_id}/{sanitized_filename}`: Temporary holding zone for direct client uploads with short TTLs.
+     - `vault/{sha256[:2]}/{sha256}.{ext}`: Content-addressed immutable WORM master media repository keyed strictly by whole-file SHA-256.
+     - `derivatives/{master_media_id}/{filename}`: Transcoded media, normalized audio, and keyframe snapshots linked to master media.
+  3. **Direct Client Presigned URL Architecture**:
+     - Presigned PUT URLs enable direct multipart/binary upload from web/mobile clients directly to S3/MinIO, preventing server-side bandwidth exhaustion.
+     - Presigned GET URLs enable direct media streaming from S3/MinIO to client media players with configurable expiration TTLs (default 3600 seconds, max 604800 seconds).
+  4. **Opaque Evidence Reference Token Semantics (`backend/app/adapters/storage/evidence_token.py`)**:
+     - Presigned URLs and media streams are resolved strictly from opaque `evidence_ref` tokens (`ev_{urlsafe_b64}`).
+     - Internal storage keys (`s3://...`, bucket paths, object keys) and bucket names are NEVER leaked in public API payloads or client-facing data envelopes.
+     - Media stream resolution (`resolve_evidence_stream`) strictly invokes `PolicyService.evaluate_contextual_policy(action=VIEW_MEDIA)` and fails closed on revoked consent deeds, insufficient caller access scopes, or unapproved candidate claims.
+  5. **Staging-to-Vault Promotion with Integrity Verification**:
+     - `promote_staging_to_vault` validates whole-file SHA-256 integrity, transfers verified objects to the content-addressed vault key, and purges the temporary staging object.
+  6. **Strict Stage 11 Boundaries**:
+     - All 22 existing database tables and Alembic migrations preserved without schema drift.
+     - Zero Stage 12+ Celery task workers mounted in `backend/app/workers/` (only empty `__init__.py`).
+     - Zero Stage 13+ capability adapters mounted in `backend/app/adapters/` (only `storage/`).
+     - Zero new business routes mounted on FastAPI shell beyond health probes and `/v1/auth`.
+- **Rationale**: Realizes Phase 4 Section 1, Phase 5 Section 2, Phase 10 Section 18.2, Phase 12 Section 4, and Phase 14 Stage 11 requirements with memory-safe async primitives and zero storage key exposure.
+- **Alternatives Considered**: Using `boto3`/`aioboto3` (rejected to avoid heavy sync wrappers and unnecessary dependencies when AWS SigV4 is cleanly implementable with standard library `hmac`/`hashlib` and async `httpx`); exposing raw storage keys or bucket paths in API responses (strictly rejected per Phase 5 opaque evidence token invariant); serving media bytes through FastAPI backend proxy (rejected due to excessive server memory and bandwidth consumption).
+- **Affected Subsystem**: `backend/app/adapters/storage/`, `backend/app/adapters/__init__.py`, `backend/app/api/deps.py`, `backend/tests/unit/test_storage_adapter.py`, `backend/tests/integration/test_storage_adapter_live.py`, `backend/tests/compliance/test_stage_11_boundaries.py`.
+- **Reversibility**: Low.
+- **Status**: ADOPTED (IMPLEMENTATION PENDING LOCK)
+
 
 
 
