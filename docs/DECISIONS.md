@@ -493,14 +493,20 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Reversibility**: High.
 - **Status**: ADOPTED
 
-### [IMP-04-01] Local Development Backing Services (Docker Compose Baseline)
+### [IMP-04-01] Local Development Backing Services (Docker Compose Baseline & Runtime Verification)
 - **Date**: 2026-10-08
-- **Subsystem**: Infrastructure Declarations / Local Development (`deploy/local/docker-compose.yml`, `deploy/local/init-db.sql`)
+- **Subsystem**: Infrastructure Declarations / Local Development (`deploy/local/docker-compose.yml`, `deploy/local/init-db.sql`, `scripts/verify_local_stack.py`)
 - **Category**: IMPLEMENTATION-SPECIFIC
-- **Decision**: Establish the authoritative declarative Docker Compose baseline for local development backing services using `pgvector/pgvector:pg16` for PostgreSQL, `redis:7-alpine` for Redis broker/cache, and `minio/minio:latest` with an automated initialization container (`minio/mc`) to provision the default `kaivinai-media` bucket. Mount `init-db.sql` to initialize required extensions (`uuid-ossp`, `pgcrypto`, `vector`) on database creation with zero premature table creation.
-- **Rationale**: Fulfills Phase 13 Section 4 local development architecture and Phase 14 Stage 04 requirements with a single-command reproducible boot (`docker compose up -d`) while strictly preventing contamination with production cultural data or dependency on external cloud services.
-- **Alternatives Considered**: Local native service installation, Podman pods, mock in-memory stores.
-- **Affected Subsystem**: `deploy/local/`, `backend/tests/compliance/test_local_compose_configuration.py`.
+- **Decision**: Establish the authoritative declarative Docker Compose baseline for local development backing services:
+  - PostgreSQL 16 + pgvector using `pgvector/pgvector:pg16` with `./init-db.sql` initializing `uuid-ossp`, `pgcrypto`, and `vector` extensions with zero premature table creation.
+  - Redis 7 using `redis:7-alpine` with Append-Only File (AOF) persistence for Celery message broker and cache.
+  - MinIO S3-compatible object storage pinned via verified immutable SHA-256 digest: `cgr.dev/chainguard/minio:latest-dev@sha256:b963236e6821c93316e1ba210183d908fc10a3edd7e1818ae9156723417afb95` (MinIO `RELEASE.2026-09-22T19-25-18Z`) with `wget`-based healthcheck.
+  - Automated bucket initialization using pinned MinIO Client: `cgr.dev/chainguard/minio-client:latest-dev@sha256:603a402c2cd1543109c39eb5d1f731bd83b3c8f6ee8299b3785c8519fad0f5b5` provisioning the default `kaivinai-media` bucket and exiting with code 0.
+  - Isolated bridge network `kaivinai_network` interconnecting backing services.
+  - Dedicated smoke verification tool `scripts/verify_local_stack.py` for full runtime validation without making standard unit tests dependent on Docker.
+- **Rationale**: Fulfills Phase 13 Section 4 local development architecture and Phase 14 Stage 04 requirements. Pinning immutable digests for MinIO resolves Docker Hub / Quay.io community image deprecation while guaranteeing reproducible local development infrastructure across developer workstations.
+- **Alternatives Considered**: Mutable `:latest` tags (rejected for reproducibility failure), unpinned third-party forks, mock in-memory stores.
+- **Affected Subsystem**: `deploy/local/`, `scripts/verify_local_stack.py`, `scripts/run_checks.py`, `backend/tests/compliance/test_local_compose_configuration.py`.
 - **Reversibility**: High.
 - **Status**: ADOPTED
 

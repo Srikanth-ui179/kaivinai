@@ -19,7 +19,8 @@ This directory houses the authoritative declarative Docker Compose baseline for 
    - Non-authoritative message broker for Celery and transient scope-partitioned cache.
 
 3. **MinIO Object Storage** (`kaivinai-minio` + `kaivinai-minio-init`)
-   - Image: `minio/minio:latest`
+   - Image: `cgr.dev/chainguard/minio:latest-dev@sha256:b963236e6821c93316e1ba210183d908fc10a3edd7e1818ae9156723417afb95` (MinIO RELEASE.2026-09-22T19-25-18Z pinned via immutable digest)
+   - Init Client Image: `cgr.dev/chainguard/minio-client:latest-dev@sha256:603a402c2cd1543109c39eb5d1f731bd83b3c8f6ee8299b3785c8519fad0f5b5`
    - S3 API Port: `9000`
    - Web Console Port: `9001`
    - Credentials: `minioadmin:minioadmin`

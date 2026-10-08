@@ -56,6 +56,13 @@ def main() -> int:
     parser.add_argument(
         "--frontend-only", action="store_true", help="Run frontend type check."
     )
+    parser.add_argument(
+        "--verify-stack",
+        "--with-stack",
+        action="store_true",
+        dest="verify_stack",
+        help="Run local Docker Compose stack runtime smoke verification.",
+    )
 
     args = parser.parse_args()
 
@@ -124,6 +131,15 @@ def main() -> int:
                     frontend_dir,
                 )
             )
+
+    if args.verify_stack:
+        checks.append(
+            (
+                [python_bin, str(REPO_ROOT / "scripts" / "verify_local_stack.py")],
+                "Docker Compose Local Stack Smoke Verification",
+                REPO_ROOT,
+            )
+        )
 
     print("==================================================")
     print("      KAIVINAI LOCAL QUALITY & CI RUNNER          ")

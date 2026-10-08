@@ -58,11 +58,12 @@ def test_compose_redis_spec() -> None:
 
 
 def test_compose_minio_spec() -> None:
-    """Verify MinIO service exposes S3 API and initializes default media bucket."""
+    """Verify MinIO service exposes S3 API and initializes default media bucket with pinned image."""
     compose_path = REPO_ROOT / "deploy" / "local" / "docker-compose.yml"
     content = compose_path.read_text(encoding="utf-8")
 
-    assert "minio/minio" in content, "Storage service must use minio image"
+    assert "minio" in content, "Storage service must use minio image"
+    assert "sha256:" in content, "MinIO images must use pinned immutable digests"
     assert "9000:9000" in content, "MinIO service must expose S3 API on port 9000"
     assert "9001:9001" in content, "MinIO service must expose console on port 9001"
     assert "kaivinai-media" in content, "MinIO initialization must target kaivinai-media bucket"
