@@ -742,9 +742,11 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
      - Cryptographic Resource Binding: Each evidence token is bound to `master_media_id`, `claim_id`, `media_segment_id`, `keyframe_id`, and `exp` timestamp via HMAC-SHA256 signature with a random nonce. Tokens cannot be substituted across assets or forged.
      - Internal storage keys (`s3://...`, bucket paths, object keys) and bucket names are NEVER leaked in public API payloads or client-facing data envelopes.
      - Media stream resolution (`resolve_evidence_stream`) strictly validates token signature, expiration, and resource binding, and invokes `PolicyService.evaluate_contextual_policy(action=VIEW_MEDIA)` failing closed on revoked consent deeds, insufficient caller access scopes, or unapproved candidate claims.
-  5. **Staging-to-Vault Promotion with Integrity Verification**:
+  5. **Staging-to-Vault Promotion, Master Media Immutability & Collision Gating**:
      - `promote_staging_to_vault` validates whole-file SHA-256 integrity, transfers verified objects to the content-addressed vault key, and purges the temporary staging object.
-     - *Content-Addressing vs. WORM Clarification*: The adapter establishes content-addressed naming (`vault/{artisan_id}/{sha256}.{ext}`). Physical WORM immutability (write-once, read-many) requires object-lock bucket policies at the infrastructure level; the adapter client itself does not enforce bucket-level retention locks.
+     - **Master Media Immutability Invariant**: Vault keys (`master-vault/...`) are protected against ordinary mutation and deletion at the application adapter level. `put_object()` verifies target non-existence (`head_object`) before write and rejects overwriting existing vault objects with `StorageImmutableObjectError`. `delete_object()` rejects vault object deletion with `StorageImmutableObjectError`. Direct client upload to vault keys via `generate_presigned_put_url()` is strictly rejected with `StorageImmutableObjectError`.
+     - **Duplicate Promotion & Collision Gating**: Promotion from staging to vault verifies destination non-existence before initiating write, raising `StorageImmutableObjectError` if a master object already exists at the computed vault key, preventing silent overwrites.
+     - **Content-Addressing vs. Physical WORM Deployment Boundary**: The adapter establishes content-addressed naming (`master-vault/{artisan_id}/{sha256}.{ext}`) and application-level immutability enforcement. Physical WORM immutability (guaranteeing non-tampering and non-deletion against rogue storage-layer administrators or compromised S3 credentials) requires bucket-level Object Lock (Compliance or Governance mode) with retention periods configured at the storage infrastructure layer. The application does not falsely claim physical WORM protection without this underlying storage configuration.
   6. **Provider Compatibility Scope**:
      - Pure-Python SigV4 is tested and verified against local MinIO in path-style addressing (`/{bucket}/{key}`).
      - Production AWS S3, Cloudflare R2, or Google Cloud Storage in virtual-hosted style mode require production network configuration verification before claiming universal compatibility.
@@ -760,6 +762,7 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Checkpoint Commits**:
   - `f22336a` (`feat(storage): implement S3-compatible object storage adapter and presigned URLs (Stage 11)`)
   - `d2068bf` (`fix(storage): bind evidence tokens cryptographically and sanitize storage keys (Stage 11)`)
+  - `53c083d` (`fix(storage): enforce master media immutability and duplicate promotion gating (Stage 11)`)
 - **Status**: ADOPTED (IMPLEMENTATION PENDING LOCK)
 
 
