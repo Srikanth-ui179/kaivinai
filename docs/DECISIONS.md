@@ -657,6 +657,7 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Alternatives Considered**: Argon2id via third-party C-bindings (rejected in favor of standard-library scrypt to avoid unmanaged binary wheels on Windows); stateful server-side sessions only (rejected per stateless REST scalability and mobile/web client requirements); external IdP coupling (rejected per Stage 09 specification keeping identity decoupled).
 - **Affected Subsystem**: `backend/app/core/security.py`, `backend/app/services/auth_service.py`, `backend/app/api/deps.py`, `backend/app/api/v1/auth.py`, `backend/app/api/v1/router.py`, `backend/app/domain/identity.py`, `backend/tests/unit/test_security_core.py`, `backend/tests/unit/test_auth_service.py`, `backend/tests/integration/test_auth_api_live.py`, `backend/tests/compliance/test_stage_09_boundaries.py`.
 - **Reversibility**: Low.
+- **Checkpoint Commit**: `e664084` (`feat(auth): implement authentication service, session management, and /v1/auth routes (Stage 09)`)
 - **Status**: IMPLEMENTED / PENDING FINAL STAGE LOCK
 
 
