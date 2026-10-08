@@ -448,9 +448,14 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Date**: 2026-10-08
 - **Subsystem**: Foundation & Tooling (Stage 01)
 - **Category**: IMPLEMENTATION-SPECIFIC
-- **Decision**: Use standard Python `venv` with explicit `.venv` pathing, standardized `pyproject.toml` dependencies, and state preservation via `requirements.txt`.
-- **Rationale**: Adheres strictly to the `managing-python-dependencies` rule without polluting global environments or requiring external package manager lock-in at bootstrap.
-- **Alternatives Considered**: Poetry, Pipenv, Conda, global pip.
+- **Decision**: Establish a two-tier dependency management and installation hierarchy:
+  1. `backend/pyproject.toml` is the canonical, declarative project dependency specification (PEP 621) defining core runtime (`dependencies`) and tooling (`project.optional-dependencies.dev`).
+  2. `requirements.txt` at workspace root is strictly a generated environment snapshot / freeze of the active virtual environment (`.venv`), generated via `pip freeze` encoded strictly in standard UTF-8 (preventing Windows PowerShell UTF-16LE redirection artifacts).
+  3. The canonical installation workflow is:
+     - Development: `python -m venv .venv` followed by `pip install -e "./backend[dev]"`
+     - Pinned snapshot replication: `pip install -r requirements.txt`
+- **Rationale**: Separates declarative intent from environment state pinning while adhering strictly to standard Python tooling without introducing external package manager lock-in. Ensures deterministic replication across environments.
+- **Alternatives Considered**: Poetry, Pipenv, Conda, treating requirements.txt as primary manual manifest.
 - **Affected Subsystem**: `.venv`, `backend/pyproject.toml`, `requirements.txt`.
 - **Reversibility**: High.
 - **Status**: ADOPTED
