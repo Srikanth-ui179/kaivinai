@@ -562,12 +562,32 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `775ef1c` (`docs(db): synchronize authoritative schema documentation and verify 22-table consistency (Stage 06)`)
 - **Status**: COMPLETE / LOCKED
 
-
-
-
-
-
-
-
-
-
+### [IMP-07-01] Pure Domain Entities, Repository Abstraction, and Strict ORM Separation
+- **Date**: 2026-10-08
+- **Subsystem**: Domain Model & Repositories (`backend/app/domain/`, `backend/app/repositories/`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement pure domain entities and repository abstractions establishing strict decoupling between persistence and domain logic:
+  1. **Pure Domain Entities (`backend/app/domain/`)**:
+     - Modeled using immutable Pydantic `BaseModel` (`frozen=True`) with zero SQLAlchemy dependencies or persistence decorators.
+     - Centralized time-ordered UUIDv7 generation (`generate_uuid7()`) and UTC timestamp defaults (`utc_now()`).
+     - Domain invariants enforced at construction:
+       - `KnowledgeClaim`: non-empty original assertion; formal state transitions (`CANDIDATE -> ARTISAN_APPROVED`, `CANDIDATE -> REJECTED`, `ARTISAN_APPROVED -> SUPERSEDED`).
+       - `ConsentDeed`: `revoke()` creates immutable revoked copy; `is_ai_processing_permitted()` fail-closed check enforces active status and non-revocation.
+       - `ClaimEvidenceAnchor`: composite anchor validation ensures at least one anchor component is present; confidence score bounded in `[0.0, 1.0]`.
+       - `MediaSegment`: temporal bounds validation (`start_time_seconds <= end_time_seconds`).
+       - `Keyframe`: normalized bounding box validation (`0.0 <= x <= 1.0`).
+       - `ClaimRelationship`: self-edge prohibition (`source_claim_id != target_claim_id`).
+       - `MasterMediaAsset`: 64-hex SHA-256 hash validation.
+       - `User`: excludes password hash and credential fields, strictly isolating authentication secrets.
+  2. **Repository Layer (`backend/app/repositories/`)**:
+     - Repositories (`ClaimRepository`, `EvidenceRepository`, `ConsentRepository`, `CraftRepository`, `AuditRepository`, `UserRepository`) encapsulate all SQLAlchemy queries.
+     - Return strictly pure domain entities to callers; raw SQLAlchemy ORM instances are never leaked across repository boundaries.
+     - Specialized operations such as `UserRepository.get_hashed_password_for_user()` keep authentication hash retrieval isolated without exposing hashes on the pure `User` domain entity.
+  3. **Strict Layer Boundary Isolation**:
+     - Verified by AST-based compliance testing ensuring zero SQLAlchemy imports within `backend/app/domain/`.
+     - Zero domain services (`backend/app/services/*`), zero API endpoints (`backend/app/api/v1/*`), zero HTTP/controller logic, and zero external AI model calls created in Stage 07.
+- **Rationale**: Realizes Phase 14 Stage 07 requirements and enforces domain/persistence separation mandated by Phase 2, Phase 3, and Phase 10 architectures.
+- **Alternatives Considered**: Direct ORM active record pattern (rejected per clean architecture and boundary leakage risks), Dataclasses without validation (rejected in favor of Pydantic frozen models for rich invariant checking), domain entities inheriting from SQLAlchemy DeclarativeBase (strictly rejected per domain/ORM separation invariant).
+- **Affected Subsystem**: `backend/app/domain/`, `backend/app/repositories/`, `backend/tests/unit/test_domain_entities.py`, `backend/tests/integration/test_repositories_live.py`, `backend/tests/compliance/test_stage_07_boundaries.py`.
+- **Reversibility**: Low.
+- **Status**: IMPLEMENTED / PENDING FINAL STAGE LOCK

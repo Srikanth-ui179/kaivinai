@@ -1,1 +1,94 @@
-"""Pure domain entities and invariants (decoupled from ORM and HTTP)."""
+"""Pure Domain Entities and Value Objects for Kaivinai.
+
+Strictly decoupled from SQLAlchemy ORM entities and database tables.
+"""
+
+from app.domain.base import (
+    generate_uuid7,
+    utc_now,
+)
+from app.domain.claims import (
+    ClaimLineage,
+    ClaimStatus,
+    ClaimType,
+    ClaimVersion,
+    KnowledgeClaim,
+)
+from app.domain.consent import (
+    AccessScope,
+    ConsentDeed,
+    UsageRights,
+)
+from app.domain.craft import (
+    ArtisanProfile,
+    CraftTradition,
+    Material,
+    MaterialUsage,
+    Tool,
+    ToolUsage,
+)
+from app.domain.evidence import (
+    ClaimEvidenceAnchor,
+    Keyframe,
+    MasterMediaAsset,
+    MediaSegment,
+    MediaType,
+    TranscriptSpan,
+)
+from app.domain.governance import (
+    GovernanceAuditLog,
+    ReviewAction,
+    ReviewEvent,
+    ReviewRole,
+)
+from app.domain.identity import (
+    User,
+    UserRole,
+)
+from app.domain.multilingual import VernacularTerm
+from app.domain.relationships import (
+    ClaimRelationship,
+    RelationshipType,
+)
+
+__all__ = [
+    # Base helpers
+    "generate_uuid7",
+    "utc_now",
+    # Identity
+    "User",
+    "UserRole",
+    # Claims
+    "ClaimType",
+    "ClaimStatus",
+    "ClaimLineage",
+    "KnowledgeClaim",
+    "ClaimVersion",
+    # Relationships
+    "RelationshipType",
+    "ClaimRelationship",
+    # Evidence & Media
+    "MediaType",
+    "MasterMediaAsset",
+    "MediaSegment",
+    "TranscriptSpan",
+    "Keyframe",
+    "ClaimEvidenceAnchor",
+    # Consent & Governance
+    "AccessScope",
+    "UsageRights",
+    "ConsentDeed",
+    "ReviewAction",
+    "ReviewRole",
+    "ReviewEvent",
+    "GovernanceAuditLog",
+    # Craft & Artisans
+    "CraftTradition",
+    "ArtisanProfile",
+    "Tool",
+    "ToolUsage",
+    "Material",
+    "MaterialUsage",
+    # Multilingual
+    "VernacularTerm",
+]

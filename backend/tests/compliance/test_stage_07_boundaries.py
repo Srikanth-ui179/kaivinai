@@ -1,14 +1,14 @@
-"""Architecture Compliance Verification Tests for Stage 06.
+"""Architecture Compliance Verification Tests for Stage 07.
 
-Validates that Stage 06 (Database Schema & ORM Implementation) strictly adheres
+Validates that Stage 07 (Domain Entities, Repositories & Base ORM Separation) strictly adheres
 to locked scope boundaries and architectural layering:
 1. Exactly 22 Phase 3 persistence tables registered in Base.metadata.
-2. Zero domain repositories implemented (Stage 07 boundary).
-3. Zero domain entities implemented (Stage 07 boundary).
+2. Pure Domain Entities decoupled from SQLAlchemy: zero SQLAlchemy imports in domain/*.
+3. Repositories exist in backend/app/repositories/ and map persistence to domain entities.
 4. Zero application services implemented (Stage 08+ boundary).
 5. Zero API endpoint routes implemented (Stage 08+ boundary).
-6. ORM models represent persistence schema only without leaking business logic.
-7. Alembic migration baseline exists and realizes Phase 3 schema.
+6. ORM models represent persistence schema only.
+7. Alembic migration baseline exists and realizes Phase 3 schema without drift.
 """
 
 from pathlib import Path
@@ -100,28 +100,75 @@ def test_embedding_tables_dimension_composite_foreign_keys() -> None:
     assert "fk_emb_1536_model_composite" in fks_1536
 
 
-def test_no_domain_repositories_implemented_in_stage_06() -> None:
-    """Verify backend/app/repositories contains zero domain repositories (Stage 07 boundary)."""
+def test_domain_entities_decoupled_from_sqlalchemy() -> None:
+    """Verify that domain entities have ZERO imports of SQLAlchemy or ORM constructs."""
+    import ast
+
+    domain_dir = REPO_ROOT / "backend" / "app" / "domain"
+    assert domain_dir.is_dir(), "backend/app/domain must exist"
+
+    domain_files = list(domain_dir.glob("*.py"))
+    assert len(domain_files) >= 5, "Domain files must be populated"
+
+    for file_path in domain_files:
+        tree = ast.parse(file_path.read_text(encoding="utf-8"), filename=str(file_path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert "sqlalchemy" not in alias.name, (
+                        f"Domain file {file_path.name} imports {alias.name}"
+                    )
+            elif isinstance(node, ast.ImportFrom):
+                module = node.module or ""
+                assert "sqlalchemy" not in module, (
+                    f"Domain file {file_path.name} imports from {module}"
+                )
+                assert not module.startswith("app.db"), (
+                    f"Domain file {file_path.name} imports from {module}"
+                )
+
+
+def test_repositories_implemented_and_mapped_to_domain() -> None:
+    """Verify repository layer implementations exist in backend/app/repositories."""
     repo_dir = REPO_ROOT / "backend" / "app" / "repositories"
     assert repo_dir.is_dir(), "backend/app/repositories directory must exist"
 
     py_files = [f for f in repo_dir.glob("*.py") if f.name != "__init__.py"]
-    assert len(py_files) == 0, (
-        f"Premature repository implementations found in Stage 06: {[f.name for f in py_files]}. "
-        "Repositories belong strictly to Stage 07."
+    repo_names = {f.stem for f in py_files}
+    expected_repos = {
+        "claim_repo",
+        "evidence_repo",
+        "consent_repo",
+        "craft_repo",
+        "audit_repo",
+        "user_repo",
+    }
+    assert expected_repos.issubset(repo_names), (
+        f"Missing required repositories. Expected {expected_repos}, found {repo_names}"
     )
 
 
-def test_no_domain_services_implemented_in_stage_06() -> None:
+def test_no_domain_services_implemented_in_stage_07() -> None:
     """Verify backend/app/services contains zero domain services (Stage 08+ boundary)."""
     services_dir = REPO_ROOT / "backend" / "app" / "services"
     assert services_dir.is_dir(), "backend/app/services directory must exist"
 
     py_files = [f for f in services_dir.glob("*.py") if f.name != "__init__.py"]
     assert len(py_files) == 0, (
-        f"Premature service implementations found in Stage 06: {[f.name for f in py_files]}. "
+        f"Premature service implementations found in Stage 07: {[f.name for f in py_files]}. "
         "Application services belong to Stage 08+."
     )
+
+
+def test_no_api_routes_implemented_in_stage_07() -> None:
+    """Verify backend/app/api contains zero route controllers (Stage 08+ boundary)."""
+    api_dir = REPO_ROOT / "backend" / "app" / "api"
+    if api_dir.is_dir():
+        py_files = [f for f in api_dir.rglob("*.py") if f.name != "__init__.py"]
+        assert len(py_files) == 0, (
+            f"Premature API routes found in Stage 07: {[f.name for f in py_files]}. "
+            "API routes belong to Stage 08+."
+        )
 
 
 def test_alembic_baseline_migration_exists() -> None:
@@ -147,7 +194,7 @@ def test_documentation_matches_22_authoritative_tables() -> None:
     assert impl_plan_path.is_file(), "docs/IMPLEMENTATION_PLAN.md must exist."
     impl_plan_text = impl_plan_path.read_text(encoding="utf-8")
 
-    # Verify all 22 expected table names are documented in DATA_MODEL.md
+    # Verify all 22 expected table names are documented in DATA_MODEL.md and IMPLEMENTATION_PLAN.md
     for table_name in EXPECTED_TABLES:
         assert f"`{table_name}`" in data_model_text, (
             f"Table '{table_name}' must be documented in docs/DATA_MODEL.md"
