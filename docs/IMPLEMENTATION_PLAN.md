@@ -58,7 +58,8 @@ When resolving technical ambiguities or verifying behavior during implementation
 │       │                                        │ Governs all external endpoints.       │
 ├───────┼────────────────────────────────────────┼───────────────────────────────────────┤
 │ **4** │ Database Architecture & Schema Spec    │ AUTHORITATIVE RELATIONAL MODEL        │
-│       │ (`docs/DECISIONS.md#phase-3`)          │ Governs tables, columns, constraints. │
+│       │ (`docs/DECISIONS.md#phase-3`,          │ Governs tables, columns, constraints. │
+│       │  `docs/DATA_MODEL.md`)                 │                                       │
 ├───────┼────────────────────────────────────────┼───────────────────────────────────────┤
 │ **5** │ `docs/PROJECT_SPEC.md`                 │ PRODUCT & TRADITION PRIMACY           │
 │       │                                        │ Governs domain goals and lineage.     │
@@ -352,8 +353,9 @@ The database implementation translates the locked Phase 3 schema into Alembic mi
 ### Migration Grouping Discipline
 - **Migration Count Is an Implementation Detail**: The architecture does not mandate an arbitrary fixed number of migration files. The invariant is the faithful realization of the locked Phase 3 schema and its relational integrity rules. Migrations may be structured logically into ordered scripts that execute cleanly.
 - **pgvector & Extension Verification**: The PostgreSQL database initializes with `uuid-ossp`, `pgcrypto`, and `vector` extensions.
-- **Relational Tables Realized**:
-  - `craft_traditions`, `artisan_profiles`, `tools`, `materials`, `material_usages`
+- **Relational Tables Realized (22 Tables)**:
+  - `users`
+  - `craft_traditions`, `artisan_profiles`, `tools`, `tool_usages`, `materials`, `material_usages`
   - `master_media_assets`, `media_segments`, `transcripts`, `keyframes`
   - `claim_lineages`, `knowledge_claims`, `claim_versions`
   - `claim_evidence_anchors` (composite foreign keys locking anchors to master media), `claim_relationships`

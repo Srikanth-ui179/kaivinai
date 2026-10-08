@@ -2,7 +2,7 @@
 
 Validates that Stage 06 (Database Schema & ORM Implementation) strictly adheres
 to locked scope boundaries and architectural layering:
-1. Exactly 21 Phase 3 persistence tables registered in Base.metadata.
+1. Exactly 22 Phase 3 persistence tables registered in Base.metadata.
 2. Zero domain repositories implemented (Stage 07 boundary).
 3. Zero domain entities implemented (Stage 07 boundary).
 4. Zero application services implemented (Stage 08+ boundary).
@@ -131,3 +131,31 @@ def test_alembic_baseline_migration_exists() -> None:
 
     migrations = list(versions_dir.glob("*.py"))
     assert len(migrations) >= 1, "At least one Alembic migration script must exist."
+
+
+def test_documentation_matches_22_authoritative_tables() -> None:
+    """Verify that authoritative documentation files explicitly agree on the 22 tables."""
+    data_model_path = REPO_ROOT / "docs" / "DATA_MODEL.md"
+    assert data_model_path.is_file(), "docs/DATA_MODEL.md must exist as authoritative spec."
+    data_model_text = data_model_path.read_text(encoding="utf-8")
+
+    knowledge_model_path = REPO_ROOT / "docs" / "KNOWLEDGE_MODEL.md"
+    assert knowledge_model_path.is_file(), "docs/KNOWLEDGE_MODEL.md must exist."
+    knowledge_model_text = knowledge_model_path.read_text(encoding="utf-8")
+
+    impl_plan_path = REPO_ROOT / "docs" / "IMPLEMENTATION_PLAN.md"
+    assert impl_plan_path.is_file(), "docs/IMPLEMENTATION_PLAN.md must exist."
+    impl_plan_text = impl_plan_path.read_text(encoding="utf-8")
+
+    # Verify all 22 expected table names are documented in DATA_MODEL.md
+    for table_name in EXPECTED_TABLES:
+        assert f"`{table_name}`" in data_model_text, (
+            f"Table '{table_name}' must be documented in docs/DATA_MODEL.md"
+        )
+        assert f"`{table_name}`" in impl_plan_text, (
+            f"Table '{table_name}' must be listed in docs/IMPLEMENTATION_PLAN.md"
+        )
+
+    # Verify ToolUsage and MaterialUsage distinction in KNOWLEDGE_MODEL.md
+    assert "tool_usages" in knowledge_model_text
+    assert "material_usages" in knowledge_model_text
