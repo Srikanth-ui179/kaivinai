@@ -201,10 +201,10 @@ flowchart TD
 The 29 implementation stages execute in strict dependency order, incorporating an early minimal CI foundation, an early evaluation foundation, incremental API endpoint delivery, and index-independent retrieval:
 
 ```
-STAGE 01: Repository Foundation, Tooling & Dependency Baseline
-STAGE 02: Typed Configuration Engine & Fail-Fast Boot
-STAGE 03: Early Minimal CI Quality Foundation (Linting, Formatting, Typing, Unit Tests)
-STAGE 04: Local Development Backing Services (Docker Compose Baseline)
+STAGE 01: Repository Foundation, Tooling & Dependency Baseline [COMPLETE/LOCKED]
+STAGE 02: Typed Configuration Engine & Fail-Fast Boot [COMPLETE/LOCKED]
+STAGE 03: Early Minimal CI Quality Foundation (Linting, Formatting, Typing, Unit Tests) [COMPLETE/LOCKED]
+STAGE 04: Local Development Backing Services (Docker Compose Baseline) [COMPLETE/LOCKED]
 STAGE 05: Database Connection Pool & pgvector Extension Verification
 STAGE 06: Phase 3 Schema Implementation & Alembic Migration Baseline
 STAGE 07: Domain Entities, Repositories & Base ORM Separation (UUIDv7 Semantics)
@@ -892,17 +892,17 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 ├───────┬───────────────────────────────┬──────────────────────┬─────────────────────────┤
 │ Stage │ Objective                     │ Key Artifacts        │ Exit Criteria           │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **01**│ Project Scaffolding & Tooling │ `pyproject.toml`,    │ Python and Node envs    │
-│       │ Setup                         │ `package.json`       │ initialized cleanly.    │
+│ **01**│ Project Scaffolding & Tooling │ `pyproject.toml`,    │ [COMPLETE/LOCKED]       │
+│       │ Setup                         │ `package.json`       │ Initialized cleanly.    │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **02**│ Typed Settings & Config       │ `core/config.py`     │ Missing config aborts   │
-│       │                               │                      │ startup immediately.    │
+│ **02**│ Typed Settings & Config       │ `core/config.py`     │ [COMPLETE/LOCKED]       │
+│       │                               │                      │ Fail-fast boot verified.│
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **03**│ Early Minimal CI Foundation   │ `.github/workflows/` │ Formatting, linting, and│
-│       │                               │ or local CI scripts  │ unit test runners pass. │
+│ **03**│ Early Minimal CI Foundation   │ `.github/workflows/` │ [COMPLETE/LOCKED]       │
+│       │                               │ or local CI scripts  │ CI quality gates pass.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **04**│ Local Development Backing Svc │ `deploy/local/`      │ Postgres, Redis, MinIO  │
-│       │                               │ compose manifest     │ healthy in single boot. │
+│ **04**│ Local Development Backing Svc │ `deploy/local/`      │ [COMPLETE/LOCKED]       │
+│       │                               │ compose manifest     │ Runtime stack verified. │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **05**│ DB Connection & Extension Init│ `db/session.py`      │ pgvector vector cosine  │
 │       │                               │                      │ queries execute cleanly.│

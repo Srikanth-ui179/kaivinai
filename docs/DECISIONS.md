@@ -507,8 +507,8 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Rationale**: Fulfills Phase 13 Section 4 local development architecture and Phase 14 Stage 04 requirements. Pinning immutable digests for MinIO resolves Docker Hub / Quay.io community image deprecation while guaranteeing reproducible local development infrastructure across developer workstations.
 - **Alternatives Considered**: Mutable `:latest` tags (rejected for reproducibility failure), unpinned third-party forks, mock in-memory stores.
 - **Affected Subsystem**: `deploy/local/`, `scripts/verify_local_stack.py`, `scripts/run_checks.py`, `backend/tests/compliance/test_local_compose_configuration.py`.
-- **Reversibility**: High.
-- **Status**: ADOPTED
+- **Checkpoint Commit**: `35a0dd0` (`fix(deploy): pin minio images and add local stack runtime verification (Stage 04)`)
+- **Status**: COMPLETE / LOCKED
 
 
 
