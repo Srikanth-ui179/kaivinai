@@ -482,6 +482,18 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Reversibility**: High.
 - **Status**: ADOPTED
 
+### [IMP-03-02] Frontend Dependency Strategy & Future Lockfile Milestone
+- **Date**: 2026-10-08
+- **Subsystem**: Frontend Presentation Tier (`frontend/package.json`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: In Stage 01–25, the frontend repository remains a lightweight presentation boundary skeleton without a committed `package-lock.json`. CI utilizes `npm install` for dependency resolution. The generation and commitment of a deterministic `package-lock.json` and transition to `npm ci` is formally deferred to Stage 26 (Next.js Presentation Application Shell & Typed API Client Boundary).
+- **Rationale**: Preserves focus on backend authoritative systems, data architecture, and AI capability adapters while avoiding premature lockfile churn during early scaffolding phases.
+- **Alternatives Considered**: Commit lockfile during Stage 01/03, migrate to pnpm/yarn.
+- **Affected Subsystem**: `frontend/`, `.github/workflows/ci.yml`.
+- **Reversibility**: High.
+- **Status**: ADOPTED
+
+
 
 
 

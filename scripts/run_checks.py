@@ -53,27 +53,43 @@ def main() -> int:
     parser.add_argument(
         "--backend-only", action="store_true", help="Run all backend checks."
     )
+    parser.add_argument(
+        "--frontend-only", action="store_true", help="Run frontend type check."
+    )
 
     args = parser.parse_args()
 
     python_bin = sys.executable
+    import shutil
 
-    checks: list[tuple[list[str], str]] = []
+    npm_bin = shutil.which("npm")
+
+    checks: list[tuple[list[str], str, Path]] = []
 
     run_all = not (
-        args.lint_only or args.format_only or args.type_only or args.test_only
+        args.lint_only
+        or args.format_only
+        or args.type_only
+        or args.test_only
+        or args.backend_only
+        or args.frontend_only
     )
 
     if run_all or args.lint_only or args.backend_only:
         checks.append(
-            ([python_bin, "-m", "ruff", "check", "backend"], "Ruff Lint Check")
+            (
+                [python_bin, "-m", "ruff", "check", "backend", "scripts"],
+                "Ruff Lint Check",
+                REPO_ROOT,
+            )
         )
 
     if run_all or args.format_only or args.backend_only:
         checks.append(
             (
-                [python_bin, "-m", "ruff", "format", "--check", "backend"],
+                [python_bin, "-m", "ruff", "format", "--check", "backend", "scripts"],
                 "Ruff Format Check",
+                REPO_ROOT,
             )
         )
 
@@ -89,19 +105,33 @@ def main() -> int:
                     "backend",
                 ],
                 "Mypy Static Type Check",
+                REPO_ROOT,
             )
         )
 
     if run_all or args.test_only or args.backend_only:
-        checks.append(([python_bin, "-m", "pytest", "-v"], "Pytest Test Suite"))
+        checks.append(
+            ([python_bin, "-m", "pytest", "-v"], "Pytest Test Suite", REPO_ROOT)
+        )
+
+    if (run_all or args.frontend_only) and npm_bin:
+        frontend_dir = REPO_ROOT / "frontend"
+        if (frontend_dir / "node_modules").is_dir():
+            checks.append(
+                (
+                    [npm_bin, "run", "type-check"],
+                    "Frontend TypeScript Type Check",
+                    frontend_dir,
+                )
+            )
 
     print("==================================================")
     print("      KAIVINAI LOCAL QUALITY & CI RUNNER          ")
     print("==================================================")
 
     failed: list[str] = []
-    for cmd, desc in checks:
-        if not run_command(cmd, desc):
+    for cmd, desc, cwd in checks:
+        if not run_command(cmd, desc, cwd=cwd):
             failed.append(desc)
 
     print("\n--------------------------------------------------")
