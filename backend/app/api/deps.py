@@ -17,8 +17,12 @@ from app.core.errors import AuthenticationError, AuthorizationError
 from app.core.redis import get_redis_client
 from app.db.session import get_async_session
 from app.domain.identity import SecurityContext, User, UserRole
+from app.repositories.claim_repo import ClaimRepository
+from app.repositories.consent_repo import ConsentRepository
+from app.repositories.craft_repo import CraftRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
+from app.services.policy_service import PolicyService
 
 # Optional HTTPBearer to cleanly support Swagger UI / OpenTelemetry headers
 http_bearer = HTTPBearer(auto_error=False)
@@ -40,6 +44,40 @@ async def get_user_repository(
 ) -> UserRepository:
     """Provide UserRepository instance bound to the request database session."""
     return UserRepository(session)
+
+
+async def get_consent_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ConsentRepository:
+    """Provide ConsentRepository instance bound to the request database session."""
+    return ConsentRepository(session)
+
+
+async def get_claim_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ClaimRepository:
+    """Provide ClaimRepository instance bound to the request database session."""
+    return ClaimRepository(session)
+
+
+async def get_craft_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> CraftRepository:
+    """Provide CraftRepository instance bound to the request database session."""
+    return CraftRepository(session)
+
+
+async def get_policy_service(
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    claim_repo: Annotated[ClaimRepository, Depends(get_claim_repository)],
+    craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
+) -> PolicyService:
+    """Provide PolicyService instance bound to repositories for contextual authorization."""
+    return PolicyService(
+        consent_repo=consent_repo,
+        claim_repo=claim_repo,
+        craft_repo=craft_repo,
+    )
 
 
 async def get_redis() -> AsyncGenerator[aioredis.Redis, None]:

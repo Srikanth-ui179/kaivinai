@@ -664,4 +664,48 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `383498f` (`fix(auth): enforce fail-closed Redis session revocation and restrict in-memory fallback (Stage 09)`)
 - **Status**: COMPLETE / LOCKED
 
+### [IMP-10-01] Contextual Authorization Model & Consent Enforcement Implementation
+- **Date**: 2026-10-09
+- **Subsystem**: Security & Governance (`backend/app/services/policy_service.py`, `backend/app/api/deps.py`, `backend/app/repositories/craft_repo.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the authoritative contextual authorization engine, epistemic sovereignty rules, access vs. usage rights separation, fail-closed consent enforcement, and Phase 5 early retrieval eligibility gate:
+  1. **6-Stage Contextual Authorization Pipeline (`backend/app/services/policy_service.py`)**:
+     - *Stage 1: Identity & Active Status Resolution*: Rejects inactive or suspended user accounts fail-closed (`ACCOUNT_INACTIVE`).
+     - *Stage 2: Base Role Evaluation & Separation of Duties (SoD)*:
+       - Curators can triage candidate claims and view drafts, but possess ZERO authority to approve claims (`CURATOR_CANNOT_APPROVE_CLAIM`).
+       - Administrators hold system management permissions (`SYSTEM_ADMIN`), but possess ZERO craft epistemic authority (`ADMIN_ZERO_EPISTEMIC_AUTHORITY` on claim approval, draft viewing, or consent deed mutation).
+       - Learners possess zero approval, triage, or consent mutation permissions.
+       - Artisans possess claim approval and consent deed mutation authority strictly within their workshop/lineage.
+     - *Stage 3: Resource Ownership & Epistemic Authority Relationship*:
+       - Cross-artisan checks enforce that an artisan can only approve claims (`caller_artisan_id == claim.artisan_id`) and mutate consent deeds (`caller_artisan_id == consent.artisan_id`) belonging to their own profile.
+       - Candidate drafts of other artisans are hidden from peer artisans (`ARTISAN_CANDIDATE_ACCESS_RESTRICTED`).
+     - *Stage 4: Consent Scope & Access Verification*:
+       - Revoked consent deeds immediately deny operational access to all callers (`CONSENT_REVOKED`), while allowing owning artisans to view their own deed governance metadata (`VIEW_CONSENT`).
+       - Scopes verified strictly: `PUBLIC` is accessible to all authenticated callers; `RESEARCH_ONLY` requires caller scope `RESEARCH_ONLY`; `RESTRICTED_COMMUNITY` requires caller scope `RESTRICTED_COMMUNITY` or verified community membership.
+     - *Stage 5: Usage Rights & Processing Authorization (Access Rights != Usage Rights)*:
+       - Viewing rights (`access_scope = PUBLIC`) do NOT grant downstream AI processing or evaluation rights.
+       - AI model processing (`PROCESS_AI`) requires an active consent deed with `allows_ai_processing = True`. Content marked `ALL_RIGHTS_RESERVED` prohibits AI processing unless explicitly opted-in.
+       - Benchmark / evaluation inclusion (`EVALUATION_USE`) requires an active consent deed with `allows_evaluation_use = True`.
+     - *Stage 6: Operational State & Final Policy Decision*: Emits immutable `PolicyDecision(allowed, code, reason, details)` with fail-closed `.raise_if_denied()` raising `AuthorizationError` (HTTP 403).
+  2. **Phase 5 Early Retrieval Eligibility Gate (`evaluate_retrieval_eligibility`)**:
+     - Evaluates candidate retrieval eligibility prior to search fusion and generation firewall.
+     - Enforces all five mandatory invariants:
+       1. Claim lifecycle status is `ARTISAN_APPROVED`.
+       2. `is_current_approved_version == True` (at most one canonical version per lineage).
+       3. Associated consent deed is active and unrevoked (`revoked_at IS NULL`).
+       4. Consent `access_scope` is authorized within caller's verified scopes.
+       5. Verifiable relational link exists in `claim_evidence_anchors`.
+  3. **Repository Integration & Dependency Injection (`backend/app/api/deps.py`)**:
+     - Async methods `authorize_claim_access()` and `authorize_consent_mutation()` dynamically resolve claim, consent, and caller artisan profile via `ClaimRepository`, `ConsentRepository`, and `CraftRepository`.
+     - Exposes `get_policy_service` FastAPI dependency injecting scoped repositories for HTTP handlers.
+  4. **Strict Boundary Preservation**:
+     - Zero Stage 11+ storage adapters (`adapters/storage/*`), zero Stage 12+ Celery task workers (`workers/*`), zero new database migrations or schema alterations (22 tables preserved).
+     - FastAPI shell routes remain strictly restricted to `/health/*` and `/v1/auth/*`.
+- **Rationale**: Realizes Phase 5 Section 2, Phase 12 Section 4, and Phase 14 Stage 10 requirements with strict fail-closed security, cultural epistemic sovereignty, and non-collapsing authorization boundaries.
+- **Alternatives Considered**: Simple RBAC role checks (rejected for failing to enforce resource ownership and consent deeds); boolean flags on user profiles (rejected for ambient authority risk); validating consent inside vector indexes rather than policy gate (rejected per Phase 5 early retrieval filtering requirement).
+- **Affected Subsystem**: `backend/app/services/policy_service.py`, `backend/app/api/deps.py`, `backend/app/repositories/craft_repo.py`, `backend/tests/unit/test_policy_service.py`, `backend/tests/compliance/test_stage_10_boundaries.py`, `backend/tests/integration/test_policy_service_live.py`.
+- **Reversibility**: Low.
+- **Status**: ADOPTED (IMPLEMENTATION PENDING LOCK)
+
+
 

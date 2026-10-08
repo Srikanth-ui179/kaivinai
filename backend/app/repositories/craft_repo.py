@@ -213,6 +213,13 @@ class CraftRepository:
         orm = result.scalar_one_or_none()
         return _to_domain_artisan(orm) if orm else None
 
+    async def get_artisan_by_user_id(self, user_id: uuid.UUID) -> ArtisanProfile | None:
+        """Fetch artisan profile bound to an authenticated user account."""
+        stmt = select(ArtisanProfileORM).where(ArtisanProfileORM.user_id == user_id)
+        result = await self._session.execute(stmt)
+        orm = result.scalar_one_or_none()
+        return _to_domain_artisan(orm) if orm else None
+
     async def list_artisans_by_tradition(self, tradition_id: uuid.UUID) -> list[ArtisanProfile]:
         """List all artisans practicing a given craft tradition."""
         stmt = (

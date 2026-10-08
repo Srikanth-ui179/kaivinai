@@ -154,12 +154,12 @@ def test_routes_restricted_to_health_and_v1_auth() -> None:
             assert not path.startswith(prefix), f"Prohibited future stage endpoint found: {path}"
 
 
-def test_services_restricted_to_auth_service_only() -> None:
-    """Verify backend/app/services contains only auth_service.py (Stage 10+ boundary)."""
+def test_services_restricted_to_stage_09_and_10() -> None:
+    """Verify backend/app/services contains only Stage 09 and Stage 10 services (Stage 11+ boundary)."""
     services_dir = REPO_ROOT / "backend" / "app" / "services"
     assert services_dir.is_dir()
 
     py_files = {f.name for f in services_dir.glob("*.py") if f.name != "__init__.py"}
-    assert py_files == {"auth_service.py"}, (
-        f"Unexpected services beyond Stage 09 found: {py_files - {'auth_service.py'}}"
+    assert py_files.issubset({"auth_service.py", "policy_service.py"}), (
+        f"Unexpected services beyond Stage 10 found: {py_files - {'auth_service.py', 'policy_service.py'}}"
     )
