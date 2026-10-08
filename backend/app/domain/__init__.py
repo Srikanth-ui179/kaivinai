@@ -42,6 +42,7 @@ from app.domain.governance import (
     ReviewRole,
 )
 from app.domain.identity import (
+    SecurityContext,
     User,
     UserRole,
 )
@@ -58,6 +59,7 @@ __all__ = [
     # Identity
     "User",
     "UserRole",
+    "SecurityContext",
     # Claims
     "ClaimType",
     "ClaimStatus",

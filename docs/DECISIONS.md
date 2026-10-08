@@ -628,3 +628,35 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `f37693c` (`docs(api): record Stage 08 decision IMP-08-01 and checkpoint commit`)
 - **Status**: COMPLETE / LOCKED
 
+### [IMP-09-01] Authentication & Session Token Management Implementation
+- **Date**: 2026-10-09
+- **Subsystem**: Authentication & Session Management (`backend/app/core/security.py`, `backend/app/services/auth_service.py`, `backend/app/api/deps.py`, `backend/app/api/v1/auth.py`, `backend/app/domain/identity.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement authoritative authentication, credential protection, session token management, and SecurityContext resolution conforming to Phase 10 and Phase 12 architecture:
+  1. **Memory-Hard Credential Protection (`backend/app/core/security.py`)**:
+     - Utilizes `hashlib.scrypt` (RFC 7914) with adaptive work factors `n=16384, r=8, p=1, maxmem=32MB` and 16-byte random salts.
+     - Formats hashes as `$scrypt$n=16384,r=8,p=1$<salt_hex>$<hash_hex>` within `VARCHAR(255)`.
+     - Validates hashes via `hmac.compare_digest` in constant time, preventing timing side-channel attacks.
+     - Zero external C-dependencies or foreign binary bindings required.
+  2. **Stateless RFC 7519 HS256 Token Format (`backend/app/core/security.py`)**:
+     - Emits and verifies HMAC-SHA256 signed JSON Web Tokens using server-side `SECRET_KEY` and `JWT_ALGORITHM`.
+     - Access tokens embed `sub` (User UUID), `email`, `username`, `role`, `scopes`, `iat`, `exp` (60m default), and unique `jti`.
+     - Refresh tokens embed `sub`, `iat`, `exp` (7d default), and `jti` for secure session rotation.
+  3. **Continuous Revocation & Session Management (`backend/app/services/auth_service.py`)**:
+     - Revocation on logout or refresh token rotation records revoked `jti` in Redis (`auth:revoked:{jti}`) with TTL matching the token's remaining lifetime.
+     - Graceful fallback to in-memory set when Redis is unavailable.
+  4. **Strict Decoupling of AuthN from AuthZ (`backend/app/domain/identity.py`, `backend/app/api/deps.py`)**:
+     - `SecurityContext` models authenticated caller identity, role, and scopes.
+     - Invariant preserved: authentication establishes caller identity but confers ZERO ambient permissions on resources, claims, or consent deeds.
+     - Contextual policy evaluation is strictly decoupled and deferred to Stage 10 (`policy_service.py`).
+  5. **API & Boundary Layering (`backend/app/api/v1/auth.py`, `backend/app/main.py`)**:
+     - Routes exposed: `POST /v1/auth/register` (201), `POST /v1/auth/login` (200), `POST /v1/auth/refresh` (200), `POST /v1/auth/logout` (200), `GET /v1/auth/me` (200).
+     - Standardized exceptions `AuthenticationError` (401) and `AuthorizationError` (403) integrate into the unified `APIErrorResponse` envelope.
+     - Zero Stage 10+ policy engines, storage adapters, workers, or business routes mounted.
+- **Rationale**: Realizes Phase 10 Section 19, Phase 12 Section 4, and Phase 14 Stage 09 requirements with memory-hard security and zero leakage.
+- **Alternatives Considered**: Argon2id via third-party C-bindings (rejected in favor of standard-library scrypt to avoid unmanaged binary wheels on Windows); stateful server-side sessions only (rejected per stateless REST scalability and mobile/web client requirements); external IdP coupling (rejected per Stage 09 specification keeping identity decoupled).
+- **Affected Subsystem**: `backend/app/core/security.py`, `backend/app/services/auth_service.py`, `backend/app/api/deps.py`, `backend/app/api/v1/auth.py`, `backend/app/api/v1/router.py`, `backend/app/domain/identity.py`, `backend/tests/unit/test_security_core.py`, `backend/tests/unit/test_auth_service.py`, `backend/tests/integration/test_auth_api_live.py`, `backend/tests/compliance/test_stage_09_boundaries.py`.
+- **Reversibility**: Low.
+- **Status**: IMPLEMENTED / PENDING FINAL STAGE LOCK
+
+

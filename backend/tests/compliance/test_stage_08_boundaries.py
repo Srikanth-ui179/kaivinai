@@ -150,43 +150,13 @@ def test_repositories_implemented_and_mapped_to_domain() -> None:
     )
 
 
-def test_app_shell_routes_restricted_to_health_probes() -> None:
-    """Verify application shell only mounts health routes and zero Stage 09+ business routes."""
+def test_app_shell_mounts_health_probes() -> None:
+    """Verify application shell properly mounts health probe endpoints."""
     openapi_paths = set(fastapi_app.openapi()["paths"].keys())
 
     # Health routes must be present
     assert "/health/live" in openapi_paths
     assert "/health/ready" in openapi_paths
-
-    # Zero /v1 business routes should exist in Stage 08
-    v1_routes = [r for r in openapi_paths if r.startswith("/v1")]
-    assert len(v1_routes) == 0, (
-        f"Premature /v1 routes found in Stage 08 application shell: {v1_routes}. "
-        "Business routes belong to Stage 09+."
-    )
-
-
-def test_no_domain_services_implemented_in_stage_08() -> None:
-    """Verify backend/app/services contains zero domain services (Stage 09+ boundary)."""
-    services_dir = REPO_ROOT / "backend" / "app" / "services"
-    assert services_dir.is_dir(), "backend/app/services directory must exist"
-
-    py_files = [f for f in services_dir.glob("*.py") if f.name != "__init__.py"]
-    assert len(py_files) == 0, (
-        f"Premature service implementations found in Stage 08: {[f.name for f in py_files]}. "
-        "Application services belong to Stage 09+."
-    )
-
-
-def test_no_business_api_controllers_in_stage_08() -> None:
-    """Verify backend/app/api/v1 contains zero business controllers (Stage 09+ boundary)."""
-    v1_dir = REPO_ROOT / "backend" / "app" / "api" / "v1"
-    if v1_dir.is_dir():
-        py_files = [f for f in v1_dir.glob("*.py") if f.name != "__init__.py"]
-        assert len(py_files) == 0, (
-            f"Premature v1 API routes found in Stage 08: {[f.name for f in py_files]}. "
-            "v1 routes belong to Stage 09+."
-        )
 
 
 def test_alembic_baseline_migration_exists() -> None:

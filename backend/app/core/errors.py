@@ -101,6 +101,42 @@ class ConflictError(AppError):
         )
 
 
+class AuthenticationError(AppError):
+    """Raised when authentication credentials are missing, invalid, or expired."""
+
+    def __init__(
+        self,
+        message: str = "Authentication required or credentials invalid",
+        code: str = "AUTHENTICATION_FAILED",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+            category=ErrorCategory.AUTHENTICATION_ERROR,
+            http_status=status.HTTP_401_UNAUTHORIZED,
+            details=details,
+        )
+
+
+class AuthorizationError(AppError):
+    """Raised when an authenticated actor has insufficient permissions for an operation."""
+
+    def __init__(
+        self,
+        message: str = "Operation not permitted under current security context",
+        code: str = "INSUFFICIENT_PERMISSIONS",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+            category=ErrorCategory.AUTHORIZATION_ERROR,
+            http_status=status.HTTP_403_FORBIDDEN,
+            details=details,
+        )
+
+
 def _get_correlation_id(request: Request) -> str | None:
     """Extract correlation ID from request state or header."""
     corr_id: str | None = getattr(request.state, "correlation_id", None)

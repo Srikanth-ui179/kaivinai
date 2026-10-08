@@ -13,6 +13,17 @@ from app.core.config import get_settings
 logger = logging.getLogger(__name__)
 
 
+def get_redis_client(redis_url: str | None = None) -> aioredis.Redis:
+    """Return an asynchronous Redis client instance."""
+    target_url = redis_url or get_settings().REDIS_URL
+    return aioredis.from_url(
+        target_url,
+        decode_responses=True,
+        socket_connect_timeout=2.0,
+        socket_timeout=2.0,
+    )
+
+
 async def check_redis_health(
     redis_url: str | None = None,
     timeout_seconds: float = 2.0,

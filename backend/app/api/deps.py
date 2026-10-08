@@ -1,0 +1,177 @@
+"""Authoritative FastAPI dependency injection primitives.
+
+Provides database sessions, repositories, authentication services,
+and SecurityContext resolution conforming to Phase 10 and Phase 12 architecture.
+"""
+
+import uuid
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from typing import Annotated
+
+import redis.asyncio as aioredis
+from fastapi import Depends, Header
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AuthenticationError, AuthorizationError
+from app.core.redis import get_redis_client
+from app.db.session import get_async_session
+from app.domain.identity import SecurityContext, User, UserRole
+from app.repositories.user_repo import UserRepository
+from app.services.auth_service import AuthService
+
+# Optional HTTPBearer to cleanly support Swagger UI / OpenTelemetry headers
+http_bearer = HTTPBearer(auto_error=False)
+
+
+async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
+    """Provide an asynchronous database session with clean commit/rollback/close lifecycle."""
+    async for session in get_async_session():
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+
+async def get_user_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> UserRepository:
+    """Provide UserRepository instance bound to the request database session."""
+    return UserRepository(session)
+
+
+async def get_redis() -> AsyncGenerator[aioredis.Redis, None]:
+    """Provide an asynchronous Redis client with clean connection closure."""
+    client = get_redis_client()
+    try:
+        yield client
+    finally:
+        await client.aclose()
+
+
+async def get_auth_service(
+    user_repo: Annotated[UserRepository, Depends(get_user_repository)],
+    redis_client: Annotated[aioredis.Redis, Depends(get_redis)],
+) -> AuthService:
+    """Provide AuthService instance bound to current session and Redis."""
+    return AuthService(user_repo=user_repo, redis_client=redis_client)
+
+
+async def get_token_header(
+    auth_credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(http_bearer)],
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+) -> str:
+    """Extract raw bearer token from Authorization header.
+
+    Raises:
+        AuthenticationError: If header is missing or malformed.
+    """
+    if auth_credentials is not None:
+        return auth_credentials.credentials
+
+    if authorization is not None:
+        parts = authorization.strip().split()
+        if len(parts) == 2 and parts[0].lower() == "bearer":
+            return parts[1]
+
+    raise AuthenticationError(
+        message="Authentication bearer token is required",
+        code="AUTHENTICATION_REQUIRED",
+    )
+
+
+async def get_current_user(
+    token: Annotated[str, Depends(get_token_header)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    user_repo: Annotated[UserRepository, Depends(get_user_repository)],
+) -> User:
+    """Validate bearer token and resolve authenticated User domain entity.
+
+    Raises:
+        AuthenticationError: If token is invalid, expired, revoked, or user inactive.
+    """
+    payload = await auth_service.verify_token(token)
+    if payload.get("type") != "access":
+        raise AuthenticationError(
+            message="Invalid token type: access token required",
+            code="INVALID_TOKEN_TYPE",
+        )
+
+    user_id_str = payload.get("sub")
+    if not user_id_str:
+        raise AuthenticationError(
+            message="Token payload lacks subject identity",
+            code="INVALID_TOKEN_CLAIMS",
+        )
+
+    try:
+        user_id = uuid.UUID(user_id_str)
+    except ValueError as exc:
+        raise AuthenticationError(
+            message="Malformed user identifier in token",
+            code="INVALID_TOKEN_CLAIMS",
+        ) from exc
+
+    user = await user_repo.get_user(user_id)
+    if not user:
+        raise AuthenticationError(
+            message="User account no longer exists",
+            code="USER_NOT_FOUND",
+        )
+
+    if not user.is_active:
+        raise AuthenticationError(
+            message="User account is inactive or suspended",
+            code="ACCOUNT_INACTIVE",
+        )
+
+    return user
+
+
+async def get_security_context(
+    current_user: Annotated[User, Depends(get_current_user)],
+    token: Annotated[str, Depends(get_token_header)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> SecurityContext:
+    """Resolve immutable SecurityContext for the authenticated actor.
+
+    IMPORTANT INVARIANT:
+    Confers ZERO ambient resource permissions (AuthN != AuthZ).
+    """
+    try:
+        payload = await auth_service.verify_token(token)
+        jti = payload.get("jti")
+        scopes = payload.get("scopes", ["PUBLIC"])
+    except Exception:
+        jti = None
+        scopes = ["PUBLIC"]
+
+    return auth_service.build_security_context(
+        user=current_user,
+        token_jti=jti,
+        scopes=scopes,
+    )
+
+
+def require_role(
+    *allowed_roles: UserRole,
+) -> Callable[[SecurityContext], Awaitable[SecurityContext]]:
+    """Dependency factory checking that authenticated caller has one of the allowed roles.
+
+    Raises:
+        AuthorizationError: If caller's role is not permitted.
+    """
+
+    async def _role_checker(
+        security_context: Annotated[SecurityContext, Depends(get_security_context)],
+    ) -> SecurityContext:
+        if security_context.role not in allowed_roles:
+            raise AuthorizationError(
+                message=f"Role '{security_context.role.value}' has insufficient permissions for this operation",
+                code="INSUFFICIENT_ROLE_PERMISSIONS",
+            )
+        return security_context
+
+    return _role_checker

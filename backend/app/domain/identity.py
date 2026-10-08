@@ -46,3 +46,32 @@ class User(BaseModel):
         if not clean or len(clean) < 3:
             raise ValueError("username must be at least 3 characters.")
         return clean
+
+
+class SecurityContext(BaseModel):
+    """Immutable caller security context established upon successful authentication.
+
+    IMPORTANT ARCHITECTURAL INVARIANT:
+    Authentication establishes caller identity and role, but confers ZERO ambient
+    resource permissions. Every subsequent operation must undergo independent
+    contextual authorization evaluation:
+    Identity -> Role -> Resource Relationship -> Consent -> Usage Rights -> Policy Decision.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    user_id: uuid.UUID
+    email: str
+    username: str
+    role: UserRole
+    scopes: list[str] = Field(default_factory=lambda: ["PUBLIC"])
+    is_active: bool = True
+    token_jti: str | None = None
+
+    def has_role(self, *roles: UserRole) -> bool:
+        """Check if caller possesses any of the specified roles."""
+        return self.role in roles
+
+    def has_scope(self, scope: str) -> bool:
+        """Check if caller possesses a specific access scope."""
+        return scope in self.scopes
