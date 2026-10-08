@@ -523,8 +523,10 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Verification & Testing Isolation: Standard unit/compliance test suite remains 100% Docker-independent; live database tests (`backend/tests/integration/test_database_live.py`) and smoke verification (`scripts/verify_local_stack.py`) are explicitly isolated and execute against live PostgreSQL when available.
 - **Rationale**: Implements Phase 14 Stage 05 requirements and satisfies Phase 1 Section 1 / Phase 3 Section 1 database invariants without prematurely introducing ORM domain models, database tables, or Alembic migrations (reserved for Stage 06).
 - **Alternatives Considered**: psycopg (psycopg3 async - mature but heavier dependency tree compared to lightweight asyncpg), synchronous psycopg2 (strictly rejected per async architecture), raw asyncpg connection pool without SQLAlchemy (rejected to preserve unified session management for future SQLAlchemy models in Stage 06).
-- **Affected Subsystem**: `backend/app/db/session.py`, `backend/app/db/__init__.py`, `backend/app/core/config.py`, `scripts/verify_local_stack.py`, `backend/tests/unit/test_database_session.py`, `backend/tests/compliance/test_stage_05_boundaries.py`, `backend/tests/integration/test_database_live.py`.
-- **Status**: ADOPTED
+- **Checkpoint Commits**:
+  - `75140fc` (`feat(db): add async PostgreSQL connection layer and pgvector verification (Stage 05)`)
+  - `1da560e` (`docs(db): correct async pool terminology and refine asyncpg rationale (Stage 05)`)
+- **Status**: COMPLETE / LOCKED
 
 
 
