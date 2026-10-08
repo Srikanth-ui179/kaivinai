@@ -590,4 +590,5 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Alternatives Considered**: Direct ORM active record pattern (rejected per clean architecture and boundary leakage risks), Dataclasses without validation (rejected in favor of Pydantic frozen models for rich invariant checking), domain entities inheriting from SQLAlchemy DeclarativeBase (strictly rejected per domain/ORM separation invariant).
 - **Affected Subsystem**: `backend/app/domain/`, `backend/app/repositories/`, `backend/tests/unit/test_domain_entities.py`, `backend/tests/integration/test_repositories_live.py`, `backend/tests/compliance/test_stage_07_boundaries.py`.
 - **Reversibility**: Low.
+- **Checkpoint Commit**: `33aab15` (`feat(domain): implement pure domain entities, repository layer, and ORM separation (Stage 07)`)
 - **Status**: IMPLEMENTED / PENDING FINAL STAGE LOCK
