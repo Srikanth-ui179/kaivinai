@@ -81,14 +81,39 @@ async def test_live_pgvector_orthogonal_vectors() -> None:
 
 
 @pytest.mark.asyncio
-async def test_live_database_zero_public_tables_invariant() -> None:
-    """Verify zero application tables exist in PostgreSQL public schema."""
+async def test_live_database_phase_3_tables_present() -> None:
+    """Verify all 21 Phase 3 tables are present in PostgreSQL public schema."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
 
+    expected_tables = {
+        "artisan_profiles",
+        "claim_embeddings_1024",
+        "claim_embeddings_1536",
+        "claim_evidence_anchors",
+        "claim_lineages",
+        "claim_relationships",
+        "claim_versions",
+        "consent_deeds",
+        "craft_traditions",
+        "embedding_models",
+        "governance_audit_log",
+        "keyframes",
+        "knowledge_claims",
+        "master_media_assets",
+        "material_usages",
+        "materials",
+        "media_segments",
+        "review_events",
+        "tools",
+        "transcripts",
+        "users",
+    }
+
     async for session in get_async_session():
         result = await session.execute(
-            text("SELECT count(*) FROM pg_tables WHERE schemaname = 'public';")
+            text("SELECT tablename FROM pg_tables WHERE schemaname = 'public';")
         )
-        table_count = result.scalar()
-        assert table_count == 0, f"Found {table_count} premature tables in public schema!"
+        existing = {row[0] for row in result}
+        missing = expected_tables - existing
+        assert not missing, f"Missing Phase 3 tables in live PostgreSQL: {missing}"

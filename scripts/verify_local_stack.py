@@ -174,7 +174,7 @@ def verify_database_extensions_and_zero_tables() -> bool:
         return False
     print(f"    [PASS] PostgreSQL extensions verified: {sorted(expected)} present.")
 
-    # Zero tables check
+    # Phase 3 schema tables check
     tbl_proc = run_cmd(
         [
             "docker",
@@ -202,13 +202,38 @@ def verify_database_extensions_and_zero_tables() -> bool:
         )
         return False
 
-    tables = [t.strip() for t in tbl_proc.stdout.strip().splitlines() if t.strip()]
-    if tables:
-        print(
-            f"    [FAIL] Schema violation: premature tables found in public schema: {tables}"
-        )
+    tables = {t.strip() for t in tbl_proc.stdout.strip().splitlines() if t.strip()}
+    expected_tables = {
+        "artisan_profiles",
+        "claim_embeddings_1024",
+        "claim_embeddings_1536",
+        "claim_evidence_anchors",
+        "claim_lineages",
+        "claim_relationships",
+        "claim_versions",
+        "consent_deeds",
+        "craft_traditions",
+        "embedding_models",
+        "governance_audit_log",
+        "keyframes",
+        "knowledge_claims",
+        "master_media_assets",
+        "material_usages",
+        "materials",
+        "media_segments",
+        "review_events",
+        "tools",
+        "transcripts",
+        "users",
+    }
+    missing_tables = expected_tables - tables
+    if missing_tables:
+        print(f"    [FAIL] Missing Phase 3 schema tables: {sorted(missing_tables)}")
         return False
-    print("    [PASS] Verified zero tables created in PostgreSQL public schema.")
+
+    print(
+        f"    [PASS] Verified {len(expected_tables)} Phase 3 schema tables present in PostgreSQL public schema."
+    )
     return True
 
 
