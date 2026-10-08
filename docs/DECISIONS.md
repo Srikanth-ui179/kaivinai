@@ -594,3 +594,34 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `33aab15` (`feat(domain): implement pure domain entities, repository layer, and ORM separation (Stage 07)`)
   - `fdd5bc3` (`docs(domain): record Stage 07 decision IMP-07-01 and checkpoint commit`)
 - **Status**: COMPLETE / LOCKED
+
+### [IMP-08-01] FastAPI Monolith Application Shell, Middleware, and Health Probes
+- **Date**: 2026-10-09
+- **Subsystem**: Backend Gateway & API Shell (`backend/app/main.py`, `backend/app/api/health.py`, `backend/app/core/errors.py`, `backend/app/core/redis.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the authoritative FastAPI application shell, middleware pipeline, unified error envelope, and health probes:
+  1. **ASGI Application Shell (`backend/app/main.py`)**:
+     - Configured via `create_app()` factory with typed metadata (`PROJECT_NAME`, `VERSION`, `ENVIRONMENT`) flowing from `app.core.config.get_settings()`.
+     - API docs (`/docs`, `/redoc`) conditionally exposed only in debug/non-production environments.
+     - Lifespan context manager gracefully handles startup and clean async database engine disposal (`dispose_engine()`) on shutdown.
+  2. **Middleware Pipeline**:
+     - *CORS Middleware*: Enforces allowed origins via typed `CORS_ORIGINS` configuration with credentials support.
+     - *Correlation ID Middleware*: Inspects and propagates `X-Correlation-ID` (or `X-Request-ID`) across incoming requests and outgoing response headers, auto-generating monotonic `corr_<hex>` tokens when omitted.
+  3. **Unified Non-Leaking Error Handling (`backend/app/core/errors.py`)**:
+     - Standardized error schema (`APIErrorResponse`) conforming to Phase 10 Section 17.1 with `code`, `message`, `category`, `http_status`, `correlation_id`, and optional `details`.
+     - Standardized handlers for `AppError`, `StarletteHTTPException`, `RequestValidationError`, and catch-all `Exception`.
+     - Sanitizes internal tracebacks, passwords, SQL syntax, and internal IPs from ever leaking across API boundaries.
+  4. **Health & Readiness Probes (`backend/app/api/health.py`, `backend/app/core/redis.py`)**:
+     - `GET /health/live`: Fast process liveness probe returning HTTP 200 `{"status": "alive"}`.
+     - `GET /health/ready`: Deep dependency-aware readiness probe validating active PostgreSQL connectivity (`check_database_health()`) and Redis connectivity (`check_redis_health()`).
+     - Returns HTTP 200 `{"status": "ready", "database": "connected", "redis": "connected"}` when both dependencies respond.
+     - Returns HTTP 503 `{"status": "not_ready", ...}` when any dependency fails without leaking internal connection strings, credentials, or network addresses.
+  5. **Strict Boundary Preservation**:
+     - Zero Stage 09+ business routes (`/v1/auth`, `/v1/claims`, etc.) mounted.
+     - Zero domain services implemented in `app/services/`.
+- **Rationale**: Realizes Phase 13 Section 6 and Phase 14 Stage 08 requirements, establishing an operational, observable, non-leaking application shell before introducing authentication (Stage 09).
+- **Alternatives Considered**: Direct exception re-raising without unified envelope (rejected per Phase 10 API error contract); hardcoded liveness ping only without deep readiness (rejected per Phase 13 Section 6.2 requirement for dependency-aware probes); separate microservices for health checks (rejected per modular monolith architecture).
+- **Affected Subsystem**: `backend/app/main.py`, `backend/app/api/health.py`, `backend/app/core/errors.py`, `backend/app/core/redis.py`, `backend/tests/unit/test_app_shell.py`, `backend/tests/integration/test_health_live.py`, `backend/tests/compliance/test_stage_08_boundaries.py`.
+- **Reversibility**: Low.
+- **Status**: IMPLEMENTED / PENDING FINAL STAGE LOCK
+

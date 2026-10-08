@@ -1,20 +1,22 @@
-"""Architecture Compliance Verification Tests for Stage 07.
+"""Architecture Compliance Verification Tests for Stage 08.
 
-Validates that Stage 07 (Domain Entities, Repositories & Base ORM Separation) strictly adheres
-to locked scope boundaries and architectural layering:
+Validates that Stage 08 (FastAPI Monolith Application Shell & Health Probes)
+strictly adheres to locked scope boundaries and architectural layering:
 1. Exactly 22 Phase 3 persistence tables registered in Base.metadata.
 2. Pure Domain Entities decoupled from SQLAlchemy: zero SQLAlchemy imports in domain/*.
 3. Repositories exist in backend/app/repositories/ and map persistence to domain entities.
-4. Zero application services implemented (Stage 08+ boundary).
-5. Zero API endpoint routes implemented (Stage 08+ boundary).
-6. ORM models represent persistence schema only.
-7. Alembic migration baseline exists and realizes Phase 3 schema without drift.
+4. FastAPI app shell initializes only health probes (/health/live, /health/ready).
+5. Zero application services implemented (Stage 09+ boundary).
+6. Zero business API routes implemented in /v1 (Stage 09+ boundary).
+7. Unified error handlers match Phase 10 Section 17.1.
+8. Alembic migration baseline exists and realizes Phase 3 schema without drift.
 """
 
 from pathlib import Path
 
-import app.db.models  # noqa: F401 - ensure all models loaded
+from app.db import models as _app_db_models  # noqa: F401 - ensure all models loaded
 from app.db.base import Base
+from app.main import app as fastapi_app
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
@@ -148,26 +150,42 @@ def test_repositories_implemented_and_mapped_to_domain() -> None:
     )
 
 
-def test_no_domain_services_implemented_in_stage_07() -> None:
-    """Verify backend/app/services contains zero domain services (Stage 08+ boundary)."""
+def test_app_shell_routes_restricted_to_health_probes() -> None:
+    """Verify application shell only mounts health routes and zero Stage 09+ business routes."""
+    openapi_paths = set(fastapi_app.openapi()["paths"].keys())
+
+    # Health routes must be present
+    assert "/health/live" in openapi_paths
+    assert "/health/ready" in openapi_paths
+
+    # Zero /v1 business routes should exist in Stage 08
+    v1_routes = [r for r in openapi_paths if r.startswith("/v1")]
+    assert len(v1_routes) == 0, (
+        f"Premature /v1 routes found in Stage 08 application shell: {v1_routes}. "
+        "Business routes belong to Stage 09+."
+    )
+
+
+def test_no_domain_services_implemented_in_stage_08() -> None:
+    """Verify backend/app/services contains zero domain services (Stage 09+ boundary)."""
     services_dir = REPO_ROOT / "backend" / "app" / "services"
     assert services_dir.is_dir(), "backend/app/services directory must exist"
 
     py_files = [f for f in services_dir.glob("*.py") if f.name != "__init__.py"]
     assert len(py_files) == 0, (
-        f"Premature service implementations found in Stage 07: {[f.name for f in py_files]}. "
-        "Application services belong to Stage 08+."
+        f"Premature service implementations found in Stage 08: {[f.name for f in py_files]}. "
+        "Application services belong to Stage 09+."
     )
 
 
-def test_no_api_routes_implemented_in_stage_07() -> None:
-    """Verify backend/app/api contains zero route controllers (Stage 08+ boundary)."""
-    api_dir = REPO_ROOT / "backend" / "app" / "api"
-    if api_dir.is_dir():
-        py_files = [f for f in api_dir.rglob("*.py") if f.name != "__init__.py"]
+def test_no_business_api_controllers_in_stage_08() -> None:
+    """Verify backend/app/api/v1 contains zero business controllers (Stage 09+ boundary)."""
+    v1_dir = REPO_ROOT / "backend" / "app" / "api" / "v1"
+    if v1_dir.is_dir():
+        py_files = [f for f in v1_dir.glob("*.py") if f.name != "__init__.py"]
         assert len(py_files) == 0, (
-            f"Premature API routes found in Stage 07: {[f.name for f in py_files]}. "
-            "API routes belong to Stage 08+."
+            f"Premature v1 API routes found in Stage 08: {[f.name for f in py_files]}. "
+            "v1 routes belong to Stage 09+."
         )
 
 
@@ -194,7 +212,6 @@ def test_documentation_matches_22_authoritative_tables() -> None:
     assert impl_plan_path.is_file(), "docs/IMPLEMENTATION_PLAN.md must exist."
     impl_plan_text = impl_plan_path.read_text(encoding="utf-8")
 
-    # Verify all 22 expected table names are documented in DATA_MODEL.md and IMPLEMENTATION_PLAN.md
     for table_name in EXPECTED_TABLES:
         assert f"`{table_name}`" in data_model_text, (
             f"Table '{table_name}' must be documented in docs/DATA_MODEL.md"
@@ -203,6 +220,5 @@ def test_documentation_matches_22_authoritative_tables() -> None:
             f"Table '{table_name}' must be listed in docs/IMPLEMENTATION_PLAN.md"
         )
 
-    # Verify ToolUsage and MaterialUsage distinction in KNOWLEDGE_MODEL.md
     assert "tool_usages" in knowledge_model_text
     assert "material_usages" in knowledge_model_text
