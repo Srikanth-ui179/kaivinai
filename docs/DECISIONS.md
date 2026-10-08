@@ -715,7 +715,11 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Alternatives Considered**: Simple RBAC role checks (rejected for failing to enforce resource ownership and consent deeds); boolean flags on user profiles (rejected for ambient authority risk); validating consent inside vector indexes rather than policy gate (rejected per Phase 5 early retrieval filtering requirement).
 - **Affected Subsystem**: `backend/app/services/policy_service.py`, `backend/app/api/deps.py`, `backend/app/repositories/craft_repo.py`, `backend/tests/unit/test_policy_service.py`, `backend/tests/compliance/test_stage_10_boundaries.py`, `backend/tests/integration/test_policy_service_live.py`.
 - **Reversibility**: Low.
-- **Status**: ADOPTED (IMPLEMENTATION PENDING LOCK)
+- **Checkpoint Commits**:
+  - `05ad14a` (`feat(authz): implement contextual authorization model and consent enforcement (Stage 10)`)
+  - `3489702` (`fix(authz): clarify contextual policy implementation strategy and harden PUBLIC scope semantics (Stage 10)`)
+- **Status**: COMPLETE / LOCKED
+
 
 
 
