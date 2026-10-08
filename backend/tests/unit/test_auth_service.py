@@ -1,9 +1,11 @@
+import time
 import uuid
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
 from app.core.errors import AuthenticationError, ConflictError
+from app.core.security import create_jwt_token, decode_jwt_token
 from app.domain.identity import User, UserRole
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
@@ -229,3 +231,181 @@ def test_build_security_context_invariant(auth_service: AuthService) -> None:
     assert context.has_role(UserRole.LEARNER) is False
     assert context.has_scope("PUBLIC") is True
     assert context.has_scope("RESTRICTED_COMMUNITY") is False
+
+
+class MockRedisClient:
+    """Mock Redis client for deterministic cross-instance and failure testing."""
+
+    def __init__(self, shared_store: dict[str, str] | None = None) -> None:
+        self.store: dict[str, str] = shared_store if shared_store is not None else {}
+        self.should_fail: bool = False
+
+    async def set(self, key: str, value: str, ex: int | None = None) -> bool:
+        if self.should_fail:
+            raise ConnectionError("Simulated Redis connection failure")
+        self.store[key] = value
+        return True
+
+    async def exists(self, key: str) -> int:
+        if self.should_fail:
+            raise ConnectionError("Simulated Redis connection failure")
+        return 1 if key in self.store else 0
+
+
+@pytest.mark.asyncio
+async def test_isolated_dev_test_in_memory_revocation_fallback() -> None:
+    """Test 2: Isolated development/test fallback works when explicitly permitted."""
+    repo = InMemoryUserRepository()
+    service = AuthService(
+        user_repo=cast(UserRepository, repo),
+        redis_client=None,
+        allow_in_memory_fallback=True,
+    )
+    user = await service.register(
+        email="fallback@test.com",
+        username="fallback_user",
+        password="Password123!",
+    )
+    tokens = service.create_token_pair(user)
+    token = tokens["access_token"]
+    payload = await service.verify_token(token)
+
+    # Revoke in-memory
+    await service.revoke_token(payload["jti"], ttl_seconds=3600)
+
+    # Verification fails closed on revoked token
+    with pytest.raises(AuthenticationError) as exc_info:
+        await service.verify_token(token)
+    assert exc_info.value.code == "TOKEN_REVOKED"
+
+
+@pytest.mark.asyncio
+async def test_deployed_environment_strictly_prohibits_in_memory_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test 3: Production/staging strictly forbids in-memory fallback."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+
+    repo = InMemoryUserRepository()
+    with pytest.raises(ValueError, match="strictly prohibited in 'production'"):
+        AuthService(
+            user_repo=cast(UserRepository, repo),
+            redis_client=None,
+            allow_in_memory_fallback=True,
+        )
+
+
+@pytest.mark.asyncio
+async def test_redis_unavailable_in_security_required_mode_fails_closed() -> None:
+    """Test 4: When shared revocation is required and Redis is unavailable, operations fail closed."""
+    repo = InMemoryUserRepository()
+    mock_redis = MockRedisClient()
+
+    service = AuthService(
+        user_repo=cast(UserRepository, repo),
+        redis_client=cast(Any, mock_redis),
+        allow_in_memory_fallback=False,  # Enforce shared revocation
+    )
+
+    user = await service.register(
+        email="failclosed@test.com",
+        username="failclosed_user",
+        password="Password123!",
+    )
+    tokens = service.create_token_pair(user)
+    token = tokens["access_token"]
+    payload = decode_jwt_token(token)
+
+    # 1. Normal state: token verifies OK
+    verified = await service.verify_token(token)
+    assert verified["sub"] == str(user.id)
+
+    # 2. Redis becomes unavailable: verify_token MUST fail closed rather than assuming valid!
+    mock_redis.should_fail = True
+    with pytest.raises(AuthenticationError) as exc_info:
+        await service.verify_token(token)
+    assert exc_info.value.code == "REVOCATION_CHECK_FAILED"
+
+    # 3. Redis becomes unavailable: revoke_token MUST fail closed rather than silently swallowing
+    with pytest.raises(AuthenticationError) as exc_info:
+        await service.revoke_token(payload["jti"], ttl_seconds=3600)
+    assert exc_info.value.code == "REVOCATION_STORE_UNAVAILABLE"
+
+
+@pytest.mark.asyncio
+async def test_revoked_token_cannot_be_accepted_through_different_process_context() -> None:
+    """Test 5: Token revoked in process A cannot be accepted in process B (authoritative shared store)."""
+    shared_redis_store: dict[str, str] = {}
+    redis_instance_a = MockRedisClient(shared_store=shared_redis_store)
+    redis_instance_b = MockRedisClient(shared_store=shared_redis_store)
+
+    repo_a = InMemoryUserRepository()
+    repo_b = InMemoryUserRepository()
+
+    service_a = AuthService(
+        user_repo=cast(UserRepository, repo_a),
+        redis_client=cast(Any, redis_instance_a),
+        allow_in_memory_fallback=False,
+    )
+    service_b = AuthService(
+        user_repo=cast(UserRepository, repo_b),
+        redis_client=cast(Any, redis_instance_b),
+        allow_in_memory_fallback=False,
+    )
+
+    user = await service_a.register(
+        email="shared@test.com",
+        username="shared_user",
+        password="Password123!",
+    )
+    tokens = service_a.create_token_pair(user)
+    token = tokens["access_token"]
+    payload = decode_jwt_token(token)
+
+    # Process B can verify token before revocation
+    await service_b.verify_token(token)
+
+    # Process A revokes the token
+    await service_a.revoke_token(payload["jti"], ttl_seconds=3600)
+
+    # Process B (different memory space) verifies token -> MUST detect revocation via Redis!
+    with pytest.raises(AuthenticationError) as exc_info:
+        await service_b.verify_token(token)
+    assert exc_info.value.code == "TOKEN_REVOKED"
+
+
+@pytest.mark.asyncio
+async def test_token_expiry_works_independently_of_revocation_store() -> None:
+    """Test 6: Expired token fails immediately with TOKEN_EXPIRED independently of revocation state."""
+    repo = InMemoryUserRepository()
+    mock_redis = MockRedisClient()
+
+    service = AuthService(
+        user_repo=cast(UserRepository, repo),
+        redis_client=cast(Any, mock_redis),
+        allow_in_memory_fallback=False,
+    )
+
+    user_id = uuid.uuid4()
+    # Create an already expired token (exp in past)
+    expired_payload = {
+        "sub": str(user_id),
+        "email": "expired@test.com",
+        "username": "expired_user",
+        "role": "LEARNER",
+        "scopes": ["PUBLIC"],
+        "iat": int(time.time()) - 3600,
+        "exp": int(time.time()) - 60,
+        "jti": str(uuid.uuid4()),
+        "type": "access",
+    }
+    expired_token = create_jwt_token(expired_payload)
+
+    # Even if Redis is down, expired token is rejected by cryptographic timestamp validation
+    mock_redis.should_fail = True
+    with pytest.raises(AuthenticationError) as exc_info:
+        await service.verify_token(expired_token)
+    assert exc_info.value.code == "TOKEN_EXPIRED"

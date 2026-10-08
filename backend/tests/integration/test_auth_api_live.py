@@ -9,8 +9,9 @@ Validates end-to-end HTTP request/response flows against live PostgreSQL and Red
 - Unified error response envelope compliance.
 """
 
+import asyncio
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import Generator
 
 import httpx
 import pytest
@@ -21,10 +22,10 @@ from app.main import create_app
 
 
 @pytest.fixture(autouse=True)
-async def cleanup_database_engine() -> AsyncGenerator[None, None]:
+def cleanup_database_engine() -> Generator[None, None, None]:
     """Ensure clean async engine disposal across test event loops."""
     yield
-    await dispose_engine()
+    asyncio.run(dispose_engine())
 
 
 @pytest.mark.asyncio

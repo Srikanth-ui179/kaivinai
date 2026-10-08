@@ -169,29 +169,23 @@ async def logout(
 ) -> LogoutResponse:
     """Revoke the current access token and optional refresh token."""
     # Revoke access token
-    try:
-        access_payload = decode_jwt_token(token)
-        jti = access_payload.get("jti")
-        exp = access_payload.get("exp")
-        if jti and exp:
-            now = int(time.time())
-            ttl = max(1, exp - now)
-            await auth_service.revoke_token(jti, ttl)
-    except Exception:
-        pass
+    access_payload = decode_jwt_token(token)
+    jti = access_payload.get("jti")
+    exp = access_payload.get("exp")
+    if jti and exp:
+        now = int(time.time())
+        ttl = max(1, exp - now)
+        await auth_service.revoke_token(jti, ttl)
 
     # Revoke optional refresh token
     if payload and payload.refresh_token:
-        try:
-            refresh_payload = decode_jwt_token(payload.refresh_token)
-            jti = refresh_payload.get("jti")
-            exp = refresh_payload.get("exp")
-            if jti and exp:
-                now = int(time.time())
-                ttl = max(1, exp - now)
-                await auth_service.revoke_token(jti, ttl)
-        except Exception:
-            pass
+        refresh_payload = decode_jwt_token(payload.refresh_token)
+        r_jti = refresh_payload.get("jti")
+        r_exp = refresh_payload.get("exp")
+        if r_jti and r_exp:
+            now = int(time.time())
+            r_ttl = max(1, r_exp - now)
+            await auth_service.revoke_token(r_jti, r_ttl)
 
     return LogoutResponse(status="logged_out")
 

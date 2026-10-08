@@ -642,9 +642,11 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
      - Emits and verifies HMAC-SHA256 signed JSON Web Tokens using server-side `SECRET_KEY` and `JWT_ALGORITHM`.
      - Access tokens embed `sub` (User UUID), `email`, `username`, `role`, `scopes`, `iat`, `exp` (60m default), and unique `jti`.
      - Refresh tokens embed `sub`, `iat`, `exp` (7d default), and `jti` for secure session rotation.
-  3. **Continuous Revocation & Session Management (`backend/app/services/auth_service.py`)**:
-     - Revocation on logout or refresh token rotation records revoked `jti` in Redis (`auth:revoked:{jti}`) with TTL matching the token's remaining lifetime.
-     - Graceful fallback to in-memory set when Redis is unavailable.
+  3. **Authoritative Shared Revocation & Fail-Closed Session Management (`backend/app/services/auth_service.py`)**:
+     - Shared Redis is authoritative for distributed session revocation in deployed environments (staging/production). Revocation on logout or refresh token rotation records revoked `jti` in Redis (`auth:revoked:{jti}`) with TTL matching the token's remaining lifetime.
+     - Fail-Closed Operational Guarantee: When shared revocation is required (`allow_in_memory_fallback=False`, enforced by default across deployed environments and HTTP dependencies), any Redis unavailability or connection failure fails closed (`REVOCATION_CHECK_FAILED`, `REVOCATION_STORE_UNAVAILABLE`), denying access to unverified sessions rather than accepting potentially revoked tokens.
+     - Strict Environment Isolation: Process-local in-memory fallback is strictly prohibited in staging and production (`ValueError` raised at initialization). In-memory fallback is restricted exclusively to explicitly isolated development/test contexts where the limitation is intentional and opt-in (`allow_in_memory_fallback=True`).
+     - Independent Token Expiration: Cryptographic timestamp validation (`exp`) remains fully independent of revocation store reachability, ensuring expired tokens are rejected immediately even if Redis is unreachable.
   4. **Strict Decoupling of AuthN from AuthZ (`backend/app/domain/identity.py`, `backend/app/api/deps.py`)**:
      - `SecurityContext` models authenticated caller identity, role, and scopes.
      - Invariant preserved: authentication establishes caller identity but confers ZERO ambient permissions on resources, claims, or consent deeds.

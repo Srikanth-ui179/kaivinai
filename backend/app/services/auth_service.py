@@ -29,16 +29,43 @@ REVOCATION_KEY_PREFIX = "auth:revoked:"
 
 
 class AuthService:
-    """Service encapsulating user authentication and session management."""
+    """Service encapsulating user authentication and session management.
+
+    Session Revocation Guarantees:
+    - In deployed environments (staging, production), Redis is strictly required as the
+      authoritative shared revocation store. If Redis is unreachable or unconfigured,
+      operations that verify or mutate revocation state FAIL CLOSED (raising AuthenticationError)
+      rather than permitting potentially revoked sessions.
+    - An in-memory revocation fallback exists solely for explicitly isolated development or test
+      contexts (allow_in_memory_fallback=True). Passing allow_in_memory_fallback=True in staging
+      or production is strictly prohibited and raises a ValueError at initialization.
+    """
 
     def __init__(
         self,
         user_repo: UserRepository,
         redis_client: aioredis.Redis | None = None,
+        allow_in_memory_fallback: bool | None = None,
     ) -> None:
         self._user_repo = user_repo
         self._redis = redis_client
-        # In-memory fallback for environments without an active Redis client
+
+        settings = get_settings()
+        is_deployed = settings.ENVIRONMENT in ("staging", "production")
+
+        if allow_in_memory_fallback is not None:
+            if allow_in_memory_fallback and is_deployed:
+                raise ValueError(
+                    f"In-memory revocation fallback is strictly prohibited in '{settings.ENVIRONMENT}' environment. "
+                    "A shared Redis revocation store is required."
+                )
+            self._allow_in_memory_fallback = allow_in_memory_fallback
+        else:
+            # Default: never allow in-memory fallback in staging/production.
+            # In dev/test, allow only when redis_client is omitted (isolated test context).
+            self._allow_in_memory_fallback = (not is_deployed) and (redis_client is None)
+
+        # In-memory revocation store (only used when explicitly permitted in dev/test)
         self._in_memory_revoked: set[str] = set()
 
     async def register(
@@ -210,28 +237,63 @@ class AuthService:
         return self.create_token_pair(user)
 
     async def revoke_token(self, jti: str, ttl_seconds: int) -> None:
-        """Mark a token JTI as revoked until its expiry time."""
+        """Mark a token JTI as revoked until its expiry time.
+
+        Raises:
+            AuthenticationError: If the authoritative revocation store is required and unreachable (fails closed).
+        """
         if self._redis is not None:
             try:
                 key = f"{REVOCATION_KEY_PREFIX}{jti}"
                 await self._redis.set(key, "1", ex=ttl_seconds)
                 return
             except Exception as err:
-                logger.warning("Redis token revocation failed: %s", err)
+                logger.error("Authoritative Redis token revocation failed: %s", err)
+                if not self._allow_in_memory_fallback:
+                    raise AuthenticationError(
+                        message="Session revocation unavailable: shared revocation store unreachable",
+                        code="REVOCATION_STORE_UNAVAILABLE",
+                    ) from err
+                logger.warning(
+                    "Failing over to process-local in-memory revocation store (isolated dev/test only)."
+                )
 
-        # Fallback to in-memory set
+        if not self._allow_in_memory_fallback:
+            raise AuthenticationError(
+                message="Session revocation unavailable: shared revocation store required",
+                code="REVOCATION_STORE_UNAVAILABLE",
+            )
+
         self._in_memory_revoked.add(jti)
 
     async def is_token_revoked(self, jti: str) -> bool:
-        """Check whether a token JTI is recorded as revoked."""
+        """Check whether a token JTI is recorded as revoked.
+
+        Raises:
+            AuthenticationError: If the authoritative revocation store is required and unreachable (fails closed).
+        """
         if self._redis is not None:
             try:
                 key = f"{REVOCATION_KEY_PREFIX}{jti}"
                 exists = await self._redis.exists(key)
-                if exists:
-                    return True
+                return bool(exists)
             except Exception as err:
-                logger.warning("Redis token check failed: %s", err)
+                logger.error("Authoritative Redis token check failed: %s", err)
+                if not self._allow_in_memory_fallback:
+                    # Fail closed: cannot verify that the session has not been revoked
+                    raise AuthenticationError(
+                        message="Session verification unavailable: revocation store unreachable",
+                        code="REVOCATION_CHECK_FAILED",
+                    ) from err
+                logger.warning(
+                    "Failing over to process-local in-memory revocation check (isolated dev/test only)."
+                )
+
+        if not self._allow_in_memory_fallback:
+            raise AuthenticationError(
+                message="Session verification unavailable: shared revocation store required",
+                code="REVOCATION_STORE_UNAVAILABLE",
+            )
 
         return jti in self._in_memory_revoked
 
