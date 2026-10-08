@@ -433,3 +433,227 @@ def test_early_retrieval_eligibility_gate_all_five_invariants() -> None:
         ).allowed
         is False
     )
+
+
+def test_public_scope_never_acts_as_authorization_bypass() -> None:
+    """Verify PUBLIC access scope never acts as an authorization bypass across policy boundaries."""
+    policy_service = PolicyService()
+    artisan_id = uuid.uuid4()
+
+    claim = KnowledgeClaim(
+        id=uuid.uuid4(),
+        lineage_id=uuid.uuid4(),
+        artisan_id=artisan_id,
+        tradition_id=uuid.uuid4(),
+        claim_type=ClaimType.TECHNIQUE,
+        assertion_original="Public Craft Assertion",
+        status=ClaimStatus.ARTISAN_APPROVED,
+    )
+
+    candidate_claim = KnowledgeClaim(
+        id=uuid.uuid4(),
+        lineage_id=uuid.uuid4(),
+        artisan_id=artisan_id,
+        tradition_id=uuid.uuid4(),
+        claim_type=ClaimType.TECHNIQUE,
+        assertion_original="Candidate Draft Assertion",
+        status=ClaimStatus.CANDIDATE,
+    )
+
+    deed = ConsentDeed(
+        id=uuid.uuid4(),
+        artisan_id=artisan_id,
+        claim_id=claim.id,
+        access_scope=AccessScope.PUBLIC,
+        usage_rights=UsageRights.EDUCATIONAL_NON_COMMERCIAL,
+        allows_ai_processing=False,
+        allows_evaluation_use=False,
+    )
+
+    learner_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="learner@thanjavur.in",
+        username="learner",
+        role=UserRole.LEARNER,
+        scopes=["PUBLIC"],
+    )
+
+    # 1. Viewing approved public claim is allowed
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.VIEW_CLAIM,
+            claim=claim,
+            consent=deed,
+        ).allowed
+        is True
+    )
+
+    # 2. Cannot approve claims
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.APPROVE_CLAIM,
+            claim=claim,
+            consent=deed,
+        ).allowed
+        is False
+    )
+
+    # 3. Cannot mutate claims
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.MUTATE_CLAIM,
+            claim=claim,
+            consent=deed,
+        ).allowed
+        is False
+    )
+
+    # 4. Cannot mutate consent deeds
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.MUTATE_CONSENT,
+            consent=deed,
+        ).allowed
+        is False
+    )
+
+    # 5. Cannot process AI without explicit deed grant
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.PROCESS_AI,
+            claim=claim,
+            consent=deed,
+        ).allowed
+        is False
+    )
+
+    # 6. Cannot use for model evaluation without explicit deed grant
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.EVALUATION_USE,
+            claim=claim,
+            consent=deed,
+        ).allowed
+        is False
+    )
+
+    # 7. Cannot view candidate drafts
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.VIEW_CLAIM,
+            claim=candidate_claim,
+            consent=deed,
+        ).allowed
+        is False
+    )
+
+    # 8. Cannot view candidate media
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.VIEW_MEDIA,
+            claim=candidate_claim,
+            consent=deed,
+        ).allowed
+        is False
+    )
+
+    # 9. Cannot bypass revoked consent
+    revoked_deed = deed.revoke(at_time=datetime.now(UTC))
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.VIEW_CLAIM,
+            claim=claim,
+            consent=revoked_deed,
+        ).allowed
+        is False
+    )
+
+
+def test_claim_mutation_boundaries_and_separation_of_duties() -> None:
+    """Verify claim mutation boundaries enforce SoD and Epistemic Sovereignty."""
+    policy_service = PolicyService()
+    artisan_id = uuid.uuid4()
+    other_artisan_id = uuid.uuid4()
+
+    candidate_claim = KnowledgeClaim(
+        id=uuid.uuid4(),
+        lineage_id=uuid.uuid4(),
+        artisan_id=artisan_id,
+        tradition_id=uuid.uuid4(),
+        claim_type=ClaimType.TECHNIQUE,
+        assertion_original="Candidate Draft",
+        status=ClaimStatus.CANDIDATE,
+    )
+    approved_claim = KnowledgeClaim(
+        id=uuid.uuid4(),
+        lineage_id=uuid.uuid4(),
+        artisan_id=artisan_id,
+        tradition_id=uuid.uuid4(),
+        claim_type=ClaimType.TECHNIQUE,
+        assertion_original="Approved Claim",
+        status=ClaimStatus.ARTISAN_APPROVED,
+    )
+
+    curator_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="curator@museum.org",
+        username="curator",
+        role=UserRole.CURATOR,
+        scopes=["PUBLIC"],
+    )
+    artisan_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="artisan@guild.in",
+        username="artisan",
+        role=UserRole.ARTISAN,
+        scopes=["PUBLIC"],
+    )
+
+    # Curator can mutate/triage candidate claim drafts
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=curator_ctx,
+            action=PolicyAction.MUTATE_CLAIM,
+            claim=candidate_claim,
+        ).allowed
+        is True
+    )
+
+    # Curator CANNOT mutate approved canonical claims
+    curator_approved = policy_service.evaluate_contextual_policy(
+        context=curator_ctx,
+        action=PolicyAction.MUTATE_CLAIM,
+        claim=approved_claim,
+    )
+    assert curator_approved.allowed is False
+    assert curator_approved.code == "CURATOR_CANNOT_MUTATE_APPROVED_CLAIM"
+
+    # Owning artisan can mutate own claims
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=artisan_ctx,
+            action=PolicyAction.MUTATE_CLAIM,
+            claim=candidate_claim,
+            caller_artisan_id=artisan_id,
+        ).allowed
+        is True
+    )
+
+    # Foreign artisan cannot mutate other artisan's claims
+    mismatch = policy_service.evaluate_contextual_policy(
+        context=artisan_ctx,
+        action=PolicyAction.MUTATE_CLAIM,
+        claim=candidate_claim,
+        caller_artisan_id=other_artisan_id,
+    )
+    assert mismatch.allowed is False
+    assert mismatch.code == "ARTISAN_OWNERSHIP_MISMATCH"

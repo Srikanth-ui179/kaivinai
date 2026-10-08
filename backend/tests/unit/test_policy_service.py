@@ -1,7 +1,7 @@
 """Comprehensive unit tests for Contextual Authorization and Policy Engine (Stage 10).
 
-Validates the 6-stage contextual authorization pipeline, Separation of Duties (SoD),
-Artisan Epistemic Sovereignty, Access Rights vs. Usage Rights distinction,
+Validates the contextual authorization implementation strategy evaluating independent policy dimensions,
+Separation of Duties (SoD), Artisan Epistemic Sovereignty, Access Rights vs. Usage Rights distinction,
 and the Phase 5 Early Retrieval Eligibility Gate.
 """
 
@@ -594,3 +594,195 @@ def test_policy_decision_raise_if_denied() -> None:
         denied_decision.raise_if_denied()
     assert exc_info.value.code == "CURATOR_CANNOT_APPROVE_CLAIM"
     assert exc_info.value.http_status == 403
+
+
+def test_public_scope_never_acts_as_authorization_bypass(
+    policy_service: PolicyService,
+    artisan_id: uuid.UUID,
+    approved_claim: KnowledgeClaim,
+    candidate_claim: KnowledgeClaim,
+    public_consent_deed: ConsentDeed,
+) -> None:
+    """Verify that PUBLIC access scope strictly permits viewing and NEVER acts as an authorization bypass."""
+    learner_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="learner@test.com",
+        username="learner_user",
+        role=UserRole.LEARNER,
+        scopes=["PUBLIC"],
+    )
+
+    # 1. Viewing approved public claim is allowed
+    assert (
+        policy_service.evaluate_contextual_policy(
+            context=learner_ctx,
+            action=PolicyAction.VIEW_CLAIM,
+            claim=approved_claim,
+            consent=public_consent_deed,
+        ).allowed
+        is True
+    )
+
+    # 2. PUBLIC scope does NOT confer claim approval authority
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.APPROVE_CLAIM,
+        claim=approved_claim,
+        consent=public_consent_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "LEARNER_CANNOT_APPROVE_CLAIM"
+
+    # 3. PUBLIC scope does NOT confer claim mutation authority
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.MUTATE_CLAIM,
+        claim=approved_claim,
+        consent=public_consent_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "FORBIDDEN_ROLE"
+
+    # 4. PUBLIC scope does NOT confer consent deed mutation authority
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.MUTATE_CONSENT,
+        consent=public_consent_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "FORBIDDEN_ROLE"
+
+    # 5. PUBLIC scope does NOT confer AI processing rights
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.PROCESS_AI,
+        claim=approved_claim,
+        consent=public_consent_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "AI_PROCESSING_NOT_PERMITTED"
+
+    # 6. PUBLIC scope does NOT confer evaluation dataset rights
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.EVALUATION_USE,
+        claim=approved_claim,
+        consent=public_consent_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "EVALUATION_USE_NOT_PERMITTED"
+
+    # 7. PUBLIC scope does NOT allow viewing candidate drafts
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.VIEW_CLAIM,
+        claim=candidate_claim,
+        consent=public_consent_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "LEARNER_CANNOT_VIEW_CANDIDATE"
+
+    # 8. PUBLIC scope does NOT allow viewing candidate media
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.VIEW_MEDIA,
+        claim=candidate_claim,
+        consent=public_consent_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "LEARNER_CANNOT_VIEW_CANDIDATE"
+
+    # 9. PUBLIC scope does NOT bypass consent revocation
+    revoked_deed = public_consent_deed.revoke(at_time=datetime.now(UTC))
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.VIEW_CLAIM,
+        claim=approved_claim,
+        consent=revoked_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "CONSENT_REVOKED"
+
+    # 10. Caller explicitly lacking PUBLIC scope in context is denied access
+    no_public_ctx = learner_ctx.model_copy(update={"scopes": []})
+    dec = policy_service.evaluate_contextual_policy(
+        context=no_public_ctx,
+        action=PolicyAction.VIEW_CLAIM,
+        claim=approved_claim,
+        consent=public_consent_deed,
+    )
+    assert dec.allowed is False
+    assert dec.code == "INSUFFICIENT_ACCESS_SCOPE"
+
+
+def test_mutate_claim_permissions_and_boundaries(
+    policy_service: PolicyService,
+    artisan_id: uuid.UUID,
+    other_artisan_id: uuid.UUID,
+    approved_claim: KnowledgeClaim,
+    candidate_claim: KnowledgeClaim,
+) -> None:
+    """Verify claim mutation boundaries: Artisans within lineage, Curators during draft triage only."""
+    learner_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="learner@test.com",
+        username="learner",
+        role=UserRole.LEARNER,
+    )
+    curator_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="curator@test.com",
+        username="curator",
+        role=UserRole.CURATOR,
+    )
+    artisan_ctx = SecurityContext(
+        user_id=uuid.uuid4(),
+        email="artisan@test.com",
+        username="artisan",
+        role=UserRole.ARTISAN,
+    )
+
+    # 1. Learner cannot mutate claims
+    dec = policy_service.evaluate_contextual_policy(
+        context=learner_ctx,
+        action=PolicyAction.MUTATE_CLAIM,
+        claim=candidate_claim,
+    )
+    assert dec.allowed is False
+    assert dec.code == "FORBIDDEN_ROLE"
+
+    # 2. Curator can mutate/triage candidate claim drafts
+    dec = policy_service.evaluate_contextual_policy(
+        context=curator_ctx,
+        action=PolicyAction.MUTATE_CLAIM,
+        claim=candidate_claim,
+    )
+    assert dec.allowed is True
+
+    # 3. Curator CANNOT mutate approved canonical claims
+    dec = policy_service.evaluate_contextual_policy(
+        context=curator_ctx,
+        action=PolicyAction.MUTATE_CLAIM,
+        claim=approved_claim,
+    )
+    assert dec.allowed is False
+    assert dec.code == "CURATOR_CANNOT_MUTATE_APPROVED_CLAIM"
+
+    # 4. Owning artisan can mutate own claims
+    dec = policy_service.evaluate_contextual_policy(
+        context=artisan_ctx,
+        action=PolicyAction.MUTATE_CLAIM,
+        claim=candidate_claim,
+        caller_artisan_id=artisan_id,
+    )
+    assert dec.allowed is True
+
+    # 5. Foreign artisan cannot mutate other artisan's claims
+    dec = policy_service.evaluate_contextual_policy(
+        context=artisan_ctx,
+        action=PolicyAction.MUTATE_CLAIM,
+        claim=candidate_claim,
+        caller_artisan_id=other_artisan_id,
+    )
+    assert dec.allowed is False
+    assert dec.code == "ARTISAN_OWNERSHIP_MISMATCH"

@@ -1,12 +1,21 @@
 """Contextual Authorization and Consent Enforcement Service (Stage 10).
 
 Fulfills Phase 12 Security & Governance and Phase 5 Retrieval Architecture:
-- Evaluates the 6-Stage Contextual Authorization Pipeline:
-  Identity ──▶ Role ──▶ Resource Relationship ──▶ Consent ──▶ Usage Rights ──▶ Policy Decision
+- Evaluates the contextual authorization model across independently locked policy dimensions:
+  identity/state, role/SoD, resource relationship, consent, access scope, usage rights,
+  artisan authority, and operational eligibility.
+- Implementation Strategy: Organizes checks into an ordered evaluation strategy
+  (identity -> role/SoD -> resource ownership -> consent/scope -> usage rights -> operational state).
+  This six-stage organization is an internal implementation strategy for evaluating the independently
+  locked policy dimensions, NOT a rigid architectural invariant; internal evaluation remains free to
+  evolve, reorder, combine, or cache checks where correctness and fail-closed security permit (Phase 14 Section 10).
 - Strict decoupling: Authentication != Authorization != Consent != Access Scope != Usage Rights.
 - Cultural Epistemic Sovereignty: Artisans hold exclusive authority over their craft claims.
   Curators CANNOT approve claims. Admins possess ZERO craft epistemic authority.
 - Access Rights != Usage Rights: Viewing permissions do NOT confer AI processing or evaluation use rights.
+- PUBLIC Scope Semantics: Grants viewing access to authenticated callers possessing PUBLIC scope for
+  approved canonical craft knowledge, but NEVER acts as an authorization bypass for claim approval,
+  mutation authority, AI processing, evaluation dataset use, or candidate draft access.
 - Fail-Closed: Ambiguous, missing, or revoked consent fails closed.
 - Phase 5 Early Retrieval Eligibility Gate enforcement.
 """
@@ -95,17 +104,23 @@ class PolicyService:
         caller_artisan_id: uuid.UUID | None = None,
         is_community_member: bool = False,
     ) -> PolicyDecision:
-        """Execute the 6-Stage Contextual Authorization Pipeline.
+        """Evaluate contextual authorization across locked policy dimensions.
 
-        Stage 1: Identity & Authentication Resolution
-        Stage 2: Base Role Evaluation
-        Stage 3: Resource Ownership & Epistemic Authority Relationship
-        Stage 4: Consent Scope & Access Verification
-        Stage 5: Usage Rights & Processing Authorization
-        Stage 6: Operational State & Final Policy Decision
+        Implementation Organization Strategy:
+        Evaluates the independently locked policy dimensions through an organized multi-stage sequence:
+        - Dimension 1 (Identity & Active State): Rejects inactive accounts fail-closed.
+        - Dimension 2 (Role & SoD): Enforces role bounds and separation of duties.
+        - Dimension 3 (Resource Relationship & Artisan Authority): Lineage ownership and epistemic sovereignty.
+        - Dimension 4 (Consent & Access Scope): Deed validity, revocation check, and scope authorization.
+        - Dimension 5 (Usage Rights & Processing): Access vs. Usage separation (AI and evaluation rights).
+        - Dimension 6 (Operational State & Final Decision): Emits immutable fail-closed PolicyDecision.
+
+        Note: This multi-stage sequence is an internal implementation strategy that preserves
+        fail-closed integrity. Individual checks may be reordered, cached, or optimized internally
+        as permitted by Phase 14 Section 10 without altering the architectural model.
         """
         # =====================================================================
-        # STAGE 1: Identity & Authentication Resolution
+        # DIMENSION 1: Identity & Active Status Resolution
         # =====================================================================
         if not context.is_active:
             return PolicyDecision(
@@ -115,7 +130,7 @@ class PolicyService:
             )
 
         # =====================================================================
-        # STAGE 2: Role Permission Check (Matrix & SoD Enforcement)
+        # DIMENSION 2: Role Permission Check (Matrix & SoD Enforcement)
         # =====================================================================
         role = context.role
 
@@ -146,6 +161,26 @@ class PolicyService:
                     reason=f"Role '{role.value}' cannot approve claims",
                 )
 
+        elif action == PolicyAction.MUTATE_CLAIM:
+            # Artisans can mutate their claims; Curators can triage/draft candidate claims.
+            # Learners and Admins can NEVER mutate claims.
+            if role not in (UserRole.ARTISAN, UserRole.CURATOR):
+                return PolicyDecision(
+                    allowed=False,
+                    code="FORBIDDEN_ROLE",
+                    reason=f"Role '{role.value}' cannot mutate knowledge claims",
+                )
+            if (
+                role == UserRole.CURATOR
+                and claim is not None
+                and claim.status == ClaimStatus.ARTISAN_APPROVED
+            ):
+                return PolicyDecision(
+                    allowed=False,
+                    code="CURATOR_CANNOT_MUTATE_APPROVED_CLAIM",
+                    reason="Curators cannot mutate canonical artisan-approved claims",
+                )
+
         elif action == PolicyAction.MUTATE_CONSENT:
             # Sovereign Invariant: ONLY the granting artisan can define or revoke their consent deed.
             if role != UserRole.ARTISAN:
@@ -174,7 +209,7 @@ class PolicyService:
                 )
 
         # =====================================================================
-        # STAGE 3: Resource Ownership & Contextual Relationship
+        # DIMENSION 3: Resource Ownership & Contextual Relationship
         # =====================================================================
         if action == PolicyAction.APPROVE_CLAIM and claim is not None:
             if caller_artisan_id is None:
@@ -194,6 +229,25 @@ class PolicyService:
                     },
                 )
 
+        if action == PolicyAction.MUTATE_CLAIM and claim is not None:
+            if role == UserRole.ARTISAN:
+                if caller_artisan_id is None:
+                    return PolicyDecision(
+                        allowed=False,
+                        code="ARTISAN_PROFILE_REQUIRED",
+                        reason="Caller must have an associated artisan profile to mutate claims",
+                    )
+                if caller_artisan_id != claim.artisan_id:
+                    return PolicyDecision(
+                        allowed=False,
+                        code="ARTISAN_OWNERSHIP_MISMATCH",
+                        reason="Artisans can only mutate claims within their own workshop or lineage",
+                        details={
+                            "claim_artisan_id": str(claim.artisan_id),
+                            "caller_artisan_id": str(caller_artisan_id),
+                        },
+                    )
+
         if action == PolicyAction.MUTATE_CONSENT and consent is not None:
             if caller_artisan_id is None or caller_artisan_id != consent.artisan_id:
                 return PolicyDecision(
@@ -206,7 +260,7 @@ class PolicyService:
                     },
                 )
 
-        if action == PolicyAction.VIEW_CLAIM and claim is not None:
+        if action in (PolicyAction.VIEW_CLAIM, PolicyAction.VIEW_MEDIA) and claim is not None:
             # Learners cannot view candidate/unapproved drafts
             if claim.status != ClaimStatus.ARTISAN_APPROVED:
                 if role == UserRole.LEARNER:
@@ -230,7 +284,7 @@ class PolicyService:
                     )
 
         # =====================================================================
-        # STAGE 4: Consent Scope & Access Verification
+        # DIMENSION 4: Consent Scope & Access Verification
         # =====================================================================
         # When evaluating access to an asset/claim protected by a consent deed:
         if consent is not None:
@@ -258,7 +312,17 @@ class PolicyService:
             # 4.2 Access Scope Check
             scope = consent.access_scope
             if scope == AccessScope.PUBLIC:
-                pass  # Publicly visible to all authenticated roles
+                # PUBLIC scope permits viewing access to all authenticated callers possessing PUBLIC scope
+                # (the default scope for authenticated accounts).
+                # Architectural Invariant: PUBLIC viewing access NEVER acts as an authorization bypass.
+                # It does NOT grant claim approval, mutation authority, AI processing rights,
+                # evaluation rights, access to candidate drafts, or access to restricted community assets.
+                if not context.has_scope("PUBLIC"):
+                    return PolicyDecision(
+                        allowed=False,
+                        code="INSUFFICIENT_ACCESS_SCOPE",
+                        reason="Caller lacks PUBLIC access scope",
+                    )
             elif scope == AccessScope.RESEARCH_ONLY:
                 # Requires RESEARCH_ONLY scope or owning artisan
                 is_owner = caller_artisan_id is not None and caller_artisan_id == consent.artisan_id
@@ -287,7 +351,7 @@ class PolicyService:
             )
 
         # =====================================================================
-        # STAGE 5: Usage Rights & Processing Authorization (Access != Usage)
+        # DIMENSION 5: Usage Rights & Processing Authorization (Access != Usage)
         # =====================================================================
         if action == PolicyAction.PROCESS_AI:
             if consent is None:
@@ -327,7 +391,7 @@ class PolicyService:
                 )
 
         # =====================================================================
-        # STAGE 6: Operational State & Final Policy Decision
+        # DIMENSION 6: Operational State & Final Policy Decision
         # =====================================================================
         return PolicyDecision(
             allowed=True,

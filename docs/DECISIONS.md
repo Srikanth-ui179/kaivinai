@@ -669,24 +669,34 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Subsystem**: Security & Governance (`backend/app/services/policy_service.py`, `backend/app/api/deps.py`, `backend/app/repositories/craft_repo.py`)
 - **Category**: IMPLEMENTATION-SPECIFIC
 - **Decision**: Implement the authoritative contextual authorization engine, epistemic sovereignty rules, access vs. usage rights separation, fail-closed consent enforcement, and Phase 5 early retrieval eligibility gate:
-  1. **6-Stage Contextual Authorization Pipeline (`backend/app/services/policy_service.py`)**:
-     - *Stage 1: Identity & Active Status Resolution*: Rejects inactive or suspended user accounts fail-closed (`ACCOUNT_INACTIVE`).
-     - *Stage 2: Base Role Evaluation & Separation of Duties (SoD)*:
-       - Curators can triage candidate claims and view drafts, but possess ZERO authority to approve claims (`CURATOR_CANNOT_APPROVE_CLAIM`).
-       - Administrators hold system management permissions (`SYSTEM_ADMIN`), but possess ZERO craft epistemic authority (`ADMIN_ZERO_EPISTEMIC_AUTHORITY` on claim approval, draft viewing, or consent deed mutation).
-       - Learners possess zero approval, triage, or consent mutation permissions.
-       - Artisans possess claim approval and consent deed mutation authority strictly within their workshop/lineage.
-     - *Stage 3: Resource Ownership & Epistemic Authority Relationship*:
-       - Cross-artisan checks enforce that an artisan can only approve claims (`caller_artisan_id == claim.artisan_id`) and mutate consent deeds (`caller_artisan_id == consent.artisan_id`) belonging to their own profile.
-       - Candidate drafts of other artisans are hidden from peer artisans (`ARTISAN_CANDIDATE_ACCESS_RESTRICTED`).
-     - *Stage 4: Consent Scope & Access Verification*:
+  1. **Contextual Policy Evaluation Implementation Strategy (`backend/app/services/policy_service.py`)**:
+     - *Implementation Strategy vs. Architectural Invariant*: The architectural invariants are the independently locked policy dimensions established in Phase 12 Section 4: identity/state, role/Separation of Duties (SoD), resource relationship, consent state, access scope, usage rights, artisan authority, and operational eligibility. The six-stage sequence (`Identity ──▶ Role/SoD ──▶ Resource Relationship ──▶ Consent/Scope ──▶ Usage Rights ──▶ Operational State`) is adopted as an *internal implementation organization strategy* to evaluate these dimensions fail-closed. This sequence is NOT promoted to a locked architectural invariant; future policy evaluation remains free to evolve internally (reordering, combining, short-circuiting, caching) without violating the architectural model.
+     - *Dimension 1: Identity & Active Status Resolution*: Rejects inactive or suspended user accounts fail-closed (`ACCOUNT_INACTIVE`).
+     - *Dimension 2: Base Role Evaluation & Separation of Duties (SoD)*:
+       - Curators can triage candidate claims and view drafts, but possess ZERO authority to approve claims (`CURATOR_CANNOT_APPROVE_CLAIM`) or mutate approved canonical claims (`CURATOR_CANNOT_MUTATE_APPROVED_CLAIM`).
+       - Administrators hold system management permissions (`SYSTEM_ADMIN`), but possess ZERO craft epistemic authority (`ADMIN_ZERO_EPISTEMIC_AUTHORITY` on claim approval, draft viewing, claim mutation, or consent deed mutation).
+       - Learners possess viewing permissions only; zero approval, triage, claim mutation, or consent mutation permissions.
+       - Artisans possess claim approval, mutation, and consent deed mutation authority strictly within their workshop/lineage.
+     - *Dimension 3: Resource Ownership & Epistemic Authority Relationship*:
+       - Cross-artisan checks enforce that an artisan can only approve claims (`caller_artisan_id == claim.artisan_id`), mutate claims, and mutate consent deeds (`caller_artisan_id == consent.artisan_id`) belonging to their own profile/lineage.
+       - Candidate drafts and unapproved media of other artisans are hidden from peer artisans and learners (`ARTISAN_CANDIDATE_ACCESS_RESTRICTED`, `LEARNER_CANNOT_VIEW_CANDIDATE`).
+     - *Dimension 4: Consent Scope & Access Verification (PUBLIC Scope Semantics)*:
        - Revoked consent deeds immediately deny operational access to all callers (`CONSENT_REVOKED`), while allowing owning artisans to view their own deed governance metadata (`VIEW_CONSENT`).
-       - Scopes verified strictly: `PUBLIC` is accessible to all authenticated callers; `RESEARCH_ONLY` requires caller scope `RESEARCH_ONLY`; `RESTRICTED_COMMUNITY` requires caller scope `RESTRICTED_COMMUNITY` or verified community membership.
-     - *Stage 5: Usage Rights & Processing Authorization (Access Rights != Usage Rights)*:
+       - **PUBLIC Scope Baseline Contract**: Authoritative API (Phase 10), Security/Governance (Phase 12), and Retrieval (Phase 5) establish FastAPI as the sole ingress gateway where all protected requests establish an authenticated `SecurityContext` with baseline scope `PUBLIC`. Authenticated callers possessing `PUBLIC` scope are granted baseline read/viewing access to approved canonical craft knowledge only. Anonymous ingress is stopped at authentication boundaries; no anonymous bypass exists.
+       - **PUBLIC Never Acts as an Authorization Bypass**: `PUBLIC` access scope strictly preserves the distinction between:
+         * *Access/Viewing Permission*: Granted for approved canonical claims and media.
+         * *Claim Approval Authority*: Strictly forbidden; requires contributing artisan lineage match (`APPROVE_CLAIM`).
+         * *Mutation Authority*: Strictly forbidden; requires owning artisan lineage match (`MUTATE_CLAIM`, `MUTATE_CONSENT`).
+         * *AI Processing Rights*: Strictly forbidden; requires explicit `allows_ai_processing = True` on active consent deed (`PROCESS_AI`).
+         * *Evaluation Rights*: Strictly forbidden; requires explicit `allows_evaluation_use = True` on active consent deed (`EVALUATION_USE`).
+         * *Restricted Evidence Access*: Bounded by scoped evidence anchor permissions; candidate drafts and draft media remain hidden.
+         * *Artisan Epistemic Authority*: Preserved exclusively for lineage artisans.
+       - Scopes verified strictly: `PUBLIC` requires caller scope `PUBLIC`; `RESEARCH_ONLY` requires caller scope `RESEARCH_ONLY`; `RESTRICTED_COMMUNITY` requires caller scope `RESTRICTED_COMMUNITY` or verified community membership.
+     - *Dimension 5: Usage Rights & Processing Authorization (Access Rights != Usage Rights)*:
        - Viewing rights (`access_scope = PUBLIC`) do NOT grant downstream AI processing or evaluation rights.
        - AI model processing (`PROCESS_AI`) requires an active consent deed with `allows_ai_processing = True`. Content marked `ALL_RIGHTS_RESERVED` prohibits AI processing unless explicitly opted-in.
        - Benchmark / evaluation inclusion (`EVALUATION_USE`) requires an active consent deed with `allows_evaluation_use = True`.
-     - *Stage 6: Operational State & Final Policy Decision*: Emits immutable `PolicyDecision(allowed, code, reason, details)` with fail-closed `.raise_if_denied()` raising `AuthorizationError` (HTTP 403).
+     - *Dimension 6: Operational State & Final Policy Decision*: Emits immutable `PolicyDecision(allowed, code, reason, details)` with fail-closed `.raise_if_denied()` raising `AuthorizationError` (HTTP 403).
   2. **Phase 5 Early Retrieval Eligibility Gate (`evaluate_retrieval_eligibility`)**:
      - Evaluates candidate retrieval eligibility prior to search fusion and generation firewall.
      - Enforces all five mandatory invariants:
