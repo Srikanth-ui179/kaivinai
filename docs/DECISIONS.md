@@ -738,12 +738,17 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
      - Presigned PUT URLs enable direct multipart/binary upload from web/mobile clients directly to S3/MinIO, preventing server-side bandwidth exhaustion.
      - Presigned GET URLs enable direct media streaming from S3/MinIO to client media players with configurable expiration TTLs (default 3600 seconds, max 604800 seconds).
   4. **Opaque Evidence Reference Token Semantics (`backend/app/adapters/storage/evidence_token.py`)**:
-     - Presigned URLs and media streams are resolved strictly from opaque `evidence_ref` tokens (`ev_{urlsafe_b64}`).
+     - Presigned URLs and media streams are resolved strictly from opaque `evidence_ref` tokens (`ev_{payload_b64}.{sig_b64}`).
+     - Cryptographic Resource Binding: Each evidence token is bound to `master_media_id`, `claim_id`, `media_segment_id`, `keyframe_id`, and `exp` timestamp via HMAC-SHA256 signature with a random nonce. Tokens cannot be substituted across assets or forged.
      - Internal storage keys (`s3://...`, bucket paths, object keys) and bucket names are NEVER leaked in public API payloads or client-facing data envelopes.
-     - Media stream resolution (`resolve_evidence_stream`) strictly invokes `PolicyService.evaluate_contextual_policy(action=VIEW_MEDIA)` and fails closed on revoked consent deeds, insufficient caller access scopes, or unapproved candidate claims.
+     - Media stream resolution (`resolve_evidence_stream`) strictly validates token signature, expiration, and resource binding, and invokes `PolicyService.evaluate_contextual_policy(action=VIEW_MEDIA)` failing closed on revoked consent deeds, insufficient caller access scopes, or unapproved candidate claims.
   5. **Staging-to-Vault Promotion with Integrity Verification**:
      - `promote_staging_to_vault` validates whole-file SHA-256 integrity, transfers verified objects to the content-addressed vault key, and purges the temporary staging object.
-  6. **Strict Stage 11 Boundaries**:
+     - *Content-Addressing vs. WORM Clarification*: The adapter establishes content-addressed naming (`vault/{artisan_id}/{sha256}.{ext}`). Physical WORM immutability (write-once, read-many) requires object-lock bucket policies at the infrastructure level; the adapter client itself does not enforce bucket-level retention locks.
+  6. **Provider Compatibility Scope**:
+     - Pure-Python SigV4 is tested and verified against local MinIO in path-style addressing (`/{bucket}/{key}`).
+     - Production AWS S3, Cloudflare R2, or Google Cloud Storage in virtual-hosted style mode require production network configuration verification before claiming universal compatibility.
+  7. **Strict Stage 11 Boundaries**:
      - All 22 existing database tables and Alembic migrations preserved without schema drift.
      - Zero Stage 12+ Celery task workers mounted in `backend/app/workers/` (only empty `__init__.py`).
      - Zero Stage 13+ capability adapters mounted in `backend/app/adapters/` (only `storage/`).
@@ -752,6 +757,9 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Alternatives Considered**: Using `boto3`/`aioboto3` (rejected to avoid heavy sync wrappers and unnecessary dependencies when AWS SigV4 is cleanly implementable with standard library `hmac`/`hashlib` and async `httpx`); exposing raw storage keys or bucket paths in API responses (strictly rejected per Phase 5 opaque evidence token invariant); serving media bytes through FastAPI backend proxy (rejected due to excessive server memory and bandwidth consumption).
 - **Affected Subsystem**: `backend/app/adapters/storage/`, `backend/app/adapters/__init__.py`, `backend/app/api/deps.py`, `backend/tests/unit/test_storage_adapter.py`, `backend/tests/integration/test_storage_adapter_live.py`, `backend/tests/compliance/test_stage_11_boundaries.py`.
 - **Reversibility**: Low.
+- **Checkpoint Commits**:
+  - `f22336a` (`feat(storage): implement S3-compatible object storage adapter and presigned URLs (Stage 11)`)
+  - `d2068bf` (`fix(storage): bind evidence tokens cryptographically and sanitize storage keys (Stage 11)`)
 - **Status**: ADOPTED (IMPLEMENTATION PENDING LOCK)
 
 
