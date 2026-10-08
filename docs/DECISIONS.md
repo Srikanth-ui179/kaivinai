@@ -510,6 +510,22 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Checkpoint Commit**: `35a0dd0` (`fix(deploy): pin minio images and add local stack runtime verification (Stage 04)`)
 - **Status**: COMPLETE / LOCKED
 
+### [IMP-05-01] Asynchronous Database Connection Pool & pgvector Runtime Verification
+- **Date**: 2026-10-08
+- **Subsystem**: Backend Infrastructure / PostgreSQL Connectivity (`backend/app/db/session.py`, `backend/app/core/config.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the platform's asynchronous PostgreSQL connectivity layer via SQLAlchemy 2.0+ `AsyncEngine` and `async_sessionmaker` powered by the `asyncpg` async PostgreSQL driver:
+  - Driver & Dialect: `postgresql+asyncpg://` enforced via Stage 02 configuration validators. `asyncpg` was selected as the high-performance async driver natively supported by SQLAlchemy AsyncIO with full PostgreSQL 16 and binary protocol support.
+  - Connection Pool Lifecycle: Engine constructed via `create_async_engine()` with connection pooling parameters flowing directly from typed `Settings` (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE=1800`, `DB_POOL_PRE_PING=True`). Clean engine disposal via `dispose_engine()`.
+  - Session Lifecycle: `async_sessionmaker[AsyncSession]` configured with `expire_on_commit=False` and `autoflush=False`. FastAPI dependency generator `get_async_session()` enforces clean session scoping with automatic rollback on unhandled exceptions and explicit closure.
+  - Security & Credential Hygiene: Custom `DatabaseConnectionError` wraps connection failures with credential-masked connection strings (`render_as_string(hide_password=True)`), preventing plaintext credentials from leaking in logs or error traces.
+  - Database Health & pgvector Verification: Pure infrastructure functions `check_database_health()` (`SELECT 1;`) and `verify_pgvector_operation()` (`SELECT '[1.0, 2.0, 3.0]'::vector <=> '[1.0, 2.0, 4.0]'::vector;`), executing real cosine distance operations to verify pgvector functionality without creating application tables, schemas, or migrations.
+  - Verification & Testing Isolation: Standard unit/compliance test suite remains 100% Docker-independent; live database tests (`backend/tests/integration/test_database_live.py`) and smoke verification (`scripts/verify_local_stack.py`) are explicitly isolated and execute against live PostgreSQL when available.
+- **Rationale**: Implements Phase 14 Stage 05 requirements and satisfies Phase 1 Section 1 / Phase 3 Section 1 database invariants without prematurely introducing ORM domain models, database tables, or Alembic migrations (reserved for Stage 06).
+- **Alternatives Considered**: psycopg (psycopg3 async - mature but heavier dependency tree compared to lightweight asyncpg), synchronous psycopg2 (strictly rejected per async architecture), raw asyncpg connection pool without SQLAlchemy (rejected to preserve unified session management for future SQLAlchemy models in Stage 06).
+- **Affected Subsystem**: `backend/app/db/session.py`, `backend/app/db/__init__.py`, `backend/app/core/config.py`, `scripts/verify_local_stack.py`, `backend/tests/unit/test_database_session.py`, `backend/tests/compliance/test_stage_05_boundaries.py`, `backend/tests/integration/test_database_live.py`.
+- **Status**: ADOPTED
+
 
 
 

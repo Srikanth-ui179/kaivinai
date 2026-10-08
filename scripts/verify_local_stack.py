@@ -295,10 +295,45 @@ def verify_network_attachment() -> bool:
     return True
 
 
+def verify_application_async_database_connection() -> bool:
+    """Verify that the backend AsyncEngine connection layer connects and executes pgvector math."""
+    print("==> [8/8] Verifying application AsyncEngine & pgvector connectivity...")
+    try:
+        import asyncio
+        import sys
+
+        backend_dir = str(REPO_ROOT / "backend")
+        if backend_dir not in sys.path:
+            sys.path.insert(0, backend_dir)
+
+        from app.db.session import (
+            check_database_health,
+            dispose_engine,
+            verify_pgvector_operation,
+        )
+
+        async def _run() -> float:
+            is_healthy = await check_database_health()
+            if not is_healthy:
+                raise RuntimeError("Application check_database_health returned False")
+            dist = await verify_pgvector_operation()
+            await dispose_engine()
+            return dist
+
+        dist = asyncio.run(_run())
+        print(
+            f"    [PASS] Application AsyncEngine connected and computed pgvector cosine distance: {dist:.6f}"
+        )
+        return True
+    except Exception as err:  # noqa: BLE001
+        print(f"    [FAIL] Application database layer verification failed: {err}")
+        return False
+
+
 def main() -> int:
     """Execute all infrastructure verification steps."""
     parser = argparse.ArgumentParser(
-        description="Kaivinai Stage 04 Local Stack Runtime Smoke Verification."
+        description="Kaivinai Stage 04/05 Local Stack Runtime Smoke Verification."
     )
     parser.parse_args()
 
@@ -314,6 +349,7 @@ def main() -> int:
         verify_redis_responsiveness,
         verify_minio_bucket_provisioning,
         verify_network_attachment,
+        verify_application_async_database_connection,
     ]
 
     for step in steps:
