@@ -1,0 +1,1 @@
+"""Architecture compliance test package."""

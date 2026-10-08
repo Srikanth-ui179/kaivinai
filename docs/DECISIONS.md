@@ -1,0 +1,462 @@
+# KAIVINAI — ARCHITECTURAL DECISIONS LOG (DECISIONS.md)
+
+This document constitutes the locked architectural record for **Kaivinai**. Every core system boundary and technical decision is documented here once, preventing regression and unnecessary redesign during implementation.
+
+---
+
+## Phase 1: Problem & Product Vision (LOCKED)
+- **Problem Statement**: Preserving tacit craft knowledge (techniques, materials, timing, tacit cues, reasoning, warnings, local terminology) for future generations.
+- **Core Principle**: ARTISAN = SOURCE OF TRUTH. AI = SUPPORTING INTELLIGENCE. EVIDENCE = BASIS FOR CLAIMS.
+- **No Autonomous Authority**: The AI does not independently invent craft traditions. If evidence is lacking, the system strictly abstains.
+- **Reference Exemplar**: Sikalnayakanpet Kalamkari (Thanjavur, Tamil Nadu) as a primary real-world anchor.
+
+---
+
+## Phase 2: System & Knowledge Architecture (LOCKED)
+- **Technology Stack Hierarchy**:
+  - Authoritative Backend: **FastAPI (Python)** owns DB, auth, knowledge graph, retrieval, and AI orchestration.
+  - Client / Presentation: **Next.js (TypeScript)** is strictly client-side presentation; never accesses PostgreSQL directly.
+  - Storage: **PostgreSQL + pgvector** as single system of record. **S3-compatible storage** for immutable media.
+  - Queue: **Redis + Celery** for heavy asynchronous ingestion tasks.
+- **Knowledge Representation**:
+  - Craft knowledge is structured, not flat chunks: `Craft` $\rightarrow$ `Tradition` $\rightarrow$ `Artisan` $\rightarrow$ `Technique` $\rightarrow$ `Process` $\rightarrow$ `ProcessStep` $\rightarrow$ `KnowledgeClaim`.
+  - Reusable Global Catalogs: `Material` and `Tool` decoupled from localized `MaterialUsage` and `ToolUsage`.
+  - `KnowledgeClaim` = **Atomic unit of documented knowledge** (attributed, evidence-backed, not universal truth).
+  - Multi-artisan divergence modeled via explicit relational edges (`claim_relationships`: `CORROBORATES`, `VARIES_FROM`, `CONTRADICTS`), never collapsed into false consensus.
+- **Multilingual Primacy**:
+  - Original artisan vernacular (Tamil) is canonical source evidence. Translations are derived, parallel representations.
+  - Local craft terms preserved with native script, ISO 15919 transliteration, and functional glosses.
+
+---
+
+## Phase 3: PostgreSQL Data Architecture (LOCKED)
+- **Primary Keys**: Application-generated **UUIDv7** across all tables for time-ordered B-Tree performance.
+- **Relational Integrity**:
+  - `claim_evidence_anchors` enforces composite foreign keys `(media_segment_id, master_media_id)`, `(transcript_span_id, master_media_id)`, and `(keyframe_id, master_media_id)` locking all anchor components to the same master media.
+  - Foreign keys use `ON DELETE RESTRICT` on provenance assets, preventing accidental detachment of evidence from claims.
+- **Versioning Semantics**:
+  - `claim_lineage_id`: Identifies conceptual claim over time.
+  - `is_latest_version`: Flags newest created draft (for editors).
+  - `is_current_approved_version`: Flags single active canonical version retrievable by learners.
+  - Partial unique index enforces at most one `is_current_approved_version = true` per lineage.
+- **Dimension-Constrained Embeddings**:
+  - `embedding_models` registry table enforces dimension consistency.
+  - Dedicated storage tables: `claim_embeddings_1024` and `claim_embeddings_1536` with column check constraints and composite foreign keys `(model_id, expected_dimensions)`.
+- **Three-Tier Consent**:
+  - `access_scope`: `PUBLIC`, `RESEARCH_ONLY`, `RESTRICTED_COMMUNITY`.
+  - `usage_rights`: `EDUCATIONAL_NON_COMMERCIAL`, `ALL_RIGHTS_RESERVED`, `CUSTOM_TERMS`.
+
+---
+
+## Phase 4: AI Ingestion Pipeline Architecture (LOCKED)
+- **Immutable Storage**: Master media in S3 WORM vault keyed by whole-file SHA-256.
+- **Decoupled Extraction Runs**: Master media registration is decoupled from AI extraction runs. Reprocessing runs on existing media without re-upload.
+- **Source-Type-Appropriate Evidence**: Video/audio uses temporal segments; static images use image/keyframe coordinates with `NULL` duration.
+- **Flexible Review Hierarchy**: `CURATOR_VERIFIED` is an optional preparatory state; direct artisan review is valid; `ARTISAN_APPROVED` is strictly mandatory for canonical indexing.
+- **Model Agnosticism**: Abstract interfaces (`AudioSignalProvider`, `VisionSignalProvider`, `MultimodalExtractionProvider`). Specific model weights deferred to empirical evaluation.
+- **Negative Sample Retention**: Rejected candidate claims remain relationally for audit and evaluation dataset export, but are excluded from learner search.
+- **Conservative Anti-Hallucination Boundary**: Strict prohibition on inferring unobserved quantitative metrics, spiritual meanings, or universal craft rules.
+
+---
+
+## Phase 5: Retrieval Architecture (LOCKED)
+- **Multi-Layer Authorization**: Enforced across ingress scoping (`UserAuthorizedScopes`), candidate eligibility filtering, and late context validation before Phase 6.
+- **Two-Stage Validation**:
+  - *Early Eligibility Gate*: Lightweight checks on claim status (`ARTISAN_APPROVED`), version (`is_current_approved_version`), consent scope, and basic evidence link.
+  - *Late Evidence Validation*: Full physical asset verification and usage rights check on final top-$K$ candidates only.
+- **Derived Index Staleness**: Relational eligibility filtering is the authoritative boundary; search indexes are derived optimizations that may temporarily hold stale keys.
+- **Opaque Delivery References**: Media assets referenced via opaque `evidence_ref` tokens resolved by the media delivery subsystem at the client boundary.
+- **Conditional Relational Traversal**: Multi-artisan variations and contradictions are traversed over `claim_relationships` conditionally based on query intent.
+- **Phase 6 Firewall**: Generation LLM receives strictly sanitized evidence bundles and has zero direct database or asset access.
+
+---
+
+## Phase 6: Grounded Generation & Abstention Architecture (LOCKED)
+- **Firewall & Authority Boundary**:
+  - The generation subsystem has **zero direct database access** and zero storage access. It operates purely in-memory over the pre-authorized `RetrievedEvidenceBundle` supplied by Phase 5. Phase 6 does not independently perform retrieval or authorization.
+- **Knowledge Authority & Pretrained Boundary**:
+  - Pretrained model parameters supply linguistic capability, syntax, and translation, but must never contribute unsupported factual craft assertions (materials, tools, history, biology, chemistry, or procedures). Missing explanations trigger explicit abstention rather than plausible inference.
+- **Proposition-Level Grounding Invariant**:
+  - Every substantive factual proposition in an answer must be independently entailed (`ENTAILED`) by approved `KnowledgeClaim` records and their source-type-appropriate evidence anchors. `NEUTRAL` or `CONTRADICTION` results in validation failure. Connective prose without craft assertions requires no citation.
+- **Traceable Citation Decoupling**:
+  - Citations are abstract relational bindings (Proposition $\rightarrow$ `claim_id` $\rightarrow$ `evidence_ref`) completely decoupled from frontend presentation chips or timeline scrubbers.
+- **Modality-Aware Attribution & Framing**:
+  - Linguistic framing strictly mirrors the physical evidence modality: spoken testimonies are framed as artisan statements; silent video recordings are framed as visual demonstrations. Causal justifications ("why") must not be fabricated for silent physical demonstrations.
+- **Multi-Artisan Variation Preservation**:
+  - Differences across artisans and traditions (`VARIES_FROM`, `CONTRADICTS`) must be preserved with explicit artisan attribution, never averaged, resolved, or collapsed into false consensus.
+- **First-Class Abstention & Partitioned Answers**:
+  - Abstention is a primary product capability across a formal 6-category taxonomy (`NO_EVIDENCE`, `INSUFFICIENT_EVIDENCE`, `CONFLICTING_EVIDENCE`, `AMBIGUOUS_QUERY`, `UNSUPPORTED_PREMISE`, `GENERATION_VALIDATION_FAILURE`). Recovery strategy and retry limits are configurable parameters. Compound questions receive partitioned responses distinguishing documented knowledge from undocumented aspects.
+- **Correctness Over Latency**:
+  - Grounding correctness strictly supersedes response latency. Additional validation passes across text and visual frames are accepted to minimize the risk of ungrounded claims reaching the learner. An unsupported craft claim reaching the learner is classified as a critical system failure.
+- **Provider Abstraction**:
+  - Abstract interfaces (`GroundedGenerationProvider`, `GroundingValidatorProvider`). Model families, weights, decoding strategies, and validator architectures remain experimental and deferred to empirical evaluation in Phase 8/9.
+
+---
+
+## Phase 7: Multilingual Architecture (LOCKED)
+- **Central Epistemic Invariants & Authority Terminology**:
+  - Original master media = canonical evidence.
+  - Verified native transcript = canonical textual representation derived from original media.
+  - Raw ASR = derived/recomputable machine artifact.
+  - `KnowledgeClaim` = atomic unit of documented knowledge (authority derives from artisan approval, provenance, evidence, and review).
+  - Language transformations (translation, transliteration, glossing) change how documented knowledge is expressed, searched, or presented, but **never change the underlying documented knowledge, provenance, artisan attribution, evidence anchor, or authority**.
+- **Translation Subordination & Propositional Fidelity**:
+  - Translations are derived representations with zero independent epistemic authority. A valid translation must preserve proposition meaning, scope, attribution, modality, negation, quantity, temporal sequence, conditions, uncertainty, and variation status. Any translation altering these properties must fail validation.
+- **Vernacular Terminology Preservation & Derived Glosses**:
+  - Registered craft terms (materials, tools, processes, techniques) must never be translated away into generic English equivalents. Terms are preserved across languages in native script and transliteration with functional glosses.
+  - Functional glosses are derived linguistic representations for accessibility, not authoritative craft claims.
+- **Decoupled Transliteration & Phonetic Alias Safety Boundaries**:
+  - Transliteration is not locked to a single method (distinguishing formal ISO 15919 from learner-friendly ASCII).
+  - Known/validated aliases participate in entity resolution; candidate aliases are retrieval hypotheses requiring contextual validation; unrecognized phonetic forms never establish canonical relationships automatically.
+  - String or phonetic similarity (Soundex/edit distance) must never establish semantic identity by itself.
+- **Empirical Cross-Language Retrieval Framework**:
+  - Hybrid retrieval (multilingual dense vectors + PostgreSQL FTS) is retained as the recommended experimental baseline, preserving compatibility with Phase 5.
+  - Embedding input templates, parallel query representations, terminology expansion, and lexical normalization are classified as experimental design choices to be evaluated empirically in Phase 8.
+- **Language-Aware Morphology & Lexical Search**:
+  - `pg_trgm` provides character-level fuzzy lexical matching, not semantic understanding. Tamil morphological normalization must be evaluated for both recall and false-positive rate.
+- **Multilingual Proposition Equivalence**:
+  - Equivalent representation across languages is established only after validated semantic equivalence checking, not assumed from lexical similarity. The approved KnowledgeClaim and its associated provenance and evidence remain the authoritative representation of the documented knowledge.
+- **Answer Language Policy Hierarchy**:
+  - Governed by: (1) explicit language requested in current interaction $\to$ (2) learner profile preference $\to$ (3) configured platform interaction policy $\to$ (4) inferred query language. Query language inference may affect presentation formatting, but never overrides evidence authority or retrieval authorization.
+- **Preserved Database Boundary**:
+  - Zero database schema modifications. No migrations or new tables are added in Phase 7. Raw user queries are preserved verbatim in traces for auditability.
+
+---
+
+## Phase 8: Evaluation Framework & Benchmark Datasets (LOCKED)
+- **Scientific Adjudication Mandate**:
+  - Components, models, prompts, and retrieval architectures are chosen exclusively because they perform measurably better on Kaivinai's actual evidence and language tasks, not because they appear sophisticated.
+- **Evaluation Priority Hierarchy**:
+  - Evidence correctness $\to$ Provenance correctness $\to$ Retrieval quality $\to$ Groundedness $\to$ Abstention correctness $\to$ Multilingual fidelity $\to$ Variation preservation $\to$ Usability $\to$ Latency/cost only after correctness.
+- **Annotation Governance & Authority Mapping**:
+  - Artisan authority governs judgments about documented craft practice. Each evaluation dimension uses the most appropriate qualified evaluator or objective metric (e.g., craft factuality $\to$ artisan/expert; terminology $\to$ native/domain reviewer; translation $\to$ bilingual reviewer; retrieval $\to$ benchmark relevance annotations; ASR $\to$ alignment metrics + terminology review; Unicode $\to$ deterministic evaluation; latency $\to$ system measurement).
+  - Gold human/domain annotations are authoritative evaluation ground truth strictly for the specified evaluation dimension they are qualified to judge, and do not universally replace the craft authority model established in the Knowledge Architecture.
+  - Model-based evaluation outputs (including LLM-as-judge) are evaluation artifacts and **must never automatically become authoritative gold labels**.
+- **Anti-Leakage Grouped Splitting Invariant**:
+  - Benchmark datasets are partitioned strictly at the **Recording Session and Artisan Level**. No master media recording or near-duplicate segment may appear across both tuning and evaluation sets.
+- **Evidence-Anchor Localization Correctness**:
+  - Localization correctness is evaluated based on physical evidence modality: transcript span overlap/exactness, temporal segment overlap for video/audio, keyframe correctness, spatial region accuracy for static imagery, and multimodal anchor consistency.
+- **Proposition-Level Grounding as Atomic Unit**:
+  - Generation quality is measured at the discrete proposition level. A sentence containing three factual claims is decomposed into three verifiable propositions independently entailed against evidence anchors.
+- **Multi-Artisan Variation Preservation**:
+  - Collapsing legitimate tradition differences (`VARIES_FROM`, `CONTRADICTS`) into synthetic consensus is classified as an evaluation failure, even if the prose is fluent.
+- **First-Class Abstention Evaluation**:
+  - Evaluates the 6 formal abstention categories. Explicitly distinguishes correct abstention, unsafe answers, unnecessary refusals, and correct partial answers.
+- **Propositional Translation Fidelity**:
+  - Evaluates cross-language fidelity across 9 distinct error classes (semantic strengthening/weakening, omitted condition, invented detail, wrong terminology, attribution drift, modality drift, temporal drift, negation reversal).
+- **Versioned Regression Suite & Material Regression Review**:
+  - A versioned regression benchmark suite is maintained and evaluated for every relevant system change. Dataset size and composition evolve with versioned releases. Material regressions against established baselines must be detected, reported, and reviewed before candidate promotion.
+- **Reproducible Experiment Tracking Standard**:
+  - Every evaluation run must produce reproducible experiment metadata, configuration, metrics, diagnostics, and result artifacts. MLflow serves as an initial experiment tracking implementation, but the architecture remains decoupled from MLflow-specific APIs.
+- **Immutable Dataset Governance & Negative Provenance Scope**:
+  - Benchmark datasets are strictly immutable with unique versioned identity. Zero database schema modifications in Phase 8.
+  - Rejected candidate claims may be retained and used as negative evaluation examples only within their authorized evaluation and usage scope, and are never treated as positive gold knowledge merely because they exist.
+
+---
+
+## Phase 9: Model Strategy & Selection Architecture (LOCKED)
+- **Capability-First AI Abstraction Mandate**:
+  - The application depends strictly on abstract capability contracts (`SpeechToTextProvider`, `EmbeddingProvider`, `RerankerProvider`, `ExtractionProvider`, `GroundedGenerationProvider`, `GroundingValidatorProvider`, `TranslationProvider`, `TransliterationProvider`). Application code never binds directly to vendor SDKs or proprietary endpoints.
+- **Evaluation-Driven Model Selection Principle**:
+  - *"Architecture defines the required AI capabilities. Evaluation determines which model or provider currently fills each capability."*
+  - Models are selected and promoted strictly based on empirical performance on Phase 8 Kaivinai-specific benchmark datasets, never public leaderboards, general NLP benchmarks, or vendor marketing.
+- **Model Non-Authority & Replaceability Invariant**:
+  - AI models possess zero epistemic authority over craft knowledge. Model outputs remain untrusted derived candidates until governed by artisans or validation pipelines.
+  - Replacing a model should not require changes to canonical knowledge, database schema, or capability-level application architecture. Provider-specific changes remain isolated behind capability adapters.
+- **Decoupled Inference Provenance Dimensions**:
+  - Every AI invocation must capture sufficient decoupled provenance metadata: model identity/version, pipeline identity/version, configuration identity/version, prompt/template identity/version, input/media identity, retrieval/index identity (where applicable), evaluation dataset identity (for evaluation runs), and experiment/run identity. These dimensions are distinct and must never be collapsed. All applicable provenance dimensions must be recorded for every inference; dimensions that are not applicable must not be fabricated. Sufficient metadata must exist to reproduce or audit results. Evaluation dataset identity is not required for production learner inferences.
+- **Degradation Safety Firewall & Fail-Safe Abstention**:
+  - Degraded execution and fallback paths must **never bypass Phase 5 authorization, artisan consent scopes, or proposition-level grounding validation**. If primary and fallback validators fail, the system must cleanly abstain rather than releasing ungrounded craft assertions. A lower-tier model never gains authority.
+- **Independent Validation Path Invariant**:
+  - Generation validation must have an independent validation path. The generator must never be the sole authority for validating its own output. Deterministic validators or independent models are used based on validation risk and capability. Physical infrastructure separation is not itself the architectural invariant.
+- **Scope-Aware Privacy & Consent Provider Eligibility**:
+  - A provider/model execution path is eligible only when its data handling, retention, training use, human review, residency, and other relevant policies are compatible with the applicable consent and usage scope (distinguishing unrestricted knowledge, learner-accessible knowledge, restricted craft knowledge, and evaluation-only material).
+  - Restricted knowledge must never be sent to a model provider unless the applicable consent, access, and usage rights explicitly permit that processing path. Preserves the Phase 5 distinction between access rights and usage rights.
+- **Capability-Specific, Evidence-Driven Hosting Strategy**:
+  - Hosting strategy is capability-specific and evidence-driven, with managed and local/open deployment both supported where justified. Managed models may be appropriate for complex multimodal reasoning/generation; local/open models may be appropriate for embeddings, reranking, preprocessing, evaluation, or ASR. These are recommended directions, not permanent assignments. Fine-tuning and dedicated self-hosted GPU infrastructure remain empirical optimizations evaluated through Phase 8, not upfront prerequisites.
+- **Zero Database Schema Modifications & Persistence Boundary**:
+  - Phase 9 introduces no database schema changes. Required model metadata must use existing persistence structures where they are sufficient. Any future persistence requirement must be identified explicitly rather than assumed.
+
+---
+
+## Phase 10: API Contracts & Service Boundaries Architecture (LOCKED)
+- **Authoritative FastAPI Gatekeeper & Client Isolation Invariant**:
+  - FastAPI is the sole authoritative gateway for authentication, authorization, consent validation, request validation, and domain orchestration. Next.js is strictly an untrusted presentation client with zero direct access to PostgreSQL, pgvector, Redis, S3 storage, or internal AI model providers.
+- **Modular Monolith Logical Boundaries Over Distributed Microservices**:
+  - Communication between the 13 logical subsystem domains (Identity, Craft, Artisan, Media, Ingestion, Knowledge, Governance, Retrieval, Generation, Multilingual, Evaluation, Model Operations, Observability) occurs via typed in-process Python interfaces and Celery task contracts within a modular FastAPI monolithic architecture. Unnecessary microservice fragmentation is explicitly rejected.
+- **Semantic Classification of Operations & Transport-Independent Jobs**:
+  - Synchronous operations are bounded request/response interactions; long-running or resource-intensive operations use an asynchronous job status contract that is independent of transport (polling vs. SSE). Numerical latency targets remain configuration and evaluation parameters rather than rigid architectural invariants.
+- **Opaque Evidence Reference Isolation & Modality Preservation**:
+  - Public and client-facing APIs never expose internal S3 object storage keys, relational database tables, or filesystem paths. Master evidence is addressed exclusively through opaque `evidence_ref` tokens resolved to time-limited, signed URLs upon authorized request. Evidence modality (temporal video/audio, static spatial visual, text excerpt, multimodal) is strictly preserved.
+- **Grounded Generation Operational Firewall & Streaming Safety**:
+  - The Grounded Generation subsystem (Phase 6) receives the authorized `RetrievedEvidenceBundle` compiled exclusively by Phase 5. Phase 6 has zero independent database or storage access. Intermediate or streamed generation tokens must **never** bypass Phase 6 grounding validation to be presented as authoritative craft knowledge.
+- **Domain Abstention as a First-Class Domain Outcome**:
+  - Abstention is represented as a valid domain result preserving craft integrity and is not treated as an infrastructure failure. The mapping to HTTP status codes (such as returning HTTP 200 with `answer_status = 'ABSTAINED'`) is an API contract representation convention rather than a deep architectural invariant.
+- **Artisan-Gated Canonical State Transitions & Variation Preservation**:
+  - Artisan authority governs canonical craft knowledge. Curators may verify and organize, and AI pipelines may extract candidates, but neither can promote candidate claims to canonical status without human governance. Multi-artisan variations must never be silently merged into an artificial synthesis. Review actions (such as flagging for attention) do not invent artificial lifecycle states.
+- **Downstream Model Call Consent Firewall**:
+  - AI model invocations are blocked at the gateway if an asset's or claim's artisan consent deeds do not explicitly permit AI processing. Downstream model calls are restricted to providers whose data policies comply with the applicable consent and usage scope. Access rights and usage rights remain strictly distinct.
+- **Decoupled API Contract Versioning**:
+  - External public API versioning (`/v1`) is strictly decoupled from internal database schema versions, pipeline versions, model checkpoint tags, prompt template versions, and benchmark dataset versions.
+- **Zero Database Schema Modifications**:
+  - API contracts are derived from domain responsibilities and existing persistence capabilities; they do not expose the database schema directly. Phase 10 introduces zero database migrations, new tables, or schema modifications.
+
+---
+
+## Phase 11: Frontend Architecture & User Experience (LOCKED)
+- **Presentation-Only Client Boundary & Zero Direct Access Invariant**:
+  - Next.js (React + TypeScript) is strictly an untrusted presentation client. The frontend has zero direct connection to PostgreSQL, pgvector, Redis, S3 object storage, or external AI model APIs, and does not contain a secondary backend inside Next.js. All data interactions are mediated exclusively through FastAPI typed contracts.
+- **Evidence & Provenance Preservation Invariant**:
+  - Authoritative craft knowledge presented by the frontend must preserve its provenance and evidence relationship where evidence is applicable. The UI must provide an appropriate path to inspect supporting evidence when such evidence is available and authorized. Opaque `evidence_ref` tokens conceal internal storage paths. Craft exemplars (e.g., Sikalnayakanpet Kalamkari and Thanjavur traditions) serve as illustrative reference points within a craft-generic architecture.
+- **Artisan Epistemic Primacy & Role-Bounded Governance**:
+  - Artisan authority governs canonical craft knowledge regardless of formal seniority title; exact governance depends on the tradition and community context. Curators assist, organize, and flag but cannot silently override required artisan authority. Administrators manage platform health but possess zero craft authority and no consent bypass.
+- **Validation-Safe Streaming & Epistemic Humility UX**:
+  - The frontend may display progress events, status updates, provisional states where explicitly supported, or validated answer chunks where the backend contract permits them. The frontend must never present unvalidated intermediate model output as authoritative craft knowledge. Authoritative grounding validation remains the sole responsibility of FastAPI and Phase 6. Missing evidence triggers an informative, respectful domain abstention explaining the archival boundary rather than a generic error.
+- **Multi-Artisan Variation Preservation Without Consensus Flattening**:
+  - Divergent practices across artisans, workshops, and lineages (`VARIES_FROM`, `CONTRADICTS`) are presented side-by-side with explicit attribution and artisan reasoning, preventing false consensus, silent averaging, or synthetic homogenization.
+- **Vernacular Terminology Preservation & Derived Translation**:
+  - Original vernacular terminology is preserved and remains authoritative. Translations, functional glosses, and transliteration representations serve as derived accessibility representations. Translation must not silently erase or replace original terms where preserving them is important; learners may receive clear explanations in their requested language.
+- **Responsibility-Driven State Architecture & Presentation-Level Auth**:
+  - State management is defined by architectural responsibility: server state remains distinct from local UI state; server caching and revalidation must be explicit; server state must not become global mutable client state unnecessarily. Dedicated caching libraries (e.g., TanStack Query, SWR) remain implementation candidates.
+  - Authentication and session state are represented safely in the frontend without exposing secrets or credentials; frontend session state is presentation state, not a security boundary; FastAPI remains authoritative for authentication and authorization.
+- **Context-Appropriate Rendering & Bandwidth Efficiency**:
+  - Rendering utilizes server rendering where beneficial (e.g. SEO, initial delivery, static craft documentation) and client rendering where interaction requires it (e.g. media scrubbing, grounded Q&A, adjudication workflows). Avoids unnecessary client-side JavaScript. Exact rendering modes (SSR, CSR, ISR) remain implementation decisions evaluated empirically.
+- **Comprehensive Multimodal Accessibility as Architectural Requirement**:
+  - Accessibility is an architectural requirement, targeting applicable WCAG criteria empirically across keyboard operability, screen readers, synchronized captions/transcripts, focus management, accessible forms, non-color-only status cues, and multilingual script rendering. Universal numerical contrast ratios (e.g. 7:1) and exact keyboard shortcut bindings remain empirical/configuration targets rather than rigid architectural locks.
+- **Discrete Stage Asynchronous Job Tracking**:
+  - Asynchronous pipeline progression is presented through meaningful, discrete operational stages corresponding to actual backend tasks, avoiding arbitrary progress percentages.
+- **Zero Database Schema Modifications**:
+  - Phase 11 introduces zero database schema modifications, migrations, or new tables.
+
+---
+
+## Phase 12: Security, Privacy & Governance Architecture (LOCKED)
+- **Cultural Stewardship & Asset-Centered Security Mandate**:
+  - Security in Kaivinai protects twelve core assets: people, artisan identities, cultural knowledge, consent decisions, usage rights, evidence, media, canonical knowledge, AI processing boundaries, evaluation data, infrastructure, and auditability. Security is anchored in cultural heritage stewardship and intellectual sovereignty, not merely perimeter database defense.
+- **FastAPI Authoritative Gatekeeper & Untrusted Client Invariant**:
+  - The FastAPI gateway is the sole authoritative gatekeeper for authentication, authorization, and consent enforcement. Next.js is strictly an untrusted presentation client with zero direct database, Redis, storage, or model provider access, and zero client-visible secrets.
+- **Six-Stage Contextual Authorization Pipeline**:
+  - Authorization transcends coarse RBAC by evaluating identity, role (`LEARNER`, `ARTISAN`, `CURATOR`, `ADMIN`), resource lineage relationship, consent scope, usage rights, and lifecycle state. Viewing permission does not confer AI processing, evaluation, or redistribution rights.
+- **Strict Separation of Access Rights vs. Usage Rights**:
+  - Access rights (`access_scope`) and usage rights (`usage_rights`) are strictly decoupled. Content viewable by learners or researchers cannot be processed by AI models without explicit AI processing authorization.
+- **Contextual Artisan Epistemic Primacy & Bounded Administrative Authority**:
+  - Artisan authority governs canonical craft knowledge according to the applicable tradition and community governance context. Curators assist with triage, glossary linking, and review organization, but cannot execute canonical claim approvals. Administrators manage platform infrastructure with zero craft authority, zero consent override capability, and zero access to restricted cultural secrets. AI models have zero craft authority.
+- **Provenance-Preserving Consent Revocation & Epistemic Integrity**:
+  - Artisans maintain permanent sovereignty to revoke consent. Consent revocation does not alter the epistemic lifecycle or identity of the KnowledgeClaim (which remains strictly `CANDIDATE`, `ARTISAN_APPROVED`, `SUPERSEDED`, or `REJECTED`). Instead, evidence availability, processing eligibility, retrieval eligibility, visibility, and usage rights are updated according to the revoked consent state. Revocation immediately invalidates public search, clears caches, neutralizes active access paths to the extent supported by storage architecture, and halts active processing. Derived retrieval artifacts must be invalidated or excluded from retrieval and processing according to the applicable consent and usage-right state. Derived artifacts are invalidated, restricted, deleted, or retained according to applicable consent, provenance, legal, evaluation, and operational requirements without executing destructive database cascades that would corrupt historical provenance or forensic auditability.
+- **Extensible Cultural Sensitivity Governance**:
+  - Supports community-restricted, esoteric, and sacred craft traditions under the extensible four-axiom principle: *"Can be seen" $\neq$ "Can be processed" $\neq$ "Can be taught publicly" $\neq$ "Can be redistributed"*. Adapts to tradition-specific governance without monolithic assumptions.
+- **Protected Master Evidence Storage & Opaque Token Resolution**:
+  - Master evidence must be protected against unauthorized modification via appropriate storage mechanisms (e.g., versioning, write restrictions, or immutability controls). Buckets are private by default; clients interact exclusively via time-limited access tokens issued by FastAPI after authoritative authorization. Storage keys and bucket topologies are never exposed. Ingestion workers execute in isolated environments with content validation and decompression protections.
+- **AI Provider Eligibility Framework & Restricted Data Processing Boundary**:
+  - External AI processing is permitted only when the provider and processing pathway satisfy applicable consent scope, usage rights, privacy requirements, security requirements, retention requirements, data-processing restrictions, and regional/residency requirements. Restricted knowledge must not cross an unauthorized external processing boundary; the architecture supports approved compliant processing environments for sensitive heritage (local inference, isolated inference, approved managed providers, or other policy-compliant execution environments).
+- **Prompt Injection Defense & Phase 6 Modality-Aware Grounding Validation**:
+  - All incoming text (queries, transcripts, metadata) is treated as untrusted data, never instructions. Prompts use structured encapsulation, and generated outputs must pass Phase 6 proposition-level, modality-aware grounding validation across text, audio, video, static images, and spatial evidence before emission. Injected instructions that fail grounding trigger safe domain abstention.
+- **Scope-Partitioned Caching & Fail-Closed Invariants**:
+  - Cached content must never cross an authorization, consent, or usage-rights boundary; cache keys encode all authorization dimensions relevant to correctness. On critical service degradation or validator unavailability, sensitive operations fail closed and generation safely abstains.
+- **Zero Database Schema Modifications**:
+  - Phase 12 introduces zero database migrations, new tables, or schema modifications.
+
+---
+
+## Phase 13: Infrastructure, Deployment & Operations Architecture (LOCKED)
+- **Modular Monolith & Failure-Isolated Asynchronous Worker Architecture**:
+  - Kaivinai deploys as a modular FastAPI authoritative backend coupled with Celery background workers and an untrusted Next.js presentation tier. Premature microservice fragmentation is explicitly rejected. Compute-heavy media transcoding and candidate extractions run in isolated worker environments with bounded execution, preventing background load from starving synchronous API traffic.
+- **PostgreSQL 16 + pgvector Authoritative System of Record**:
+  - PostgreSQL 16 with pgvector extension is the sole authoritative system of record for all relational claims, variations, provenance edges, vector embeddings, full-text search indexes, and append-only governance audit logs. Vector index configuration is selected and validated through Phase 8 retrieval evaluation and workload benchmarking. Zero database schema modifications, new tables, or DDL migrations are introduced in Phase 13.
+- **Redis Asynchronous Broker & Scope-Partitioned Cache (Durability Decoupled from Eviction)**:
+  - Redis serves as the Celery task broker, transient result backend, and scope-partitioned query cache. Redis is explicitly non-authoritative and is never the system of record. Task durability and recovery rely on Celery semantics and durable application state in PostgreSQL (`ExtractionRun`), not an assumption that a particular Redis eviction policy protects active queue messages. Cache eviction configuration remains implementation/configuration-specific.
+- **Protected Master Evidence Storage & Private-by-Default S3 Storage**:
+  - Storage is partitioned across `staging/`, `master-vault/`, `derivatives/`, and `evaluation/`. Master evidence is stored in `master-vault/` with controls preventing unauthorized modification or deletion (via versioning, immutability controls, retention controls, or access restrictions; WORM is not locked). Public access is completely blocked; media resolution is mediated exclusively via short-lived pre-signed URLs issued by FastAPI after verifying caller authorization and consent state. Presigned URL TTLs and staging lifecycle deletion intervals remain configurable.
+- **Strict Multi-Environment Data Isolation & Cultural Data Quarantine**:
+  - Local development, CI test runners, staging, and production are completely isolated. Production cultural and media data must not casually appear in development or test environments. Local development and test environments rely on synthetic fixtures, sanitized data, or explicitly consent-approved test media. Local development must provide reproducible equivalents for required backing services without exposing production cultural data.
+- **Managed Container Platform Strategy & Balanced Runtimes**:
+  - Initial deployment prefers a managed container platform with managed PostgreSQL and managed supporting services, minimizing operational overhead while preserving container portability. Specific hosting providers (Cloud Run, Render, Railway, AWS ECS, managed VPS) remain implementation-specific. Serverless is not categorically rejected; long-running media processing requires environments suited for sustained workloads, while hybrid serverless/container architectures remain viable for lightweight components.
+- **Eligible AI Provider Gateways & Grounding-Preserving Sanitization**:
+  - External AI processing is permitted only when the selected provider and processing pathway satisfy applicable consent, usage-rights, privacy, security, retention, regional, and data-processing requirements. Universal zero-training/ZDR requirements are not locked as universal invariants. Outbound payload sanitization minimizes sensitive unneeded data but must preserve all proposition-supporting evidence, attribution, timestamps, terminology, modality, scope, and provenance identifiers needed for Phase 6 grounding. Provider outages are classified under Phase 6 failure taxonomy and must never be misclassified as grounding-validation failures.
+- **Encrypted Transport & Infrastructure Security Realization**:
+  - Ingress and inter-service communications utilize encrypted transport using current, secure, appropriately configured protocols (exact TLS version, ciphers, and termination belong to deployment implementation). Enforces private data services, least-privilege roles, non-root execution, controlled ingress/egress, runtime secret injection (zero secrets in git or client bundles), and worker scratch isolation. Specific UIDs, mount flags, and firewall vendors remain implementation-specific.
+- **Observable Services & Non-Leaking Telemetry**:
+  - Services emit structured JSON logs, metrics, correlation IDs (`X-Correlation-ID`), and dependency-aware health probes (`/health/live`, `/health/ready`). Telemetry backends (Prometheus, Grafana, etc.) are implementation-specific choices; the architecture requires observable services, not a vendor lock-in. Dual-stream logging strictly separates transient operational logs from relational governance audits in PostgreSQL.
+- **Automated Backup & Conceptual Post-Restore Consent Reconciliation**:
+  - Backups of PostgreSQL and object storage must be automated, encrypted, access-protected, regularly tested, and supported by documented recovery procedures. RPO and RTO recovery objectives are defined prior to production based on risk and cost. Restoration must not silently re-enable access to knowledge whose current governance/consent state no longer permits access; post-restore reconciliation executes conceptually against authoritative governance state available to the restored environment without inventing a second system of record.
+- **Tooling Independence & Migration Discipline**:
+  - Tooling choices (Pydantic Settings, Alembic, Ruff, Black, Mypy, Vitest, Bandit, pip-audit, npm audit) are classified as implementation-specific. Locked capabilities include configuration validation, fail-fast boot, static analysis, type checking, security scanning, automated testing, and disciplined migration management (explicit ownership, staging validation, pre-migration snapshots, forward compatibility).
+- **Comprehensive Failure Modes & Resilience Invariants**:
+  - Defines safe handling for outages across PostgreSQL, Redis, object storage, workers, AI providers, network partitions, and caches. Infrastructure failures must never create false knowledge, unauthorized access, silent data loss, or incorrect consent state.
+- **Architectural Classification**:
+  - **LOCKED**:
+    - FastAPI authoritative backend
+    - PostgreSQL + pgvector system of record
+    - Redis/Celery asynchronous architecture
+    - S3-compatible private-by-default media storage
+    - Next.js untrusted presentation client
+    - worker isolation for expensive media/AI processing
+    - Local/Test/Staging/Production environment separation
+    - no production cultural data in casual development
+    - backup and recovery capability
+    - observability capability
+    - infrastructure preserving consent and governance invariants
+    - controlled network boundaries
+    - zero database schema modifications
+  - **EXPERIMENTAL**:
+    - exact deployment topology
+    - local vs managed model execution
+    - worker scaling strategy
+    - caching implementation
+    - observability implementation
+    - storage lifecycle strategy
+    - infrastructure cost optimization
+  - **CONFIGURATION**:
+    - replica counts
+    - CPU/memory
+    - worker concurrency
+    - timeouts/retry caps
+    - cache TTL
+    - backup frequency/retention
+    - rate limits/upload quotas
+    - autoscaling thresholds
+    - budget/token limits
+  - **IMPLEMENTATION-SPECIFIC**:
+    - cloud provider
+    - managed PostgreSQL provider
+    - Redis provider
+    - object storage provider
+    - reverse proxy/load balancer
+    - CI/CD platform
+    - container registry
+    - secrets manager
+    - telemetry backend
+    - migration tool
+    - security scanners
+    - exact runtime configuration
+  - **DEFERRED**:
+    - Kubernetes
+    - multi-region
+    - active-active database
+    - dedicated GPU clusters
+    - service mesh
+    - multi-cloud
+    - confidential computing
+    - HSM
+- **Zero Database Schema Modifications**:
+  - Phase 13 introduces zero database migrations, new tables, or schema modifications.
+
+---
+
+## Phase 14: Implementation & Integration Plan (LOCKED)
+- **Authoritative Implementation Framework**:
+  - The Phase 14 Implementation Constitution, dependency-ordered 29-stage roadmap, pre-implementation read protocol, 17-tier testing strategy, architecture compliance verification, formal architecture change protocol, 15-checkpoint strategy, and Definition of Done are formally LOCKED and authoritative for all engineering execution.
+- **Implementation Constitution as Supreme Engineering Invariant**:
+  - Implementation adheres strictly to the 12 non-negotiable rules: locked architecture cannot be silently changed; implementation choices must be documented in DECISIONS.md; no subsystem bypasses another's ownership boundary; Next.js has zero infrastructure credentials; FastAPI is authoritative backend; PostgreSQL is system of record; evidence/provenance cannot be discarded; consent and usage rights enforced server-side; candidate extraction $\neq$ canonical knowledge (no unverified AI claims promoted to ARTISAN_APPROVED without governance review; claims never enter canonical knowledge representation without approval); GroundedGeneration receives only RetrievedEvidenceBundle with zero direct persistence access; Phase 8 evaluation governs experimental promotion; no speculative or unrequested features.
+- **Document Authority Hierarchy**:
+  - Establishes binding authority order: 1. DECISIONS.md $\to$ 2. Relevant locked architecture document $\to$ 3. API_CONTRACTS.md $\to$ 4. Database architecture / DATA_MODEL.md $\to$ 5. PROJECT_SPEC.md $\to$ 6. IMPLEMENTATION_PLAN.md $\to$ 7. Technical documentation $\to$ 8. Code. If code conflicts with architecture, code must be corrected unless an explicit architectural review amends architecture documents.
+- **Pre-Implementation Read Protocol**:
+  - Mandatory 10-step protocol (A–J) executed prior to coding for every task to guarantee alignment with locked decisions, data models, API contracts, and security firewalls.
+- **Dependency-Ordered Build Sequence Across 29 Stages**:
+  - Translates abstract architecture into 29 dependency-ordered stages: Foundation $\to$ Config $\to$ Early Minimal CI Foundation $\to$ Local Backing Services $\to$ DB Connection $\to$ Schema Migrations $\to$ Domain Entities & ORM Separation $\to$ FastAPI Monolith $\to$ AuthN & Session Capabilities $\to$ Contextual Authorization Model $\to$ Object Storage $\to$ Celery Workers $\to$ 8 Phase 9 Capability Adapters & Mocks $\to$ Media Ingestion API $\to$ Transcoding $\to$ Candidate Extraction $\to$ Review Workflow $\to$ Minimal Evaluation Foundation $\to$ Vector Embeddings & Promoted Index $\to$ Hybrid Retrieval (Promoted Fusion) $\to$ Evidence Bundle Assembly $\to$ Grounded Generation Firewall $\to$ Multilingual Glossary $\to$ Full Evaluation Harness $\to$ Phase 10 API Contract Audit $\to$ Next.js App Shell $\to$ Learner & Artisan UI $\to$ Observability $\to$ Vertical Slice & CI Hardening.
+- **Database Implementation Discipline**:
+  - Faithfully implements locked Phase 3 schema through ordered Alembic migrations without modifying table structures, column definitions, or relational constraints. Migration file count and grouping are implementation details. Application-generated UUIDv7 primary keys (exact generation library/utility implementation-specific). Composite foreign keys lock evidence to master media; partial unique index for current approved claim versions. Vector index strategy (type, parameters, distance/similarity metric and related tuning) is selected via Phase 8 benchmark evaluation. Zero schema drift permitted.
+- **AI Capability Abstractions (All Eight Phase 9 Interfaces)**:
+  - All AI model interactions reside strictly behind the eight Phase 9 capability interfaces: `SpeechToTextProvider`, `EmbeddingProvider`, `RerankerProvider`, `ExtractionProvider`, `GroundedGenerationProvider`, `GroundingValidatorProvider`, `TranslationProvider`, and `TransliterationProvider`. Zero vendor SDK leakage into domain or service layers. Mock adapters enable deterministic provider-independent tests without external model-provider calls.
+- **Grounded Generation Firewall Isolation**:
+  - GroundedGeneration subsystem receives only the authorized `RetrievedEvidenceBundle`, possessing zero direct persistence, storage, or retrieval credentials or sessions. Modality-aware entailment validation required before emission. First-class domain abstention on insufficient evidence. Compliance tests verify boundary isolation.
+- **Contextual Authorization & Semantic Consent Revocation**:
+  - Contextual authorization model (Identity $\to$ Role $\to$ Resource Relationship $\to$ Consent $\to$ Usage Rights $\to$ Policy Decision). Checks may be combined, reordered, or cached where correctness and security permit. Ambiguous, missing, or corrupted consent state fails closed. Consent revocation semantically excludes affected claims from unauthorized retrieval and processing according to current governance state (via filtering, invalidation, or cache purge; correctness is invariant).
+- **Early Minimal CI Foundation & 17-Tier Testing Strategy**:
+  - Early CI quality checks (formatting, linting, type-checking, basic unit tests) established after repo bootstrap; full CI pipeline hardening at final stage. 17-tier testing strategy including architecture compliance verification tests.
+- **Early Evaluation Foundation vs Full Evaluation Harness**:
+  - Minimal Evaluation Foundation established at Stage 18 (experiment config, benchmark loading, metric execution, candidate comparison) to evaluate retrieval/model choices before promotion. Full Evaluation Harness established at Stage 24 for system-level regression gating across approved benchmark domains defined by Phase 8.
+- **Incremental API Realization**:
+  - API endpoints implemented incrementally alongside backend capabilities; Stage 25 performs completeness audit, consistency validation, error-model verification, and wire contract tests.
+- **Language-Neutral Transliteration Architecture**:
+  - Original vernacular terminology preserved; transliteration architecture is language-neutral; derived transliterations and validated aliases preserved. ISO 15919 is not an architectural invariant.
+- **Vertical Slice Strategy (Fifteen Checkpoints)**:
+  - Exercises end-to-end golden path across fifteen discrete Git checkpoints (CP-01 through CP-15) with retrieval index synchronization without hardcoded dependency on HNSW, and evidence-linked timestamp/keyframe navigation via opaque evidence_ref.
+- **Formal Architecture Change Protocol & Stop-Work Trigger**:
+  - If implementation uncovers an architectural conflict, work immediately halts, an Architecture Conflict Brief is logged, downstream impact evaluated, formal amendments approved, compatibility audit re-run, and phase re-locked before resuming coding.
+- **Implementation Decision Logging Mechanism**:
+  - All significant technical implementation choices recorded in `docs/DECISIONS.md` under Implementation Decisions Log using structured format (decision, category, rationale, alternatives, affected subsystem, reversibility, status).
+- **First Build Milestone Specification & Definition of Done**:
+  - Milestone 1 establishes repository layout, Python/TypeScript dependencies, early CI quality checks, local Docker Compose baseline, configuration engine, Alembic migrations, database connection, FastAPI application shell, and initial test runner.
+  - Definition of Done enforces: all applicable required unit, integration, contract, and architecture-compliance tests pass with no unresolved blocking failures; static type checking passes per configured repository policy; required linters and formatters pass per repository configuration with no unresolved blocking diagnostics; wire schemas strictly match Phase 10; zero unauthorized schema changes; zero secret leakage.
+- **Phase 14 Decision Classification**:
+  - **LOCKED**:
+    - Implementation Constitution (12 rules)
+    - Document Authority Hierarchy (8 levels)
+    - Pre-implementation 10-step read protocol
+    - Task specification template & Definition of Done
+    - 29-stage dependency build sequence
+    - All eight Phase 9 capability interfaces
+    - Grounded generation firewall & isolation
+    - Ingestion/review boundary (Candidate $\neq$ Canonical knowledge representation)
+    - Contextual authorization model & fail-closed consent
+    - Language-neutral transliteration architecture
+    - Phase 8 authority over experimental promotion and benchmark scope
+    - Formal Architecture Change Protocol
+    - Architecture compliance verification tests
+    - Milestone 1 scope
+    - Zero database schema modifications
+  - **EXPERIMENTAL**:
+    - Vector index type, parameters, and distance/similarity metric tuning (evaluated via Phase 8)
+    - Retrieval fusion and ranking strategy (dense-only, lexical-only, hybrid, reranker, alternative fusion)
+    - Exact cross-encoder reranker model
+    - Chunking and segmenting granularity
+  - **CONFIGURATION**:
+    - Database pool size, timeouts, overflow
+    - Celery worker concurrency, prefetch, retry limits
+    - Token expiration and session TTL
+    - Rate limits and upload size caps
+    - Evaluation sample sizes and benchmark thresholds
+  - **IMPLEMENTATION-SPECIFIC**:
+    - Migration file grouping and count
+    - UUIDv7 generation library/mechanism
+    - Concrete authentication/session library and token format
+    - ORM mapping session patterns
+    - Concrete provider SDK adapters
+    - CSS utilities and component library primitives
+    - Local test runner and linter tools
+  - **DEFERRED**:
+    - Gesture comparison
+    - Pronunciation coaching
+    - Live collaborative annotation
+    - Offline / PWA sync
+    - Decentralized identity / blockchain
+    - Confidential computing / HSM
+    - Multi-region replication
+    - Kubernetes & service mesh
+    - Dedicated GPU clusters
+    - Multi-cloud orchestration
+- **Zero Database Schema Modifications**:
+  - Phase 14 introduces zero database migrations, new tables, or schema modifications.
+
+---
+
+## Implementation Decisions Log
+
+### [IMP-01-01] Backend Tooling & Quality Baseline (Ruff, Mypy, Pytest)
+- **Date**: 2026-10-08
+- **Subsystem**: Foundation & Tooling (Stage 01)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Adopt Ruff (linter/formatter), Mypy (strict type checker), and Pytest + pytest-asyncio (test runner) as the authoritative backend code quality tooling.
+- **Rationale**: Ruff provides high-performance linting and formatting replacing flake8, isort, and black with unified configuration; Mypy enforces strict static typing required by Phase 14 Definition of Done; Pytest provides clean async test execution.
+- **Alternatives Considered**: Flake8 + Black + isort; Pylint.
+- **Affected Subsystem**: `backend/pyproject.toml`, backend test suite.
+- **Reversibility**: High.
+- **Status**: ADOPTED
+
+### [IMP-01-02] Python Dependency Management Baseline (Virtualenv + pyproject.toml)
+- **Date**: 2026-10-08
+- **Subsystem**: Foundation & Tooling (Stage 01)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Use standard Python `venv` with explicit `.venv` pathing, standardized `pyproject.toml` dependencies, and state preservation via `requirements.txt`.
+- **Rationale**: Adheres strictly to the `managing-python-dependencies` rule without polluting global environments or requiring external package manager lock-in at bootstrap.
+- **Alternatives Considered**: Poetry, Pipenv, Conda, global pip.
+- **Affected Subsystem**: `.venv`, `backend/pyproject.toml`, `requirements.txt`.
+- **Reversibility**: High.
+- **Status**: ADOPTED
+
+
+
+
+
+
