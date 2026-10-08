@@ -471,6 +471,18 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Reversibility**: High.
 - **Status**: ADOPTED
 
+### [IMP-03-01] Early Minimal CI Foundation & Local Runner Parity (GitHub Actions + scripts/run_checks.py)
+- **Date**: 2026-10-08
+- **Subsystem**: Continuous Integration & Quality Automation (`.github/workflows/ci.yml`, `scripts/run_checks.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Adopt GitHub Actions (`.github/workflows/ci.yml`) as the authoritative continuous integration workflow enforcing Tier 01 quality gates (Ruff linting, Ruff formatting verification, Mypy strict type checking, Pytest unit and compliance tests, and Next.js TypeScript type checking) alongside a cross-platform Python local runner (`scripts/run_checks.py`) providing developer-to-CI parity.
+- **Rationale**: Enforces Phase 14 Definition of Done (Section 28) and 17-Tier Testing Strategy Tier 01 automatically on every pull request and push to main branches, preventing regressions in type safety, linting hygiene, and architecture boundary invariants without external cloud service dependencies.
+- **Alternatives Considered**: Makefile (poor Windows compatibility), tox, pre-commit-only.
+- **Affected Subsystem**: `.github/workflows/ci.yml`, `scripts/run_checks.py`, `backend/tests/compliance/test_ci_configuration.py`.
+- **Reversibility**: High.
+- **Status**: ADOPTED
+
+
 
 
 
