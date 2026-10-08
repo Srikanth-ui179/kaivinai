@@ -51,9 +51,9 @@ def test_create_database_engine_applies_settings() -> None:
     )
     engine = create_database_engine(custom_settings)
     assert engine.url.render_as_string(hide_password=True).endswith("/kaivinai_dev")
-    from sqlalchemy.pool import QueuePool
+    from sqlalchemy.pool.impl import AsyncAdaptedQueuePool
 
-    assert isinstance(engine.pool, QueuePool)
+    assert isinstance(engine.pool, AsyncAdaptedQueuePool)
     assert engine.pool.size() == 5
 
 
