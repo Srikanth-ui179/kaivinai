@@ -1,0 +1,92 @@
+# ==============================================================================
+# KAIVINAI — LOCAL DEVELOPMENT BACKING SERVICES (DOCKER COMPOSE BASELINE)
+# Phase 13 Infrastructure Architecture & Phase 14 Stage 04 Specification
+# Provides local equivalents for PostgreSQL 16 + pgvector, Redis 7, and MinIO.
+# Zero real artisan media or production cultural data.
+# ==============================================================================
+
+name: kaivinai-local
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: kaivinai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: kaivinai_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kaivinai_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kaivinai_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: kaivinai-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - kaivinai_network
+
+  minio:
+    image: minio/minio:latest
+    container_name: kaivinai-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - kaivinai_network
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: kaivinai-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      /usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin;
+      /usr/bin/mc mb --ignore-existing local/kaivinai-media;
+      exit 0;
+      "
+    networks:
+      - kaivinai_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+
+networks:
+  kaivinai_network:
+    driver: bridge

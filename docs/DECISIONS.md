@@ -493,6 +493,18 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Reversibility**: High.
 - **Status**: ADOPTED
 
+### [IMP-04-01] Local Development Backing Services (Docker Compose Baseline)
+- **Date**: 2026-10-08
+- **Subsystem**: Infrastructure Declarations / Local Development (`deploy/local/docker-compose.yml`, `deploy/local/init-db.sql`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Establish the authoritative declarative Docker Compose baseline for local development backing services using `pgvector/pgvector:pg16` for PostgreSQL, `redis:7-alpine` for Redis broker/cache, and `minio/minio:latest` with an automated initialization container (`minio/mc`) to provision the default `kaivinai-media` bucket. Mount `init-db.sql` to initialize required extensions (`uuid-ossp`, `pgcrypto`, `vector`) on database creation with zero premature table creation.
+- **Rationale**: Fulfills Phase 13 Section 4 local development architecture and Phase 14 Stage 04 requirements with a single-command reproducible boot (`docker compose up -d`) while strictly preventing contamination with production cultural data or dependency on external cloud services.
+- **Alternatives Considered**: Local native service installation, Podman pods, mock in-memory stores.
+- **Affected Subsystem**: `deploy/local/`, `backend/tests/compliance/test_local_compose_configuration.py`.
+- **Reversibility**: High.
+- **Status**: ADOPTED
+
+
 
 
 
