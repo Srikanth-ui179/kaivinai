@@ -764,7 +764,7 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `d2068bf` (`fix(storage): bind evidence tokens cryptographically and sanitize storage keys (Stage 11)`)
   - `53c083d` (`fix(storage): enforce master media immutability and duplicate promotion gating (Stage 11)`)
   - `dd5d81d` (`fix(storage): enforce atomic conditional create-if-absent and eliminate vault mutation bypasses (Stage 11)`)
-- **Status**: ADOPTED (IMPLEMENTATION PENDING LOCK)
+- **Status**: COMPLETE / LOCKED
 
 
 
