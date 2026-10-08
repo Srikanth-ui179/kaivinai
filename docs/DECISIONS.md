@@ -658,8 +658,10 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Rationale**: Realizes Phase 10 Section 19, Phase 12 Section 4, and Phase 14 Stage 09 requirements with memory-hard security and zero leakage.
 - **Alternatives Considered**: Argon2id via third-party C-bindings (rejected in favor of standard-library scrypt to avoid unmanaged binary wheels on Windows); stateful server-side sessions only (rejected per stateless REST scalability and mobile/web client requirements); external IdP coupling (rejected per Stage 09 specification keeping identity decoupled).
 - **Affected Subsystem**: `backend/app/core/security.py`, `backend/app/services/auth_service.py`, `backend/app/api/deps.py`, `backend/app/api/v1/auth.py`, `backend/app/api/v1/router.py`, `backend/app/domain/identity.py`, `backend/tests/unit/test_security_core.py`, `backend/tests/unit/test_auth_service.py`, `backend/tests/integration/test_auth_api_live.py`, `backend/tests/compliance/test_stage_09_boundaries.py`.
-- **Reversibility**: Low.
-- **Checkpoint Commit**: `e664084` (`feat(auth): implement authentication service, session management, and /v1/auth routes (Stage 09)`)
-- **Status**: IMPLEMENTED / PENDING FINAL STAGE LOCK
+- **Checkpoint Commits**:
+  - `e664084` (`feat(auth): implement authentication service, session management, and /v1/auth routes (Stage 09)`)
+  - `26907a2` (`docs(auth): record Stage 09 decision IMP-09-01 and checkpoint commit`)
+  - `383498f` (`fix(auth): enforce fail-closed Redis session revocation and restrict in-memory fallback (Stage 09)`)
+- **Status**: COMPLETE / LOCKED
 
 
