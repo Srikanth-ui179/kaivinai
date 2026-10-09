@@ -5,7 +5,7 @@ Translates between SQLAlchemy ORM persistence models and pure domain entities.
 
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.knowledge import (
@@ -261,3 +261,194 @@ class ClaimRepository:
         )
         await self._session.execute(stmt_c)
         await self._session.flush()
+
+    async def update_claim_status(
+        self, claim_id: uuid.UUID, new_status: ClaimStatus
+    ) -> KnowledgeClaim | None:
+        """Update lifecycle review state of a knowledge claim, respecting domain transitions."""
+        current = await self.get_claim(claim_id)
+        if current is None:
+            return None
+        if not current.can_transition_to(new_status):
+            from app.core.errors import ConflictError
+
+            raise ConflictError(
+                message=f"Cannot transition claim from {current.status.value} to {new_status.value}",
+                code="INVALID_STATE_TRANSITION",
+                details={
+                    "claim_id": str(claim_id),
+                    "current_status": current.status.value,
+                    "target_status": new_status.value,
+                },
+            )
+        stmt = (
+            update(KnowledgeClaimORM)
+            .where(KnowledgeClaimORM.id == claim_id)
+            .values(status=new_status.value)
+            .returning(KnowledgeClaimORM)
+        )
+        result = await self._session.execute(stmt)
+        orm = result.scalar_one_or_none()
+        if orm is not None:
+            await self._session.flush()
+            return _to_domain_claim(orm)
+        return None
+
+    async def update_claim_assertion(
+        self,
+        claim_id: uuid.UUID,
+        assertion_original: str,
+        assertion_normalized_en: str | None = None,
+    ) -> KnowledgeClaim | None:
+        """Update original and normalized assertion text on a knowledge claim."""
+        values: dict[str, str] = {"assertion_original": assertion_original}
+        if assertion_normalized_en is not None:
+            values["assertion_normalized_en"] = assertion_normalized_en
+        stmt = (
+            update(KnowledgeClaimORM)
+            .where(KnowledgeClaimORM.id == claim_id)
+            .values(**values)
+            .returning(KnowledgeClaimORM)
+        )
+        result = await self._session.execute(stmt)
+        orm = result.scalar_one_or_none()
+        if orm is not None:
+            await self._session.flush()
+            return _to_domain_claim(orm)
+        return None
+
+    async def promote_version_to_approved(
+        self, lineage_id: uuid.UUID, version_number: int
+    ) -> ClaimVersion | None:
+        """Promote a specific version of a lineage to current approved, demoting any existing approved version."""
+        # 1. Demote existing approved version on lineage to satisfy partial unique index
+        await self._session.execute(
+            update(ClaimVersionORM)
+            .where(
+                ClaimVersionORM.lineage_id == lineage_id,
+                ClaimVersionORM.is_current_approved_version == True,  # noqa: E712
+            )
+            .values(is_current_approved_version=False)
+        )
+        # 2. Promote target version
+        stmt = (
+            update(ClaimVersionORM)
+            .where(
+                ClaimVersionORM.lineage_id == lineage_id,
+                ClaimVersionORM.version_number == version_number,
+            )
+            .values(is_current_approved_version=True)
+            .returning(ClaimVersionORM)
+        )
+        result = await self._session.execute(stmt)
+        orm = result.scalar_one_or_none()
+        if orm is not None:
+            await self._session.flush()
+            return _to_domain_version(orm)
+        return None
+
+    async def demote_approved_version(self, lineage_id: uuid.UUID) -> None:
+        """Demote any currently approved version on this lineage if claim is rejected."""
+        await self._session.execute(
+            update(ClaimVersionORM)
+            .where(
+                ClaimVersionORM.lineage_id == lineage_id,
+                ClaimVersionORM.is_current_approved_version == True,  # noqa: E712
+            )
+            .values(is_current_approved_version=False)
+        )
+        await self._session.flush()
+
+    async def create_corrected_version(
+        self,
+        claim_id: uuid.UUID,
+        lineage_id: uuid.UUID,
+        assertion_snapshot: str,
+        change_summary: str | None = None,
+        is_approved: bool = True,
+        version_id: uuid.UUID | None = None,
+    ) -> ClaimVersion:
+        """Create a new incremented version for a claim, updating latest and approved flags."""
+        max_v_stmt = (
+            select(ClaimVersionORM.version_number)
+            .where(ClaimVersionORM.claim_id == claim_id)
+            .order_by(ClaimVersionORM.version_number.desc())
+            .limit(1)
+        )
+        res = await self._session.execute(max_v_stmt)
+        highest_v = res.scalar_one_or_none() or 0
+        next_v = highest_v + 1
+
+        # Clear previous is_latest_version on this lineage
+        await self._session.execute(
+            update(ClaimVersionORM)
+            .where(
+                ClaimVersionORM.lineage_id == lineage_id,
+                ClaimVersionORM.is_latest_version == True,  # noqa: E712
+            )
+            .values(is_latest_version=False)
+        )
+
+        # If approved, clear previous is_current_approved_version on this lineage
+        if is_approved:
+            await self._session.execute(
+                update(ClaimVersionORM)
+                .where(
+                    ClaimVersionORM.lineage_id == lineage_id,
+                    ClaimVersionORM.is_current_approved_version == True,  # noqa: E712
+                )
+                .values(is_current_approved_version=False)
+            )
+
+        orm = ClaimVersionORM(
+            id=version_id or generate_uuid7(),
+            claim_id=claim_id,
+            lineage_id=lineage_id,
+            version_number=next_v,
+            is_latest_version=True,
+            is_current_approved_version=is_approved,
+            assertion_snapshot=assertion_snapshot,
+            change_summary=change_summary,
+        )
+        self._session.add(orm)
+        await self._session.flush()
+        return _to_domain_version(orm)
+
+    async def list_candidate_claims(
+        self,
+        artisan_id: uuid.UUID | None = None,
+        tradition_id: uuid.UUID | None = None,
+        status: ClaimStatus | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[KnowledgeClaim]:
+        """List knowledge claims filtered by status, artisan, and tradition with pagination."""
+        stmt = select(KnowledgeClaimORM)
+        if status is not None:
+            stmt = stmt.where(KnowledgeClaimORM.status == status.value)
+        else:
+            stmt = stmt.where(
+                KnowledgeClaimORM.status.in_(
+                    [
+                        ClaimStatus.CANDIDATE.value,
+                        ClaimStatus.CURATOR_VERIFIED.value,
+                    ]
+                )
+            )
+        if artisan_id is not None:
+            stmt = stmt.where(KnowledgeClaimORM.artisan_id == artisan_id)
+        if tradition_id is not None:
+            stmt = stmt.where(KnowledgeClaimORM.tradition_id == tradition_id)
+        stmt = stmt.order_by(KnowledgeClaimORM.created_at.desc()).limit(limit).offset(offset)
+        result = await self._session.execute(stmt)
+        return [_to_domain_claim(row) for row in result.scalars().all()]
+
+    async def list_versions_for_claim(self, claim_id: uuid.UUID) -> list[ClaimVersion]:
+        """List all historical versions of a claim in ascending order of version number."""
+        stmt = (
+            select(ClaimVersionORM)
+            .where(ClaimVersionORM.claim_id == claim_id)
+            .order_by(ClaimVersionORM.version_number.asc())
+        )
+        result = await self._session.execute(stmt)
+        return [_to_domain_version(row) for row in result.scalars().all()]

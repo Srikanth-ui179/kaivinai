@@ -218,7 +218,7 @@ STAGE 13: Phase 9 Capability Adapters (All Eight Interfaces & Deterministic Mock
 STAGE 14: Media Ingestion API & Whole-File SHA-256 Integrity Verification (Incremental API) [COMPLETE/LOCKED]
 STAGE 15: Media Transcoding, Audio Splitting & Keyframe Extraction Workers [COMPLETE/LOCKED]
 STAGE 16: Candidate Knowledge Extraction & Evidence Anchor Binding (Candidate != Canonical) [COMPLETE/LOCKED]
-STAGE 17: Epistemic Review Workflows & Canonical Claim Promotion (Incremental API)
+STAGE 17: Epistemic Review Workflows & Canonical Claim Promotion (Incremental API) [COMPLETE/LOCKED]
 STAGE 18: Minimal Evaluation Foundation (Reproducible Config, Benchmark Loading, Metric Execution)
 STAGE 19: Vector Embedding & Retrieval Index Synchronization (Promoted Vector Index Strategy)
 STAGE 20: Phase 5 Hybrid Retrieval Engine (Lexical + Vector with Promoted Fusion/Ranking Strategy)
@@ -955,8 +955,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │ (Candidate != Canonical)      │                      │ Extraction run outputs  │
 │       │                               │                      │ anchored CANDIDATES.    │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **17**│ Epistemic Review & Promotion  │ `review_service.py`  │ Artisan review promotes │
-│       │ (Incremental /v1/review API)  │                      │ claim to canonical.     │
+│ **17**│ Epistemic Review & Promotion  │ `review_service.py`  │ [COMPLETE/LOCKED]       │
+│       │ (Incremental /v1/review API)  │                      │ Artisan review promotes │
+│       │                               │                      │ claim to canonical.     │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **18**│ Minimal Evaluation Foundation │ `evaluation/config/`,│ Benchmark loader and    │
 │       │                               │ `evaluation/runners/`│ metric runners verify.  │

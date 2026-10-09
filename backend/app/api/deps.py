@@ -18,6 +18,7 @@ from app.core.errors import AuthenticationError, AuthorizationError
 from app.core.redis import get_redis_client
 from app.db.session import get_async_session
 from app.domain.identity import SecurityContext, User, UserRole
+from app.repositories.audit_repo import AuditRepository
 from app.repositories.claim_repo import ClaimRepository
 from app.repositories.consent_repo import ConsentRepository
 from app.repositories.craft_repo import CraftRepository
@@ -26,6 +27,7 @@ from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
 from app.services.ingestion_service import IngestionService
 from app.services.policy_service import PolicyService
+from app.services.review_service import ReviewService
 
 # Optional HTTPBearer to cleanly support Swagger UI / OpenTelemetry headers
 http_bearer = HTTPBearer(auto_error=False)
@@ -75,6 +77,13 @@ async def get_evidence_repository(
 ) -> EvidenceRepository:
     """Provide EvidenceRepository instance bound to the request database session."""
     return EvidenceRepository(session)
+
+
+async def get_audit_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AuditRepository:
+    """Provide AuditRepository instance bound to the request database session."""
+    return AuditRepository(session)
 
 
 def get_storage_adapter() -> StorageAdapter:
@@ -132,6 +141,25 @@ async def get_ingestion_service(
         policy_service=policy_service,
         storage_adapter=storage_adapter,
         redis_client=redis_client,
+    )
+
+
+async def get_review_service(
+    claim_repo: Annotated[ClaimRepository, Depends(get_claim_repository)],
+    audit_repo: Annotated[AuditRepository, Depends(get_audit_repository)],
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
+    policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+) -> ReviewService:
+    """Provide ReviewService instance bound to session repositories and policy engine."""
+    return ReviewService(
+        claim_repo=claim_repo,
+        audit_repo=audit_repo,
+        consent_repo=consent_repo,
+        craft_repo=craft_repo,
+        evidence_repo=evidence_repo,
+        policy_service=policy_service,
     )
 
 

@@ -103,6 +103,16 @@ class ConsentRepository:
         result = await self._session.execute(stmt)
         return [_to_domain_deed(row) for row in result.scalars().all()]
 
+    async def list_all_deeds_for_artisan(self, artisan_id: uuid.UUID) -> list[ConsentDeed]:
+        """List all consent deeds granted by an artisan, including revoked deeds."""
+        stmt = (
+            select(ConsentDeedORM)
+            .where(ConsentDeedORM.artisan_id == artisan_id)
+            .order_by(ConsentDeedORM.created_at.desc())
+        )
+        result = await self._session.execute(stmt)
+        return [_to_domain_deed(row) for row in result.scalars().all()]
+
     async def list_deeds_for_media(self, media_asset_id: uuid.UUID) -> list[ConsentDeed]:
         """List all consent deeds bound to a master media asset."""
         stmt = (

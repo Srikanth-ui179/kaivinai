@@ -965,7 +965,42 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Alternatives Considered**: Direct promotion to canonical knowledge on high model confidence (rejected: violates artisan primacy and epistemic review requirements); unanchored claims without media bindings (rejected: violates core evidence-grounding architecture); writing drafts directly into review tables (rejected: maintains unified `knowledge_claims` schema with `status` discriminator per Phase 3).
 - **Affected Subsystem**: `backend/app/workers/extraction_tasks.py`, `backend/app/workers/celery_app.py`, `backend/app/workers/__init__.py`, `backend/app/repositories/evidence_repo.py`, `backend/app/repositories/claim_repo.py`, `backend/tests/unit/test_extraction_tasks.py`, `backend/tests/integration/test_extraction_live.py`, `backend/tests/compliance/test_stage_16_boundaries.py`.
 - **Reversibility**: Low.
-- **Status**: COMPLETE / UNCOMMITTED (Awaiting review)
+- **Checkpoint Commits**:
+  - `03ef44d` (`feat(extraction): implement and lock Stage 16 candidate knowledge extraction`)
+- **Status**: COMPLETE / LOCKED
 
-
-
+### [IMP-17-01] Epistemic Review Workflows, Canonical Claim Promotion & Version Lifecycle Management
+- **Date**: 2026-10-09
+- **Subsystem**: Domain & Application Services / Epistemic Review & Canonical Knowledge Promotion (`backend/app/services/review_service.py`, `backend/app/repositories/claim_repo.py`, `backend/app/api/v1/review.py`, `backend/app/domain/governance.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the Epistemic Review Workflows, Canonical Claim Promotion, and Version Lifecycle management subsystem enforcing artisan epistemic sovereignty, contextual authorization, fail-closed consent deeds, evidence anchor integrity, and comprehensive auditability:
+  1. **Artisan Epistemic Primacy & Curator Triage Separation**:
+     - Candidate Knowledge $\neq$ Canonical Knowledge: A candidate claim strictly requires explicit artisan review (`APPROVE` or `CORRECT`) to transition from `CANDIDATE` or `CURATOR_VERIFIED` to `ARTISAN_APPROVED` (`is_canonical = True`).
+     - Curator Authority & Separation of Concerns: Curators can triage candidate claims via `VERIFY` (transitioning status to `CURATOR_VERIFIED`), comment, or flag for attention (`FLAG_FOR_ATTENTION`), but are strictly prohibited from canonical promotion (`APPROVE`), raising `CURATOR_CANNOT_APPROVE_CLAIM` (HTTP 403). Curators cannot unilaterally approve artisanal knowledge claims without artisan sovereign authorization.
+     - Scope Validation: Artisans can only review claims that belong to their own artisan identity/profile (`artisan_id`), verified against active security context via `PolicyService`.
+  2. **Fail-Closed Consent Deed Verification**:
+     - Review actions validating or promoting knowledge require active, unrevoked consent deeds (`allows_ai_processing = True`) for the underlying master media asset associated with the claim.
+     - Revoked or missing consent raises `CONSENT_REVOKED` / `CONSENT_VIOLATION` (HTTP 403), immediately halting review persistence.
+  3. **Immutable Claim Versioning & Lineage Integrity**:
+     - Partial Unique Constraints: Strictly adheres to PostgreSQL partial unique indexes on `claim_versions`: `uq_claim_lineage_latest_version` (`is_latest_version = TRUE`) and `uq_claim_lineage_current_approved` (`is_current_approved_version = TRUE`).
+     - Safe In-Transaction State Transitions:
+       - On `APPROVE`: The claim's status transitions to `ARTISAN_APPROVED`. Any existing approved version for the lineage is demoted (`is_current_approved_version = False`), and the designated version is promoted (`is_current_approved_version = True`).
+       - On `CORRECT`: Generates an incremented, immutable `ClaimVersion` (version $N+1$). Previous versions have `is_latest_version` demoted to `False` and any prior approved version demoted, while the newly created corrected version becomes `is_latest_version = True` and `is_current_approved_version = True`. The root claim assertions (`assertion_original`, `assertion_normalized_en`) are updated synchronously.
+       - On `REJECT`: Transitions claim status to `REJECTED`. If an approved version existed, it is demoted (`is_current_approved_version = False`). Negative samples are preserved non-destructively for evaluation benchmarking and governance auditability.
+       - On `FLAG_FOR_ATTENTION`: Transitions claim status to `NEEDS_ATTENTION` while retaining version state and recording curator feedback notes.
+  4. **Forensic Audit Logging & Review Events**:
+     - Every review action records an immutable row in `review_events` referencing `claim_id`, `reviewer_id`, `action`, `notes`, and timestamp.
+     - Simultaneously logs a high-integrity forensic audit record in `governance_audit_log` (`action = "KNOWLEDGE_CLAIM_REVIEW"`).
+  5. **Idempotency & Replay Protection**:
+     - Review endpoints support optional `Idempotency-Key` headers backed by 24-hour Redis caching with SHA-256 request fingerprinting. Identical replays return cached responses; conflicting payload variations raise HTTP 409 (`IDEMPOTENCY_CONFLICT`).
+  6. **Strict Stage 17 Boundaries**:
+     - Retains the locked 22-table database schema with zero new migrations.
+     - Services restricted to `auth_service.py`, `policy_service.py`, `ingestion_service.py`, and `review_service.py` (zero Stage 18+ evaluation, retrieval, or QA services).
+     - API routes restricted to `/health/*`, `/v1/auth/*`, `/v1/ingest/*`, and `/v1/review/*`.
+- **Rationale**: Realizes Phase 1 Section 1, Phase 2 Knowledge Architecture, Phase 10 API Contracts, Phase 12 Security & Governance, and Phase 14 Stage 17 requirements, guaranteeing that AI-extracted draft knowledge cannot contaminate canonical knowledge stores without sovereign artisan validation, while providing structured curation assistance and immutable provenance tracking.
+- **Alternatives Considered**: Allowing curators to approve claims directly (strictly rejected: violates core artisan epistemic primacy and cultural heritage preservation principles); mutable in-place overwriting of claim versions (rejected: destroys historical auditability and epistemic lineage); deleting rejected candidate claims (rejected: destroys negative evaluation samples and audit records).
+- **Affected Subsystem**: `backend/app/domain/governance.py`, `backend/app/repositories/claim_repo.py`, `backend/app/repositories/consent_repo.py`, `backend/app/services/review_service.py`, `backend/app/api/v1/review.py`, `backend/app/api/v1/router.py`, `backend/tests/unit/test_review_service.py`, `backend/tests/contracts/test_review_api.py`, `backend/tests/integration/test_review_live.py`, `backend/tests/compliance/test_stage_17_boundaries.py`.
+- **Reversibility**: Low.
+- **Checkpoint Commits**:
+  - `feat(review): implement and lock Stage 17 epistemic review workflows`
+- **Status**: COMPLETE / LOCKED

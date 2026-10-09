@@ -104,13 +104,18 @@ def test_user_domain_entity_excludes_password_hash() -> None:
 
 
 def test_services_restricted_to_stage_09_and_10() -> None:
-    """Verify backend/app/services contains only Stage 09, 10, and 14 services (Stage 15+ boundary)."""
+    """Verify backend/app/services contains only Stage 09, 10, 14, and 17 services (Stage 18+ boundary)."""
     services_dir = REPO_ROOT / "backend" / "app" / "services"
     assert services_dir.is_dir()
 
     py_files = {f.name for f in services_dir.glob("*.py") if f.name != "__init__.py"}
-    assert py_files == {"auth_service.py", "policy_service.py", "ingestion_service.py"}, (
-        f"Unexpected services beyond Stage 14 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py'}}"
+    assert py_files == {
+        "auth_service.py",
+        "policy_service.py",
+        "ingestion_service.py",
+        "review_service.py",
+    }, (
+        f"Unexpected services beyond Stage 17 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py'}}"
     )
 
 
@@ -138,7 +143,7 @@ def test_zero_stage_12_plus_workers() -> None:
 
 
 def test_routes_restricted_to_health_and_v1_auth() -> None:
-    """Verify application shell mounts only authorized endpoints (zero Stage 15+ business routes)."""
+    """Verify application shell mounts only authorized endpoints (zero Stage 18+ business routes)."""
     openapi_paths = set(fastapi_app.openapi()["paths"].keys())
 
     # Health endpoints
@@ -155,8 +160,8 @@ def test_routes_restricted_to_health_and_v1_auth() -> None:
     }
     assert expected_auth_endpoints.issubset(openapi_paths)
 
-    # Zero Stage 15+ business routes
-    prohibited_prefixes = ("/v1/claims", "/v1/qa", "/v1/review", "/v1/terms")
+    # Zero Stage 18+ business routes
+    prohibited_prefixes = ("/v1/claims", "/v1/qa", "/v1/terms")
     for path in openapi_paths:
         for prefix in prohibited_prefixes:
             assert not path.startswith(prefix), f"Prohibited future stage endpoint found: {path}"

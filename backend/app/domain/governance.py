@@ -17,6 +17,9 @@ class ReviewAction(StrEnum):
     REJECT = "REJECT"
     REQUEST_CHANGES = "REQUEST_CHANGES"
     COMMENT = "COMMENT"
+    CORRECT = "CORRECT"
+    FLAG_FOR_ATTENTION = "FLAG_FOR_ATTENTION"
+    VERIFY = "VERIFY"
 
 
 class ReviewRole(StrEnum):
