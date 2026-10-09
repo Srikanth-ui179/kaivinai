@@ -214,7 +214,7 @@ STAGE 09: Authentication & Session Token Management (Implementation-Specific Lib
 STAGE 10: Contextual Authorization Model & Consent Enforcement (Identity → Role → Resource → Consent → Rights → Policy) [COMPLETE/LOCKED]
 STAGE 11: S3-Compatible Object Storage Abstraction & Presigned URLs [COMPLETE/LOCKED]
 STAGE 12: Redis Broker & Celery Asynchronous Worker Sandbox [COMPLETE/LOCKED]
-STAGE 13: Phase 9 Capability Adapters (All Eight Interfaces & Deterministic Mock Adapters)
+STAGE 13: Phase 9 Capability Adapters (All Eight Interfaces & Deterministic Mock Adapters) [COMPLETE/LOCKED]
 STAGE 14: Media Ingestion API & Whole-File SHA-256 Integrity Verification (Incremental API)
 STAGE 15: Media Transcoding, Audio Splitting & Keyframe Extraction Workers
 STAGE 16: Candidate Knowledge Extraction & Evidence Anchor Binding (Candidate != Canonical)
@@ -939,8 +939,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │                               │                      │ Tasks execute & report; │
 │       │                               │                      │ payload safety verified.│
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **13**│ Phase 9 Capability Adapters   │ `adapters/*`         │ All 8 interfaces and    │
-│       │ (All 8 Interfaces & Mocks)    │                      │ mock adapters verified. │
+│ **13**│ Phase 9 Capability Adapters   │ `adapters/*`         │ [COMPLETE/LOCKED]       │
+│       │ (All 8 Interfaces & Mocks)    │                      │ All 8 interfaces and    │
+│       │                               │                      │ mock adapters verified. │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **14**│ Media Ingestion & Integrity   │ `ingestion_service`  │ SHA-256 deduplication   │
 │       │ (Incremental /v1/ingest API)  │                      │ and endpoint verified.  │

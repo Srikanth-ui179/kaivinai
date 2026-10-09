@@ -814,3 +814,43 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Checkpoint Commits**:
   - `feat(workers): implement Redis broker and Celery asynchronous worker sandbox (Stage 12)`
 - **Status**: COMPLETE / LOCKED
+
+### [IMP-13-01] Phase 9 Capability Adapters & Deterministic Mock Runtimes
+- **Date**: 2026-10-09
+- **Subsystem**: Model Strategy & AI Capability Adapters (`backend/app/adapters/`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Define pure abstract `@runtime_checkable` Protocol interfaces and deterministic, pure-Python mock adapters for all eight Phase 9 capability dimensions:
+  1. **Strict Protocol Contracts & Zero Vendor SDK Leakage (`backend/app/adapters/interfaces.py`)**:
+     - `SpeechToTextProvider`: Audio transcription producing timestamped segments, word alignments, confidence, and language detection.
+     - `EmbeddingProvider`: Text-to-dense-vector generation producing 1024-dimension L2-normalized float vectors (`||v|| = 1.0`).
+     - `RerankerProvider`: Cross-encoder candidate reranking producing bounded relevance scores in `[0.0, 1.0]`.
+     - `ExtractionProvider`: Multimodal candidate extraction strictly producing drafts with `status="CANDIDATE"` (never canonical).
+     - `GroundedGenerationProvider`: Evidence-bounded answer synthesis with explicit citation bindings; enforces first-class domain abstention (`NO_EVIDENCE`) when evidence bundle is empty.
+     - `GroundingValidatorProvider`: Proposition-level entailment validation (`ENTAILED`, `CONTRADICTED`, `UNSUPPORTED`) and fail-closed grounding adjudication.
+     - `TranslationProvider`: Cross-lingual translation preserving registered vernacular craft terms.
+     - `TransliterationProvider`: Language-neutral transliteration supporting `ISO_15919`, `LEARNER_PHONETIC`, and `CANONICAL_ENTITY`.
+     - Standardized execution telemetry: `ExecutionTraceMetadata` and `CostTelemetry`.
+     - Zero vendor SDK leakage: Isolates proprietary libraries; adapters contain zero third-party AI SDK imports (`openai`, `anthropic`, `google.genai`, `transformers`, `torch`, `whisper`).
+  2. **Deterministic Mock Implementations (`backend/app/adapters/*/mock.py`)**:
+     - `MockSpeechToTextAdapter`: Deterministic audio-length-derived segments, words, and glossary preservation.
+     - `MockEmbeddingAdapter`: Deterministic pseudo-random vectors seeded by text SHA-256 digest; guaranteed L2 normalization.
+     - `MockRerankerAdapter`: Token-overlap, Jaccard, and substring bonus relevance scoring.
+     - `MockExtractionAdapter`: Regex/token craft keyword extraction binding keyframe IDs and temporal offsets.
+     - `MockGroundedGenerationAdapter`: Generates answers citing claim IDs from `RetrievedEvidenceBundle`; abstains fail-safe if claims are empty.
+     - `MockGroundingValidatorAdapter`: Matches propositions to claim assertions; computes `unsupported_claim_rate`; fails closed on unentailed claims.
+     - `MockTranslationAdapter`: Verifies registered vernacular terms remain un-translated in output (`preserved_terms_verified=True`).
+     - `MockTransliterationAdapter`: Deterministic scheme mapping across ISO 15919, learner phonetic, and canonical entity forms.
+  3. **Strict Stage 13 Boundaries**:
+     - All 22 authoritative database tables and Alembic migrations preserved without schema drift.
+     - Zero Stage 14+ business adapters or endpoints mounted (services remain restricted to `auth_service.py` and `policy_service.py`).
+     - Workers remain strictly restricted to Stage 12 sandbox infrastructure (`celery_app.py`, `sandbox.py`).
+     - FastAPI shell routes remain strictly restricted to `/health/*` and `/v1/auth/*`.
+     - Grounded generation and validation adapters have zero direct database or persistence access.
+- **Rationale**: Realizes Phase 4 Section 5, Phase 6 Section 9, Phase 9 Sections 1-9, Phase 10 Section 18.2, and Phase 14 Stage 13 requirements with zero external vendor dependencies, deterministic testability, and fail-safe epistemic boundaries.
+- **Alternatives Considered**: Direct imports of vendor client libraries (strictly rejected per zero vendor SDK leakage invariant); non-deterministic mock outputs with random floating-point vectors (rejected to ensure CI test determinism and reproducibility); treating candidate extraction as canonical knowledge (strictly rejected per constitutional epistemic boundaries).
+- **Affected Subsystem**: `backend/app/adapters/interfaces.py`, `backend/app/adapters/__init__.py`, `backend/app/adapters/stt/`, `backend/app/adapters/embeddings/`, `backend/app/adapters/reranker/`, `backend/app/adapters/extraction/`, `backend/app/adapters/generation/`, `backend/app/adapters/validation/`, `backend/app/adapters/translation/`, `backend/app/adapters/transliteration/`, `backend/tests/unit/test_capability_adapters.py`, `backend/tests/compliance/test_stage_13_boundaries.py`.
+- **Reversibility**: Low.
+- **Checkpoint Commits**:
+  - `feat(adapters): implement Phase 9 capability protocols and deterministic mock adapters (Stage 13)`
+- **Status**: COMPLETE / LOCKED
+

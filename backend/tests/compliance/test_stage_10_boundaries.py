@@ -115,11 +115,12 @@ def test_services_restricted_to_stage_09_and_10() -> None:
 
 
 def test_zero_stage_11_plus_adapters() -> None:
-    """Verify adapters directory contains only __init__.py (no Stage 11+ storage/AI adapters)."""
+    """Verify adapters directory contains only approved interfaces (no Stage 14+ adapters)."""
     adapters_dir = REPO_ROOT / "backend" / "app" / "adapters"
     assert adapters_dir.is_dir()
     py_files = {f.name for f in adapters_dir.glob("*.py") if f.name != "__init__.py"}
-    assert len(py_files) == 0, f"Prohibited Stage 11+ adapters found: {py_files}"
+    prohibited = py_files - {"interfaces.py"}
+    assert len(prohibited) == 0, f"Prohibited Stage 14+ adapters found: {prohibited}"
 
 
 def test_zero_stage_12_plus_workers() -> None:

@@ -119,14 +119,25 @@ def test_services_restricted_to_stage_09_and_10() -> None:
     )
 
 
-def test_adapters_restricted_to_stage_11_storage() -> None:
-    """Verify adapters directory contains strictly storage adapters (zero Stage 13+ AI adapters)."""
+def test_adapters_restricted_to_stage_11_and_13() -> None:
+    """Verify adapters directory contains strictly storage and Stage 13 AI adapters (zero Stage 14+ adapters)."""
     adapters_dir = REPO_ROOT / "backend" / "app" / "adapters"
     assert adapters_dir.is_dir()
 
+    expected_subdirs = {
+        "storage",
+        "stt",
+        "embeddings",
+        "reranker",
+        "extraction",
+        "generation",
+        "validation",
+        "translation",
+        "transliteration",
+    }
     subdirs = {d.name for d in adapters_dir.iterdir() if d.is_dir() and not d.name.startswith("__")}
-    assert subdirs == {"storage"}, (
-        f"Prohibited future stage adapters found: {subdirs - {'storage'}}"
+    assert subdirs == expected_subdirs, (
+        f"Prohibited future stage adapters found: {subdirs - expected_subdirs}"
     )
 
 
