@@ -422,8 +422,6 @@ class EvidenceRepository:
                 TranscriptORM.is_verified == False,  # noqa: E712
             )
         else:
-            stmt = delete(TranscriptORM).where(
-                TranscriptORM.master_media_id == master_media_id
-            )
+            stmt = delete(TranscriptORM).where(TranscriptORM.master_media_id == master_media_id)
         await self._session.execute(stmt)
         await self._session.flush()

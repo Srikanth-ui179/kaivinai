@@ -134,9 +134,7 @@ def test_workers_restricted_to_stage_12_15_and_16() -> None:
     assert workers_dir.is_dir()
     py_files = {f.name for f in workers_dir.glob("*.py") if f.name != "__init__.py"}
     expected = {"celery_app.py", "sandbox.py", "transcode_tasks.py", "extraction_tasks.py"}
-    assert py_files == expected, (
-        f"Prohibited tasks beyond Stage 16 found: {py_files - expected}"
-    )
+    assert py_files == expected, f"Prohibited tasks beyond Stage 16 found: {py_files - expected}"
 
 
 def test_extraction_task_registered_in_celery() -> None:

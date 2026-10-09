@@ -81,7 +81,9 @@ async def _check_live_extraction_stack_available() -> bool:
 async def test_live_candidate_extraction_pipeline() -> None:
     """End-to-end integration test of candidate extraction, anchor binding, and governance audit."""
     if not await _check_live_extraction_stack_available():
-        pytest.skip("Live backing dependencies (PostgreSQL, Redis, or MinIO) not available in environment.")
+        pytest.skip(
+            "Live backing dependencies (PostgreSQL, Redis, or MinIO) not available in environment."
+        )
 
     storage = S3StorageAdapter.from_settings()
     session_factory = get_session_factory()
@@ -216,7 +218,11 @@ async def test_live_candidate_extraction_pipeline() -> None:
         for a in anchors:
             assert a.master_media_id == media_asset_id
             # Assert composite key integrity: at least one evidence target
-            assert a.keyframe_id is not None or a.transcript_id is not None or a.media_segment_id is not None
+            assert (
+                a.keyframe_id is not None
+                or a.transcript_id is not None
+                or a.media_segment_id is not None
+            )
 
         # Verify forensic audit log entry
         stmt_audit = select(GovernanceAuditLog).where(

@@ -80,12 +80,16 @@ def test_extract_candidate_claims_payload_safety() -> None:
 
     # 2. Invalid UUID
     with pytest.raises(ValueError, match="Invalid UUID"):
-        extract_candidate_claims.apply(kwargs={"payload": {"media_asset_id": "not-a-valid-uuid"}}).get()
+        extract_candidate_claims.apply(
+            kwargs={"payload": {"media_asset_id": "not-a-valid-uuid"}}
+        ).get()
 
     # 3. Raw binary bytes rejected by SandboxBaseTask
     with pytest.raises(ValueError, match="raw binary media bytes detected"):
         extract_candidate_claims.apply(
-            kwargs={"payload": {"media_asset_id": str(uuid.uuid4()), "binary_data": b"MALICIOUS_BYTES"}}
+            kwargs={
+                "payload": {"media_asset_id": str(uuid.uuid4()), "binary_data": b"MALICIOUS_BYTES"}
+            }
         ).get()
 
 
@@ -253,7 +257,9 @@ async def test_candidate_claims_invariant_and_anchor_binding() -> None:
 
     # Verification of Manifest in storage
     manifest_calls = [
-        call for call in mock_storage.put_object.call_args_list if "extraction_manifest.json" in str(call)
+        call
+        for call in mock_storage.put_object.call_args_list
+        if "extraction_manifest.json" in str(call)
     ]
     assert len(manifest_calls) == 1
 

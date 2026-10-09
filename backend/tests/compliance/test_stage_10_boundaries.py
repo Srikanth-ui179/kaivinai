@@ -128,7 +128,12 @@ def test_zero_stage_12_plus_workers() -> None:
     workers_dir = REPO_ROOT / "backend" / "app" / "workers"
     assert workers_dir.is_dir()
     py_files = {f.name for f in workers_dir.glob("*.py") if f.name != "__init__.py"}
-    prohibited = py_files - {"celery_app.py", "sandbox.py", "transcode_tasks.py", "extraction_tasks.py"}
+    prohibited = py_files - {
+        "celery_app.py",
+        "sandbox.py",
+        "transcode_tasks.py",
+        "extraction_tasks.py",
+    }
     assert len(prohibited) == 0, f"Prohibited Stage 17+ workers found: {prohibited}"
 
 
