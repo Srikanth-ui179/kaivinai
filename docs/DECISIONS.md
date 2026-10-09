@@ -935,5 +935,37 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `feat(workers): implement and lock Stage 15 (Media Transcoding, Audio Splitting & Keyframe Extraction Workers)`
 - **Status**: COMPLETE / LOCKED
 
+### [IMP-16-01] Candidate Knowledge Extraction & Evidence Anchor Binding Architecture
+- **Date**: 2026-10-09
+- **Subsystem**: Background Processing / Knowledge Extraction Workers (`backend/app/workers/extraction_tasks.py`, `backend/app/workers/celery_app.py`, `backend/app/repositories/evidence_repo.py`, `backend/app/repositories/claim_repo.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the asynchronous Celery candidate knowledge extraction and evidence anchor binding pipeline enforcing the fundamental architectural invariant that Candidate Knowledge $\neq$ Canonical Knowledge:
+  1. **Strict Candidate $\neq$ Canonical Knowledge Invariant**:
+     - All extracted claims are persisted strictly with `status = ClaimStatus.CANDIDATE`.
+     - Initial claim versions are persisted with `is_current_approved_version = False` and `is_latest_version = True`. Under no circumstance does extraction assign `status = ARTISAN_APPROVED` or mark versions as approved.
+     - Extraction is sandboxed; epistemic review and promotion to canonical status is reserved strictly for Stage 17 artisan review workflows.
+  2. **Evidence Anchor Grounding & Composite FK Validation**:
+     - Every candidate knowledge claim must bind to verifiable primary evidence through `claim_evidence_anchors`.
+     - Anchor records enforce composite foreign key integrity: `master_media_id` is mandatory and must match the master media asset.
+     - Anchors link to specific decomposed derivatives (`keyframe_id`, `transcript_id`, and/or `media_segment_id`) sharing the exact same `master_media_id`, with confidence scores recorded.
+  3. **Multi-Checkpoint Consent Primacy**:
+     - Enforces three fail-closed consent checkpoints: Checkpoint 1 (`start`), Checkpoint 2 (`post_stt`), and Checkpoint 3 (`pre_persistence`).
+     - Checks verify active consent deeds for the artisan with `allows_ai_processing = True`. Any missing or revoked consent aborts execution immediately (`ConsentRevokedError`), preventing extraction or database mutations.
+  4. **Distributed Concurrency Control & Idempotency**:
+     - Utilizes `DistributedMediaLock` with watchdog auto-renewal (`kaivinai:lock:extraction:{media_asset_id}`) to prevent duplicate concurrent runs.
+     - Idempotent execution: checks for `derivatives/{artisan_id}/{media_asset_id}/extraction_manifest.json` in object storage. If a completed manifest exists, extraction exits early without re-processing.
+     - Incomplete runs clean up candidate claims and anchors atomically in a database transaction before re-extracting.
+  5. **Forensic Audit Logging**:
+     - Records a structured audit event in `governance_audit_log` (`action = "CANDIDATE_KNOWLEDGE_EXTRACTION"`) containing media asset ID, artisan ID, candidate count, and anchor count.
+  6. **Strict Stage 16 Boundaries**:
+     - Preserves the authoritative 22-table PostgreSQL schema with zero migrations or alterations.
+     - Worker files strictly restricted to Stages 12, 15, and 16 (`celery_app.py`, `sandbox.py`, `transcode_tasks.py`, `extraction_tasks.py`).
+     - Services and routes restricted to existing Stages 08, 09, 10, and 14 (zero Stage 17+ review services or claim promotion endpoints).
+- **Rationale**: Realizes Phase 4 Section 12, Phase 2 Knowledge Architecture, Phase 12 Security & Governance, and Phase 14 Stage 16 requirements, ensuring that primary multimedia recordings are distilled into evidence-anchored candidate knowledge drafts without compromising artisan authority or polluting canonical knowledge stores.
+- **Alternatives Considered**: Direct promotion to canonical knowledge on high model confidence (rejected: violates artisan primacy and epistemic review requirements); unanchored claims without media bindings (rejected: violates core evidence-grounding architecture); writing drafts directly into review tables (rejected: maintains unified `knowledge_claims` schema with `status` discriminator per Phase 3).
+- **Affected Subsystem**: `backend/app/workers/extraction_tasks.py`, `backend/app/workers/celery_app.py`, `backend/app/workers/__init__.py`, `backend/app/repositories/evidence_repo.py`, `backend/app/repositories/claim_repo.py`, `backend/tests/unit/test_extraction_tasks.py`, `backend/tests/integration/test_extraction_live.py`, `backend/tests/compliance/test_stage_16_boundaries.py`.
+- **Reversibility**: Low.
+- **Status**: COMPLETE / UNCOMMITTED (Awaiting review)
+
 
 

@@ -217,7 +217,7 @@ STAGE 12: Redis Broker & Celery Asynchronous Worker Sandbox [COMPLETE/LOCKED]
 STAGE 13: Phase 9 Capability Adapters (All Eight Interfaces & Deterministic Mock Adapters) [COMPLETE/LOCKED]
 STAGE 14: Media Ingestion API & Whole-File SHA-256 Integrity Verification (Incremental API) [COMPLETE/LOCKED]
 STAGE 15: Media Transcoding, Audio Splitting & Keyframe Extraction Workers [COMPLETE/LOCKED]
-STAGE 16: Candidate Knowledge Extraction & Evidence Anchor Binding (Candidate != Canonical)
+STAGE 16: Candidate Knowledge Extraction & Evidence Anchor Binding (Candidate != Canonical) [COMPLETE/LOCKED]
 STAGE 17: Epistemic Review Workflows & Canonical Claim Promotion (Incremental API)
 STAGE 18: Minimal Evaluation Foundation (Reproducible Config, Benchmark Loading, Metric Execution)
 STAGE 19: Vector Embedding & Retrieval Index Synchronization (Promoted Vector Index Strategy)
@@ -947,11 +947,13 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │ (Incremental /v1/ingest API)  │                      │ SHA-256 deduplication   │
 │       │                               │                      │ and endpoint verified.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **15**│ FFmpeg Media Transcoding      │ `transcode_tasks.py` │ Video normalized, audio │
+│ **15**│ FFmpeg Media Transcoding      │ `transcode_tasks.py` │ [COMPLETE/LOCKED]       │
+│       │                               │                      │ Video normalized, audio │
 │       │                               │                      │ split, keyframes saved. │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **16**│ Candidate Extraction Pipeline │ `extraction_tasks.py`│ Extraction run outputs  │
-│       │ (Candidate != Canonical)      │                      │ anchored CANDIDATES.    │
+│ **16**│ Candidate Extraction Pipeline │ `extraction_tasks.py`│ [COMPLETE/LOCKED]       │
+│       │ (Candidate != Canonical)      │                      │ Extraction run outputs  │
+│       │                               │                      │ anchored CANDIDATES.    │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **17**│ Epistemic Review & Promotion  │ `review_service.py`  │ Artisan review promotes │
 │       │ (Incremental /v1/review API)  │                      │ claim to canonical.     │

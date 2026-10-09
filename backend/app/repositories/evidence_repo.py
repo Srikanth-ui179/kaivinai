@@ -393,3 +393,37 @@ class EvidenceRepository:
         )
         result = await self._session.execute(stmt)
         return [_to_domain_anchor(row) for row in result.scalars().all()]
+
+    async def list_anchors_by_media(self, master_media_id: uuid.UUID) -> list[ClaimEvidenceAnchor]:
+        """Retrieve all primary evidence anchors grounded in a master media asset."""
+        stmt = (
+            select(ClaimEvidenceAnchorORM)
+            .where(ClaimEvidenceAnchorORM.master_media_id == master_media_id)
+            .order_by(ClaimEvidenceAnchorORM.created_at.asc())
+        )
+        result = await self._session.execute(stmt)
+        return [_to_domain_anchor(row) for row in result.scalars().all()]
+
+    async def delete_anchors_by_media(self, master_media_id: uuid.UUID) -> None:
+        """Delete all evidence anchors grounded in a master media asset (used during partial retry cleanup)."""
+        stmt = delete(ClaimEvidenceAnchorORM).where(
+            ClaimEvidenceAnchorORM.master_media_id == master_media_id
+        )
+        await self._session.execute(stmt)
+        await self._session.flush()
+
+    async def delete_transcripts_by_media(
+        self, master_media_id: uuid.UUID, only_unverified: bool = True
+    ) -> None:
+        """Delete transcripts for a master media asset (used during partial retry cleanup)."""
+        if only_unverified:
+            stmt = delete(TranscriptORM).where(
+                TranscriptORM.master_media_id == master_media_id,
+                TranscriptORM.is_verified == False,  # noqa: E712
+            )
+        else:
+            stmt = delete(TranscriptORM).where(
+                TranscriptORM.master_media_id == master_media_id
+            )
+        await self._session.execute(stmt)
+        await self._session.flush()

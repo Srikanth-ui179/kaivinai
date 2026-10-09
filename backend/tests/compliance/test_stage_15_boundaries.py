@@ -130,8 +130,8 @@ def test_workers_restricted_to_stage_12_and_15() -> None:
     workers_dir = REPO_ROOT / "backend" / "app" / "workers"
     assert workers_dir.is_dir()
     py_files = {f.name for f in workers_dir.glob("*.py") if f.name != "__init__.py"}
-    assert py_files == {"celery_app.py", "sandbox.py", "transcode_tasks.py"}, (
-        f"Prohibited tasks beyond Stage 15 found: {py_files - {'celery_app.py', 'sandbox.py', 'transcode_tasks.py'}}"
+    assert py_files == {"celery_app.py", "sandbox.py", "transcode_tasks.py", "extraction_tasks.py"}, (
+        f"Prohibited tasks beyond Stage 16 found: {py_files - {'celery_app.py', 'sandbox.py', 'transcode_tasks.py', 'extraction_tasks.py'}}"
     )
 
 

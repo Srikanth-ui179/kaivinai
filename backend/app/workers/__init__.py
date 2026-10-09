@@ -7,6 +7,12 @@ from app.workers.celery_app import (
     celery_app,
     create_celery_app,
 )
+from app.workers.extraction_tasks import (
+    ExtractionError,
+    ExtractionExecutionError,
+    execute_candidate_extraction,
+    extract_candidate_claims,
+)
 from app.workers.sandbox import (
     DEAD_LETTER_KEY,
     SandboxBaseTask,
@@ -31,6 +37,8 @@ __all__ = [
     "ConsentRevokedError",
     "DEAD_LETTER_KEY",
     "DistributedMediaLock",
+    "ExtractionError",
+    "ExtractionExecutionError",
     "MediaProbeError",
     "MediaProcessingError",
     "QUEUE_AI_EXTRACTION",
@@ -40,7 +48,9 @@ __all__ = [
     "TranscodingExecutionError",
     "celery_app",
     "create_celery_app",
+    "execute_candidate_extraction",
     "execute_media_transcoding",
+    "extract_candidate_claims",
     "failing_sandbox_task",
     "ping_worker",
     "record_dead_letter",

@@ -5,7 +5,7 @@ Translates between SQLAlchemy ORM persistence models and pure domain entities.
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.knowledge import (
@@ -246,3 +246,18 @@ class ClaimRepository:
         )
         result = await self._session.execute(stmt)
         return [_to_domain_relationship(row) for row in result.scalars().all()]
+
+    async def delete_candidate_claims(self, claim_ids: list[uuid.UUID]) -> None:
+        """Delete unapproved candidate claims and their versions (used during partial retry cleanup)."""
+        if not claim_ids:
+            return
+        # Delete versions for candidate claims
+        stmt_v = delete(ClaimVersionORM).where(ClaimVersionORM.claim_id.in_(claim_ids))
+        await self._session.execute(stmt_v)
+        # Delete claims strictly where status is CANDIDATE
+        stmt_c = delete(KnowledgeClaimORM).where(
+            KnowledgeClaimORM.id.in_(claim_ids),
+            KnowledgeClaimORM.status == ClaimStatus.CANDIDATE.value,
+        )
+        await self._session.execute(stmt_c)
+        await self._session.flush()
