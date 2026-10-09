@@ -15,17 +15,35 @@ from app.workers.sandbox import (
     record_dead_letter,
     validate_safe_payload,
 )
+from app.workers.transcode_tasks import (
+    ConcurrentExecutionError,
+    ConsentRevokedError,
+    DistributedMediaLock,
+    MediaProbeError,
+    MediaProcessingError,
+    TranscodingExecutionError,
+    execute_media_transcoding,
+    transcode_media,
+)
 
 __all__ = [
+    "ConcurrentExecutionError",
+    "ConsentRevokedError",
     "DEAD_LETTER_KEY",
+    "DistributedMediaLock",
+    "MediaProbeError",
+    "MediaProcessingError",
     "QUEUE_AI_EXTRACTION",
     "QUEUE_EVAL_OFFLINE",
     "QUEUE_MEDIA_TRANSCODE",
     "SandboxBaseTask",
+    "TranscodingExecutionError",
     "celery_app",
     "create_celery_app",
+    "execute_media_transcoding",
     "failing_sandbox_task",
     "ping_worker",
     "record_dead_letter",
+    "transcode_media",
     "validate_safe_payload",
 ]

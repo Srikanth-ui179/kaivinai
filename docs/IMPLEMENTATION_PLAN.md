@@ -216,7 +216,7 @@ STAGE 11: S3-Compatible Object Storage Abstraction & Presigned URLs [COMPLETE/LO
 STAGE 12: Redis Broker & Celery Asynchronous Worker Sandbox [COMPLETE/LOCKED]
 STAGE 13: Phase 9 Capability Adapters (All Eight Interfaces & Deterministic Mock Adapters) [COMPLETE/LOCKED]
 STAGE 14: Media Ingestion API & Whole-File SHA-256 Integrity Verification (Incremental API) [COMPLETE/LOCKED]
-STAGE 15: Media Transcoding, Audio Splitting & Keyframe Extraction Workers
+STAGE 15: Media Transcoding, Audio Splitting & Keyframe Extraction Workers [COMPLETE/LOCKED]
 STAGE 16: Candidate Knowledge Extraction & Evidence Anchor Binding (Candidate != Canonical)
 STAGE 17: Epistemic Review Workflows & Canonical Claim Promotion (Incremental API)
 STAGE 18: Minimal Evaluation Foundation (Reproducible Config, Benchmark Loading, Metric Execution)

@@ -5,7 +5,7 @@ Translates between SQLAlchemy ORM persistence models and pure domain entities.
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.knowledge import ClaimEvidenceAnchor as ClaimEvidenceAnchorORM
@@ -338,6 +338,18 @@ class EvidenceRepository:
         )
         result = await self._session.execute(stmt)
         return [_to_domain_keyframe(row) for row in result.scalars().all()]
+
+    async def delete_keyframes_by_media(self, master_media_id: uuid.UUID) -> None:
+        """Delete all keyframes for a master media recording (used during partial retry cleanup)."""
+        stmt = delete(KeyframeORM).where(KeyframeORM.master_media_id == master_media_id)
+        await self._session.execute(stmt)
+        await self._session.flush()
+
+    async def delete_segments_by_media(self, master_media_id: uuid.UUID) -> None:
+        """Delete all segments for a master media recording (used during partial retry cleanup)."""
+        stmt = delete(MediaSegmentORM).where(MediaSegmentORM.master_media_id == master_media_id)
+        await self._session.execute(stmt)
+        await self._session.flush()
 
     async def create_evidence_anchor(
         self,

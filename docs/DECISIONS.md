@@ -897,4 +897,43 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `feat(ingest): implement and lock Stage 14 (Media Ingestion API & Whole-File SHA-256 Integrity Verification)`
 - **Status**: COMPLETE / LOCKED
 
+### [IMP-15-01] Media Transcoding, Audio Splitting, Keyframe Extraction Workers & Distributed Watchdog Lock Architecture
+- **Date**: 2026-10-09
+- **Subsystem**: Background Processing / Media Transcoding Workers (`backend/app/workers/transcode_tasks.py`, `backend/app/workers/celery_app.py`, `backend/app/repositories/evidence_repo.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the asynchronous Celery media transcoding worker pipeline with multi-checkpoint consent enforcement, distributed watchdog-renewed locking, FFprobe resource limits, deterministic derivative storage, and atomic partial-failure recovery:
+  1. **Distributed Watchdog Lock (`DistributedMediaLock`)**:
+     - Eliminates fixed-TTL expiration risks for media processing up to two hours by running an asynchronous background watchdog renewal loop (`_renewal_loop`) pulsing every 10 seconds.
+     - Executes atomic renewal via Lua script (`RENEW_LOCK_LUA`) requiring an exact worker token match (`if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("expire", KEYS[1], ARGV[2])`).
+     - Preserves atomic token-checked release via Lua script (`RELEASE_LOCK_LUA`) ensuring a worker never deletes or mutates another worker's lock.
+     - Fail-closed lock ownership verification (`assert_held()`) queries key state and asserts ownership before video transcode, audio extraction, derivative uploads, Checkpoint 2, keyframe extraction, Checkpoint 3, database commits, and completion manifest publication.
+     - Non-blocking subprocess execution via `await asyncio.to_thread(subprocess.run, ...)` guarantees the asyncio event loop remains responsive for heartbeat ticks during compute-heavy FFmpeg tasks.
+  2. **Fail-Closed Triple Consent Checkpoint Architecture**:
+     - Checkpoint 1 (`start`): Validates active, unrevoked consent deed before downloading vault media or allocating scratch disk resources.
+     - Checkpoint 2 (`post_transcode`): Validates consent after FFmpeg execution before uploading webm/mp3/segments/keyframes to object storage.
+     - Checkpoint 3 (`pre_persistence`): Validates consent before committing `media_segments` and `keyframes` records to PostgreSQL and writing `transcode_manifest.json`.
+     - Revocation at any point halts execution fail-closed (`ConsentRevokedError`), removes derivative files from scratch storage, and prevents database/storage writes.
+  3. **Strict FFprobe Resource Boundaries & Payload Validation**:
+     - Discovers system `ffmpeg` and `ffprobe` binaries across PATH and standard platform directories (`imageio-ffmpeg`, WinGet, Chocolatey, Linux bins).
+     - Enforces rigorous limits: maximum duration (7200s / 2 hours), maximum video dimension (4096px / 4K UHD), maximum stream count (16), and valid format/codec detection. Corrupt, zero-byte, or malicious media payloads are rejected fail-closed (`MediaProbeError`).
+  4. **Deterministic Storage Keys & Scratch Directory Hygiene**:
+     - Output derivatives use deterministic paths under `derivatives/{artisan_id}/{master_media_id}/` (`video/720p.webm`, `audio/audio.mp3`, `audio/segments/seg_*.mp3`, `keyframes/kf_*.jpg`).
+     - Temporary working directories (`kaivinai_transcode_*`) are cleaned up deterministically in a `finally` block on both success and failure, preventing disk exhaustion.
+  5. **Atomic Partial-Failure Recovery & Idempotent Resumption**:
+     - Checks for `transcode_manifest.json` at task start. Fully completed runs skip processing idempotently.
+     - Incomplete runs (interrupted midway) detect missing manifest, clean up orphaned database rows via `EvidenceRepository.delete_keyframes_by_media` and `delete_segments_by_media` in a safe transaction, overwrite derivative keys atomically, write fresh database records, and publish the verified manifest.
+  6. **Strict Stage 15 Boundaries**:
+     - All 22 authoritative database tables and Alembic migrations preserved without schema modifications.
+     - Services layer strictly restricted to Stage 09, 10, and 14 (`auth_service.py`, `policy_service.py`, `ingestion_service.py`).
+     - Workers layer strictly restricted to Stage 12 and 15 (`celery_app.py`, `sandbox.py`, `transcode_tasks.py`; zero Stage 16+ candidate extraction workers).
+     - Routes strictly restricted to health probes, authentication, and media ingestion endpoints.
+- **Rationale**: Fulfills Phase 4 Section 12, Phase 12 Security & Governance, Phase 13 Section 3, and Phase 14 Stage 15 requirements, providing robust, fault-tolerant media transformation and keyframe extraction with bulletproof concurrency protection and artisan consent primacy.
+- **Alternatives Considered**: Fixed-TTL Redis locks without watchdog (rejected due to lock expiration on large files); Celery's built-in single-task routing (rejected because workers can fail and leave stale broker states); trusting probe duration from client metadata (rejected to prevent resource exhaustion attacks); writing database records incrementally before manifest publication (rejected to prevent inconsistent partial states in PostgreSQL).
+- **Affected Subsystem**: `backend/app/workers/transcode_tasks.py`, `backend/app/workers/celery_app.py`, `backend/app/workers/__init__.py`, `backend/app/repositories/evidence_repo.py`, `backend/tests/unit/test_transcode_tasks.py`, `backend/tests/integration/test_transcode_live.py`, `backend/tests/compliance/test_stage_15_boundaries.py`.
+- **Reversibility**: Low.
+- **Checkpoint Commits**:
+  - `feat(workers): implement and lock Stage 15 (Media Transcoding, Audio Splitting & Keyframe Extraction Workers)`
+- **Status**: COMPLETE / LOCKED
+
+
 

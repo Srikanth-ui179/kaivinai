@@ -95,7 +95,7 @@ def create_celery_app(
     app.conf.update(config)
 
     # Register task modules
-    app.autodiscover_tasks(["app.workers.sandbox"])
+    app.autodiscover_tasks(["app.workers.sandbox", "app.workers.transcode_tasks"])
 
     return app
 
