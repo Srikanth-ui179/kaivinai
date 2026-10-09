@@ -854,3 +854,47 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `feat(adapters): implement Phase 9 capability protocols and deterministic mock adapters (Stage 13)`
 - **Status**: COMPLETE / LOCKED
 
+### [IMP-14-01] Media Ingestion API, Whole-File SHA-256 Verification & Opaque Upload Session Architecture
+- **Date**: 2026-10-09
+- **Subsystem**: Ingestion Service & Media Pipeline (`backend/app/services/ingestion_service.py`, `backend/app/api/v1/ingest.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the authoritative media ingestion service and incremental REST API (`/v1/ingest/*`) enforcing whole-file SHA-256 verification, master-vault immutability, opaque upload session isolation, contextual authorization, consent deed verification, and 3-way idempotency isolation:
+  1. **Opaque Server-Managed Upload Session Identifiers (`upl_{payload_b64}.{sig_b64}`)**:
+     - Issues HMAC-SHA256 cryptographically bound upload session tokens binding authenticated `user_id`, intended `artisan_id`, `tradition_id`, filename, MIME type, declared size, whole-file SHA-256 checksum, ephemeral staging key, and optional consent deed ID with a 15-minute expiration window.
+     - Conceals internal S3 bucket topology, staging paths, and vault keys from public API responses (`MediaUploadInitiateResponse` and `MediaAssetResponse`).
+     - Prohibits client-supplied raw storage paths (`staging/...`, `vault/...`) as upload session identifiers, rejecting key substitution attempts fail-closed (`INVALID_UPLOAD_SESSION`).
+     - Upload session tickets are cached in Redis with a 900-second TTL. Token verification verifies HMAC signature and expiration first, ensuring fail-closed safety during Redis outages or misses.
+     - Enforces principal binding: artisans can only verify sessions initiated by their authenticated principal (`UPLOAD_SESSION_OWNERSHIP_MISMATCH`).
+  2. **Whole-File SHA-256 Integrity Verification & Master Vault Immutability**:
+     - Full byte-stream whole-file SHA-256 integrity verification across direct binary streams and two-step presigned S3 promotion.
+     - `StorageAdapter.promote_staging_to_vault` verifies complete object SHA-256 checksum and executes conditional atomic copy (`If-None-Match: *`).
+     - Checksum mismatch immediately purges temporary staging objects and returns `CHECKSUM_MISMATCH` (HTTP 400).
+     - Direct client writes or deletions targeting `master-vault/` remain strictly prohibited; master vault objects are created exclusively through staging promotion.
+  3. **Natural Content Deduplication & Concurrency Protection**:
+     - Natural content deduplication based on `(sha256_checksum, artisan_id)` across initiation, verification, and direct uploads.
+     - Race conditions during concurrent duplicate creations are resolved gracefully via `StorageImmutableObjectError` (409/412 in S3) and SQLAlchemy `IntegrityError` (PostgreSQL unique constraint `uq_master_media_sha256_artisan`), returning the existing asset record (`is_duplicate=True`) without state corruption or crashes.
+  4. **Contextual Authorization & Consent Enforcement**:
+     - `PolicyAction.INGEST_MEDIA` enforces Separation of Duties (SoD): permitted strictly for `ARTISAN` (for their own studio/profile) or `CURATOR`. Learners and admins are forbidden fail-closed.
+     - Foreign artisans cannot ingest media for another artisan profile (`ARTISAN_OWNERSHIP_MISMATCH`).
+     - Media ingestion requires a valid active unrevoked consent deed on file. If omitted in request, the policy engine queries active deeds and fails closed (`CONSENT_DEED_REQUIRED`) if no active deed exists.
+     - Metadata protection: `GET /v1/ingest/assets/{asset_id}` restricts artisan access to their own studio/lineage, and forbids learner/admin access to restricted craft media without an active public consent deed (`ACCESS_DENIED`, HTTP 403).
+  5. **Idempotency Isolation & Conflicting Replay Prevention**:
+     - Redis idempotency caching (24-hour TTL) across `/init`, `/verify`, and `/direct`.
+     - Scoped strictly by `user_id:operation:idempotency_key` with SHA-256 request payload fingerprinting. Reusing an idempotency key with conflicting payload raises HTTP 409 Conflict (`IDEMPOTENCY_CONFLICT`).
+     - Cache lookup failures bypass cache cleanly without bypassing authorization or causing duplicate database/storage entries.
+  6. **Bounded Streaming Direct Uploads**:
+     - Direct multipart uploads read in bounded 1 MB streaming chunks up to 500 MB max, rejecting empty or oversized files without unbounded memory consumption.
+  7. **Strict Stage 14 Boundaries**:
+     - All 22 authoritative database tables and Alembic migrations preserved without schema drift.
+     - Services layer strictly restricted to `auth_service.py`, `policy_service.py`, and `ingestion_service.py` (zero Stage 15+ services).
+     - Workers strictly restricted to Stage 12 sandbox infrastructure (`celery_app.py`, `sandbox.py`; zero Stage 15 transcode workers).
+     - FastAPI shell routes strictly restricted to `/health/*`, `/v1/auth/*`, and `/v1/ingest/*`.
+- **Rationale**: Realizes Phase 4 Section 12, Phase 10 Section 7, Phase 12 Security & Governance, and Phase 14 Stage 14 requirements with verifiable cryptographic safety, immutable archival guarantees, and strict epistemic access controls.
+- **Alternatives Considered**: Exposing staging S3 keys to client (rejected due to key substitution risks and violation of opaque reference isolation); trust-on-first-use checksum without promotion re-hash (rejected to prevent post-upload tampering); unbounded streaming reads (rejected to prevent memory exhaustion DoS); omitting active consent deed validation for artisans (rejected per epistemic governance invariants).
+- **Affected Subsystem**: `backend/app/services/ingestion_service.py`, `backend/app/api/v1/ingest.py`, `backend/app/services/policy_service.py`, `backend/app/api/v1/router.py`, `backend/tests/unit/test_ingestion_service.py`, `backend/tests/contracts/test_ingest_api.py`, `backend/tests/integration/test_ingest_live.py`, `backend/tests/compliance/test_stage_14_boundaries.py`.
+- **Reversibility**: Low.
+- **Checkpoint Commits**:
+  - `feat(ingest): implement and lock Stage 14 (Media Ingestion API & Whole-File SHA-256 Integrity Verification)`
+- **Status**: COMPLETE / LOCKED
+
+

@@ -101,6 +101,24 @@ class ConflictError(AppError):
         )
 
 
+class ValidationError(AppError):
+    """Raised when request payload or data fails domain validation."""
+
+    def __init__(
+        self,
+        message: str = "Invalid request payload or parameters",
+        code: str = "VALIDATION_ERROR",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+            category=ErrorCategory.VALIDATION_ERROR,
+            http_status=status.HTTP_400_BAD_REQUEST,
+            details=details,
+        )
+
+
 class AuthenticationError(AppError):
     """Raised when authentication credentials are missing, invalid, or expired."""
 

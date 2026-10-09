@@ -55,8 +55,9 @@ class PolicyAction(StrEnum):
     PROCESS_AI = "PROCESS_AI"
     EVALUATION_USE = "EVALUATION_USE"
 
-    # Media asset access
+    # Media asset access and ingestion
     VIEW_MEDIA = "VIEW_MEDIA"
+    INGEST_MEDIA = "INGEST_MEDIA"
 
     # Administrative operations
     SYSTEM_ADMIN = "SYSTEM_ADMIN"
@@ -103,6 +104,7 @@ class PolicyService:
         consent: ConsentDeed | None = None,
         caller_artisan_id: uuid.UUID | None = None,
         is_community_member: bool = False,
+        target_artisan_id: uuid.UUID | None = None,
     ) -> PolicyDecision:
         """Evaluate contextual authorization across locked policy dimensions.
 
@@ -208,6 +210,15 @@ class PolicyService:
                     reason="System administration requires ADMIN role",
                 )
 
+        elif action == PolicyAction.INGEST_MEDIA:
+            # Media ingestion is permitted only for ARTISAN (for self) or CURATOR.
+            if role not in (UserRole.ARTISAN, UserRole.CURATOR):
+                return PolicyDecision(
+                    allowed=False,
+                    code="FORBIDDEN_ROLE",
+                    reason=f"Role '{role.value}' cannot ingest media assets",
+                )
+
         # =====================================================================
         # DIMENSION 3: Resource Ownership & Contextual Relationship
         # =====================================================================
@@ -260,6 +271,25 @@ class PolicyService:
                     },
                 )
 
+        if action == PolicyAction.INGEST_MEDIA:
+            if role == UserRole.ARTISAN:
+                if caller_artisan_id is None:
+                    return PolicyDecision(
+                        allowed=False,
+                        code="ARTISAN_PROFILE_REQUIRED",
+                        reason="Caller must have an associated artisan profile to ingest media",
+                    )
+                if target_artisan_id is not None and caller_artisan_id != target_artisan_id:
+                    return PolicyDecision(
+                        allowed=False,
+                        code="ARTISAN_OWNERSHIP_MISMATCH",
+                        reason="Artisans can only ingest media for their own profile",
+                        details={
+                            "target_artisan_id": str(target_artisan_id),
+                            "caller_artisan_id": str(caller_artisan_id),
+                        },
+                    )
+
         if action in (PolicyAction.VIEW_CLAIM, PolicyAction.VIEW_MEDIA) and claim is not None:
             # Learners cannot view candidate/unapproved drafts
             if claim.status != ClaimStatus.ARTISAN_APPROVED:
@@ -308,6 +338,21 @@ class PolicyService:
                             else None
                         },
                     )
+
+            if (
+                action == PolicyAction.INGEST_MEDIA
+                and target_artisan_id is not None
+                and consent.artisan_id != target_artisan_id
+            ):
+                return PolicyDecision(
+                    allowed=False,
+                    code="CONSENT_OWNERSHIP_MISMATCH",
+                    reason="Consent deed does not belong to the target artisan",
+                    details={
+                        "consent_artisan_id": str(consent.artisan_id),
+                        "target_artisan_id": str(target_artisan_id),
+                    },
+                )
 
             # 4.2 Access Scope Check
             scope = consent.access_scope
@@ -541,4 +586,63 @@ class PolicyService:
             action=PolicyAction.MUTATE_CONSENT,
             consent=deed,
             caller_artisan_id=caller_artisan_id,
+        )
+
+    async def authorize_media_ingest(
+        self,
+        context: SecurityContext,
+        artisan_id: uuid.UUID,
+        consent_id: uuid.UUID | None = None,
+    ) -> PolicyDecision:
+        """Evaluate contextual policy for initiating or verifying media upload."""
+        if self._craft_repo is None or self._consent_repo is None:
+            raise RuntimeError(
+                "PolicyService requires repositories for database-backed evaluation."
+            )
+
+        # 1. Verify target artisan exists
+        artisan = await self._craft_repo.get_artisan(artisan_id)
+        if artisan is None:
+            return PolicyDecision(
+                allowed=False,
+                code="ARTISAN_NOT_FOUND",
+                reason=f"Target artisan profile '{artisan_id}' does not exist",
+            )
+
+        # 2. Resolve caller artisan ID if caller is an ARTISAN
+        caller_artisan_id: uuid.UUID | None = None
+        if context.role == UserRole.ARTISAN:
+            artisan_profile = await self._craft_repo.get_artisan_by_user_id(context.user_id)
+            if artisan_profile:
+                caller_artisan_id = artisan_profile.id
+
+        # 3. Resolve consent deed if provided, or verify at least one active deed exists
+        consent = None
+        if consent_id is not None:
+            consent = await self._consent_repo.get_deed(consent_id)
+            if consent is None:
+                return PolicyDecision(
+                    allowed=False,
+                    code="CONSENT_DEED_NOT_FOUND",
+                    reason=f"Consent deed '{consent_id}' not found",
+                )
+        else:
+            active_deeds = await self._consent_repo.list_active_deeds_for_artisan(artisan_id)
+            if not active_deeds:
+                return PolicyDecision(
+                    allowed=False,
+                    code="CONSENT_DEED_REQUIRED",
+                    reason=(
+                        f"Artisan '{artisan_id}' has no valid, unrevoked consent deed on file. "
+                        "A valid consent deed is required before media ingestion."
+                    ),
+                )
+            consent = active_deeds[0]
+
+        return self.evaluate_contextual_policy(
+            context=context,
+            action=PolicyAction.INGEST_MEDIA,
+            consent=consent,
+            caller_artisan_id=caller_artisan_id,
+            target_artisan_id=artisan_id,
         )

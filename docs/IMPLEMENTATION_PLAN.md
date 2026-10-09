@@ -215,7 +215,7 @@ STAGE 10: Contextual Authorization Model & Consent Enforcement (Identity → Rol
 STAGE 11: S3-Compatible Object Storage Abstraction & Presigned URLs [COMPLETE/LOCKED]
 STAGE 12: Redis Broker & Celery Asynchronous Worker Sandbox [COMPLETE/LOCKED]
 STAGE 13: Phase 9 Capability Adapters (All Eight Interfaces & Deterministic Mock Adapters) [COMPLETE/LOCKED]
-STAGE 14: Media Ingestion API & Whole-File SHA-256 Integrity Verification (Incremental API)
+STAGE 14: Media Ingestion API & Whole-File SHA-256 Integrity Verification (Incremental API) [COMPLETE/LOCKED]
 STAGE 15: Media Transcoding, Audio Splitting & Keyframe Extraction Workers
 STAGE 16: Candidate Knowledge Extraction & Evidence Anchor Binding (Candidate != Canonical)
 STAGE 17: Epistemic Review Workflows & Canonical Claim Promotion (Incremental API)
@@ -943,8 +943,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │ (All 8 Interfaces & Mocks)    │                      │ All 8 interfaces and    │
 │       │                               │                      │ mock adapters verified. │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **14**│ Media Ingestion & Integrity   │ `ingestion_service`  │ SHA-256 deduplication   │
-│       │ (Incremental /v1/ingest API)  │                      │ and endpoint verified.  │
+│ **14**│ Media Ingestion & Integrity   │ `ingestion_service`  │ [COMPLETE/LOCKED]       │
+│       │ (Incremental /v1/ingest API)  │                      │ SHA-256 deduplication   │
+│       │                               │                      │ and endpoint verified.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **15**│ FFmpeg Media Transcoding      │ `transcode_tasks.py` │ Video normalized, audio │
 │       │                               │                      │ split, keyframes saved. │

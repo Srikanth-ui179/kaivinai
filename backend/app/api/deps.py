@@ -24,6 +24,7 @@ from app.repositories.craft_repo import CraftRepository
 from app.repositories.evidence_repo import EvidenceRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
+from app.services.ingestion_service import IngestionService
 from app.services.policy_service import PolicyService
 
 # Optional HTTPBearer to cleanly support Swagger UI / OpenTelemetry headers
@@ -112,6 +113,25 @@ async def get_auth_service(
         user_repo=user_repo,
         redis_client=redis_client,
         allow_in_memory_fallback=False,
+    )
+
+
+async def get_ingestion_service(
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
+    craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+    storage_adapter: Annotated[StorageAdapter, Depends(get_storage_adapter)],
+    redis_client: Annotated[aioredis.Redis, Depends(get_redis)],
+) -> IngestionService:
+    """Provide IngestionService instance bound to session repositories, storage, and redis."""
+    return IngestionService(
+        evidence_repo=evidence_repo,
+        craft_repo=craft_repo,
+        consent_repo=consent_repo,
+        policy_service=policy_service,
+        storage_adapter=storage_adapter,
+        redis_client=redis_client,
     )
 
 
