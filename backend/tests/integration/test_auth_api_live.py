@@ -17,7 +17,8 @@ import httpx
 import pytest
 from httpx import ASGITransport
 
-from app.db.session import dispose_engine
+from app.core.redis import check_redis_health
+from app.db.session import check_database_health, dispose_engine
 from app.main import create_app
 
 
@@ -31,6 +32,11 @@ def cleanup_database_engine() -> Generator[None, None, None]:
 @pytest.mark.asyncio
 async def test_live_auth_full_lifecycle() -> None:
     """Validate full registration, login, profile query, refresh, and logout lifecycle."""
+    if not await check_database_health() or not await check_redis_health():
+        pytest.skip(
+            "Local PostgreSQL or Redis backing service is offline; skipping live auth API test."
+        )
+
     app = create_app()
     unique_suffix = uuid.uuid4().hex[:8]
     email = f"artisan_{unique_suffix}@thanjavur.in"

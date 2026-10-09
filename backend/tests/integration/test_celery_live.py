@@ -35,14 +35,47 @@ BACKEND_DIR = REPO_ROOT / "backend"
 def redis_client() -> redis.Redis:
     """Fixture providing a direct Redis client connected to the local development stack."""
     settings = get_settings()
-    client: redis.Redis = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True)
-    assert client.ping() is True
+    try:
+        client: redis.Redis = redis.Redis.from_url(
+            settings.REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=1.0,
+            socket_timeout=1.0,
+        )
+        if not client.ping():
+            pytest.skip(
+                f"Local Redis backing service is offline at {settings.REDIS_URL}; "
+                "skipping live Celery test."
+            )
+    except Exception:
+        pytest.skip(
+            f"Local Redis backing service is offline at {settings.REDIS_URL}; "
+            "skipping live Celery test."
+        )
     return client
 
 
 @pytest.fixture(scope="module")
 def live_celery_worker() -> Generator[subprocess.Popen[bytes], None, None]:
     """Module-scoped fixture spawning a live Celery worker subprocess consuming from all queues."""
+    settings = get_settings()
+    try:
+        test_client: redis.Redis = redis.Redis.from_url(
+            settings.REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=1.0,
+            socket_timeout=1.0,
+        )
+        if not test_client.ping():
+            pytest.skip(
+                f"Local Redis backing service is offline at {settings.REDIS_URL}; "
+                "skipping live Celery worker test."
+            )
+    except Exception:
+        pytest.skip(
+            f"Local Redis backing service is offline at {settings.REDIS_URL}; "
+            "skipping live Celery worker test."
+        )
     log_file = tempfile.TemporaryFile()
     proc = subprocess.Popen(
         [

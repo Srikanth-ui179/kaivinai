@@ -41,6 +41,15 @@ async def _raw_test_cleanup_key(adapter: S3StorageAdapter, key: str) -> None:
 def live_storage_adapter() -> S3StorageAdapter:
     """Fixture providing S3StorageAdapter configured for local development MinIO stack."""
     settings = get_settings()
+    try:
+        with httpx.Client(timeout=1.0) as client:
+            client.get(settings.S3_ENDPOINT_URL)
+    except httpx.RequestError:
+        pytest.skip(
+            f"Local MinIO/S3 backing service is offline at {settings.S3_ENDPOINT_URL}; "
+            "skipping live storage test."
+        )
+
     return S3StorageAdapter(
         endpoint_url=settings.S3_ENDPOINT_URL,
         bucket_name=settings.S3_BUCKET_NAME,

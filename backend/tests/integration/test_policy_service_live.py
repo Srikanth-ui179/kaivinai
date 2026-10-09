@@ -13,7 +13,12 @@ from collections.abc import Generator
 
 import pytest
 
-from app.db.session import create_database_engine, dispose_engine, get_session_factory
+from app.db.session import (
+    check_database_health,
+    create_database_engine,
+    dispose_engine,
+    get_session_factory,
+)
 from app.domain.claims import ClaimStatus, ClaimType
 from app.domain.consent import AccessScope, UsageRights
 from app.domain.identity import SecurityContext, UserRole
@@ -34,6 +39,11 @@ def cleanup_database_engine() -> Generator[None, None, None]:
 @pytest.mark.asyncio
 async def test_live_policy_claim_access_and_ownership() -> None:
     """Validate database-backed claim access and artisan ownership evaluation."""
+    if not await check_database_health():
+        pytest.skip(
+            "Local PostgreSQL backing service is offline; skipping live policy service test."
+        )
+
     engine = create_database_engine()
     session_factory = get_session_factory(engine)
 
