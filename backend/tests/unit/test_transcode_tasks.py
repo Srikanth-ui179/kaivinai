@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import tempfile
 import uuid
+from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -46,6 +47,35 @@ from app.workers.transcode_tasks import (
     probe_media_file,
     transcode_media,
 )
+
+
+@pytest.fixture(autouse=True)
+def mock_default_redis_client() -> Generator[None, None, None]:
+    """Provide a mock Redis client that mimics real Redis key-value semantics.
+
+    The mock stores values written by set() and returns them from get(),
+    so DistributedMediaLock.assert_held() sees its own token rather than
+    a hardcoded string. eval() returns 1 (success) for both RENEW and RELEASE
+    Lua scripts, which is correct for the happy-path unit tests that rely on
+    this autouse fixture.
+    """
+    _store: dict[str, str] = {}
+
+    mock_redis = AsyncMock()
+
+    async def _mock_set(key: str, value: str, **kwargs: Any) -> bool:
+        _store[key] = value
+        return True
+
+    async def _mock_get(key: str) -> str | None:
+        return _store.get(key)
+
+    mock_redis.set = AsyncMock(side_effect=_mock_set)
+    mock_redis.get = AsyncMock(side_effect=_mock_get)
+    mock_redis.eval = AsyncMock(return_value=1)
+    mock_redis.aclose = AsyncMock()
+    with patch("app.workers.transcode_tasks.get_redis_client", return_value=mock_redis):
+        yield
 
 
 def test_ffmpeg_and_ffprobe_binary_discovery() -> None:
@@ -156,8 +186,16 @@ def test_probe_media_file_corrupt_file_fails() -> None:
         tmp.write(b"NOT_A_VALID_MEDIA_FILE_HEADER_GARBAGE_BYTES_1234567890")
         tmp_path = Path(tmp.name)
     try:
-        with pytest.raises(MediaProbeError, match="ffprobe failed"):
-            probe_media_file(tmp_path)
+        with (
+            patch("app.workers.transcode_tasks.get_ffprobe_bin", return_value="ffprobe"),
+            patch("subprocess.run") as mock_run,
+        ):
+            mock_run.return_value = MagicMock(
+                returncode=1,
+                stderr="Invalid data found when processing input",
+            )
+            with pytest.raises(MediaProbeError, match="ffprobe failed"):
+                probe_media_file(tmp_path)
     finally:
         tmp_path.unlink(missing_ok=True)
 

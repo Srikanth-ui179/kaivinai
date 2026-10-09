@@ -18,15 +18,22 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import httpx
 import pytest
 
 from app.adapters.storage.base import ObjectNotFoundError
 from app.adapters.storage.s3 import S3StorageAdapter, build_derivative_key, build_vault_key
-from app.core.redis import get_redis_client
+from app.core.config import get_settings
+from app.core.redis import check_redis_health, get_redis_client
 from app.db.base import generate_uuid7
 from app.db.models.craft import ArtisanProfile, CraftTradition
 from app.db.models.identity import User
-from app.db.session import dispose_engine, get_async_session, get_session_factory
+from app.db.session import (
+    check_database_health,
+    dispose_engine,
+    get_async_session,
+    get_session_factory,
+)
 from app.domain.consent import AccessScope, UsageRights
 from app.domain.evidence import MediaType
 from app.domain.identity import UserRole
@@ -56,6 +63,28 @@ def _ffmpeg_is_available() -> bool:
         return res.returncode == 0
     except Exception:
         return False
+
+
+async def _check_minio_health(endpoint_url: str) -> bool:
+    try:
+        async with httpx.AsyncClient(timeout=1.5) as client:
+            resp = await client.get(endpoint_url)
+            return resp.status_code in (200, 403, 404)
+    except Exception:
+        return False
+
+
+async def _check_live_transcode_stack_available() -> bool:
+    if not _ffmpeg_is_available():
+        return False
+    settings = get_settings()
+    if not await check_database_health():
+        return False
+    if not await check_redis_health():
+        return False
+    if not await _check_minio_health(settings.S3_ENDPOINT_URL):
+        return False
+    return True
 
 
 def create_synthetic_test_video(
@@ -111,8 +140,10 @@ def create_synthetic_test_video(
 @pytest.mark.asyncio
 async def test_live_video_transcoding_pipeline() -> None:
     """End-to-end integration test of video normalization, audio splitting, and keyframes."""
-    if not _ffmpeg_is_available():
-        pytest.skip("FFmpeg is not available in the test environment")
+    if not await _check_live_transcode_stack_available():
+        pytest.skip(
+            "Live dependencies (FFmpeg, PostgreSQL, Redis, or MinIO) not available in environment."
+        )
 
     storage = S3StorageAdapter.from_settings()
 
@@ -262,8 +293,10 @@ async def test_live_video_transcoding_pipeline() -> None:
 @pytest.mark.asyncio
 async def test_live_silent_video_transcoding() -> None:
     """Verify transcoding handles video without audio gracefully."""
-    if not _ffmpeg_is_available():
-        pytest.skip("FFmpeg is not available in the test environment")
+    if not await _check_live_transcode_stack_available():
+        pytest.skip(
+            "Live dependencies (FFmpeg, PostgreSQL, Redis, or MinIO) not available in environment."
+        )
 
     storage = S3StorageAdapter.from_settings()
 
@@ -358,8 +391,10 @@ async def test_live_silent_video_transcoding() -> None:
 @pytest.mark.asyncio
 async def test_live_partial_failure_and_retry_recovery() -> None:
     """Verify that a partially completed transcoding run recovers on retry instead of false-skipping."""
-    if not _ffmpeg_is_available():
-        pytest.skip("FFmpeg is not available in the test environment")
+    if not await _check_live_transcode_stack_available():
+        pytest.skip(
+            "Live dependencies (FFmpeg, PostgreSQL, Redis, or MinIO) not available in environment."
+        )
 
     storage = S3StorageAdapter.from_settings()
 
@@ -484,8 +519,10 @@ async def test_live_partial_failure_and_retry_recovery() -> None:
 @pytest.mark.asyncio
 async def test_live_consent_revocation_at_checkpoints() -> None:
     """Verify that revoking consent causes transcoding to fail closed."""
-    if not _ffmpeg_is_available():
-        pytest.skip("FFmpeg is not available in the test environment")
+    if not await _check_live_transcode_stack_available():
+        pytest.skip(
+            "Live dependencies (FFmpeg, PostgreSQL, Redis, or MinIO) not available in environment."
+        )
 
     storage = S3StorageAdapter.from_settings()
 
@@ -574,6 +611,9 @@ async def test_live_consent_revocation_at_checkpoints() -> None:
 @pytest.mark.asyncio
 async def test_live_concurrent_task_locking() -> None:
     """Verify live Redis distributed lock prevents concurrent processing of the same asset."""
+    if not await check_redis_health():
+        pytest.skip("Local Redis backing service is offline; skipping live lock contention test.")
+
     storage = S3StorageAdapter.from_settings()
     asset_id = generate_uuid7()
 
@@ -596,8 +636,10 @@ async def test_live_concurrent_task_locking() -> None:
 @pytest.mark.asyncio
 async def test_live_consent_revocation_between_checkpoints() -> None:
     """Verify live fail-closed behavior when artisan consent is revoked mid-flight between checkpoints."""
-    if not _ffmpeg_is_available():
-        pytest.skip("FFmpeg is not available in the test environment")
+    if not await _check_live_transcode_stack_available():
+        pytest.skip(
+            "Live dependencies (FFmpeg, PostgreSQL, Redis, or MinIO) not available in environment."
+        )
 
     storage = S3StorageAdapter.from_settings()
 
@@ -720,6 +762,9 @@ async def test_live_consent_revocation_between_checkpoints() -> None:
 @pytest.mark.asyncio
 async def test_live_distributed_lock_renewal_beyond_original_ttl() -> None:
     """Verify live Redis lock is renewed by watchdog past original TTL and remains held."""
+    if not await check_redis_health():
+        pytest.skip("Local Redis backing service is offline; skipping live lock renewal test.")
+
     redis = get_redis_client()
     lock_key = f"kaivinai:lock:live_renewal:{uuid.uuid4().hex[:8]}"
     token = str(uuid.uuid4())
@@ -755,8 +800,10 @@ async def test_live_distributed_lock_renewal_beyond_original_ttl() -> None:
 @pytest.mark.asyncio
 async def test_live_distributed_lock_ownership_loss_aborts_pipeline() -> None:
     """Verify that stealing the lock mid-flight causes immediate pipeline abort without DB commit or manifest."""
-    if not _ffmpeg_is_available():
-        pytest.skip("FFmpeg is not available in the test environment")
+    if not await _check_live_transcode_stack_available():
+        pytest.skip(
+            "Live dependencies (FFmpeg, PostgreSQL, Redis, or MinIO) not available in environment."
+        )
 
     storage = S3StorageAdapter.from_settings()
     temp_dir = tempfile.gettempdir()
@@ -879,6 +926,9 @@ async def test_live_distributed_lock_ownership_loss_aborts_pipeline() -> None:
 @pytest.mark.asyncio
 async def test_live_distributed_lock_safe_release_never_deletes_other_worker_lock() -> None:
     """Verify that releasing a lock when ownership was seized never deletes the new owner's key."""
+    if not await check_redis_health():
+        pytest.skip("Local Redis backing service is offline; skipping live lock safe release test.")
+
     redis = get_redis_client()
     lock_key = f"kaivinai:lock:live_safe_release:{uuid.uuid4().hex[:8]}"
     token_a = "worker-a-token"
