@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     # Worker / Celery Settings
     CELERY_BROKER_URL: str | None = None
     CELERY_RESULT_BACKEND: str | None = None
+    CELERY_TASK_TIME_LIMIT: int = 600
+    CELERY_TASK_SOFT_TIME_LIMIT: int = 540
+    CELERY_RESULT_EXPIRES: int = 3600
 
     # S3-Compatible Object Storage (MinIO / AWS S3)
     S3_ENDPOINT_URL: str = "http://localhost:9000"

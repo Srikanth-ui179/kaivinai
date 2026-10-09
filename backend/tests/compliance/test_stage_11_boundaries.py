@@ -129,11 +129,12 @@ def test_adapters_restricted_to_stage_11_storage() -> None:
 
 
 def test_zero_stage_12_plus_workers() -> None:
-    """Verify workers directory contains only __init__.py (no Stage 12+ Celery task workers)."""
+    """Verify workers directory contains only Stage 12 infrastructure (no Stage 15+ Celery task workers)."""
     workers_dir = REPO_ROOT / "backend" / "app" / "workers"
     assert workers_dir.is_dir()
     py_files = {f.name for f in workers_dir.glob("*.py") if f.name != "__init__.py"}
-    assert len(py_files) == 0, f"Prohibited Stage 12+ workers found: {py_files}"
+    prohibited = py_files - {"celery_app.py", "sandbox.py"}
+    assert len(prohibited) == 0, f"Prohibited Stage 15+ workers found: {prohibited}"
 
 
 def test_routes_restricted_to_health_and_v1_auth() -> None:

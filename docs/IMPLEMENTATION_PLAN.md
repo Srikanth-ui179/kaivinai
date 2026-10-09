@@ -213,7 +213,7 @@ STAGE 08: FastAPI Monolith Application Shell & Health Probes (/health/*) [COMPLE
 STAGE 09: Authentication & Session Token Management (Implementation-Specific Library/Format) [COMPLETE/LOCKED]
 STAGE 10: Contextual Authorization Model & Consent Enforcement (Identity → Role → Resource → Consent → Rights → Policy) [COMPLETE/LOCKED]
 STAGE 11: S3-Compatible Object Storage Abstraction & Presigned URLs [COMPLETE/LOCKED]
-STAGE 12: Redis Broker & Celery Asynchronous Worker Sandbox
+STAGE 12: Redis Broker & Celery Asynchronous Worker Sandbox [COMPLETE/LOCKED]
 STAGE 13: Phase 9 Capability Adapters (All Eight Interfaces & Deterministic Mock Adapters)
 STAGE 14: Media Ingestion API & Whole-File SHA-256 Integrity Verification (Incremental API)
 STAGE 15: Media Transcoding, Audio Splitting & Keyframe Extraction Workers
@@ -935,8 +935,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │                               │                      │ Atomic immutability and │
 │       │                               │                      │ opaque tokens verified. │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **12**│ Celery Worker Sandbox         │ `workers/celery_*.py`│ Background tasks execute│
-│       │                               │                      │ and report via Redis.   │
+│ **12**│ Celery Worker Sandbox         │ `workers/celery_*.py`│ [COMPLETE/LOCKED]       │
+│       │                               │                      │ Tasks execute & report; │
+│       │                               │                      │ payload safety verified.│
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **13**│ Phase 9 Capability Adapters   │ `adapters/*`         │ All 8 interfaces and    │
 │       │ (All 8 Interfaces & Mocks)    │                      │ mock adapters verified. │

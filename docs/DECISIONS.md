@@ -766,6 +766,51 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - `dd5d81d` (`fix(storage): enforce atomic conditional create-if-absent and eliminate vault mutation bypasses (Stage 11)`)
 - **Status**: COMPLETE / LOCKED
 
-
-
-
+### [IMP-12-01] Redis Broker & Celery Asynchronous Worker Sandbox Implementation
+- **Date**: 2026-10-09
+- **Subsystem**: Background Workers & Infrastructure (`backend/app/workers/`, `backend/app/core/config.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the authoritative Redis-backed Celery application infrastructure, execution sandbox, recursive payload safety validator, and operational dead-letter logging:
+  1. **Typed Broker & Result Backend Resolution (`backend/app/workers/celery_app.py`)**:
+     - `create_celery_app` configures Celery with automatic fail-fast fallback of `broker_url` and `result_backend` to `Settings.REDIS_URL` when dedicated worker URLs are unspecified.
+     - `broker_connection_retry_on_startup = True` ensures resilient worker boot against transient broker delays.
+  2. **Strict JSON-Only Serialization (Zero Pickle Vulnerability)**:
+     - `task_serializer = "json"`, `result_serializer = "json"`, `accept_content = ["json"]`, `event_serializer = "json"`.
+     - Strictly rejects Python `pickle`, `yaml`, `msgpack`, or arbitrary bytecode deserialization across all worker exchanges and queues.
+  3. **Three Authoritative Isolated Queues & Direct Exchanges**:
+     - `media_transcode`: Compute-heavy video normalization, audio splitting, and keyframe extraction (default queue).
+     - `ai_extraction`: Candidate knowledge extraction and evidence anchor binding.
+     - `eval_offline`: Background benchmark runs, offline metric execution, and dataset evaluations.
+     - Explicit Kombu `Queue` declarations with dedicated direct exchanges (`Exchange(..., type="direct")`) and explicit routing keys matching `INFRASTRUCTURE_ARCHITECTURE.md` Section 10.
+  4. **Worker Reliability & Execution Invariants**:
+     - `task_track_started = True`: Emits visible progress when tasks transition from queued to active execution.
+     - `task_acks_late = True` and `task_reject_on_worker_lost = True`: Enforces at-least-once message delivery. If a worker process crashes, is terminated by OOM killer, or disconnects mid-task, the broker rejects (NACKs) the unacknowledged task so another worker can redeliver it.
+     - `worker_prefetch_multiplier = 1`: Prevents worker starvation and unfair task hoarding during long-running media jobs.
+     - `result_expires = 3600`: Automatic 1-hour TTL expiration for ephemeral task results stored in Redis.
+     - `task_time_limit = 600` (hard timeout), `task_soft_time_limit = 540` (soft timeout triggering cleanup exception).
+  5. **Recursive Payload Safety Validator (`backend/app/workers/sandbox.py`)**:
+     - `validate_safe_payload` executes before task execution via `SandboxBaseTask.__call__`.
+     - Recursively inspects nested dictionaries, lists, and tuples:
+       - **Prohibited Raw Media Binary**: Strictly rejects `bytes` and `bytearray`. Media must be referenced via opaque storage identifiers/tokens, never embedded in broker messages.
+       - **Prohibited I/O & Database Handles**: Strictly rejects file-like objects (callable `read`) and SQLAlchemy models/active ORM sessions (`_sa_instance_state`, or both `execute` and `commit`).
+       - **Cycle & DAG Handling**: Path-scoped visited tracking (`seen | {id(item)}`) safely detects true cyclic structures without infinite recursion, while correctly accepting legitimate shared/DAG (diamond) references without false positives.
+       - **Identifier-Boundary Credential Scanning**: Normalizes dictionary keys across word and camelCase boundaries to detect sensitive credential keys (`password`, `api_key`, `access_token`, `client_secret`, `authorization`, `jwt_secret`, `private_key`) case-insensitively at any nesting depth, while safely accepting harmless keys containing credential substrings (`keyboard`, `author`, `monkey`, `keyframe`, `authenticity`).
+       - **Zero Secret Leakage**: Never logs or records secret values in validation errors or exception traces.
+  6. **Operational Dead-Letter Logging & Retries**:
+     - `SandboxBaseTask` configures exponential backoff with jitter (`retry_backoff=True`, `retry_jitter=True`) to prevent broker thundering herds.
+     - Tasks that exhaust `max_retries` record an operational dead-letter entry in Redis list `kaivinai:dead_letter_queue` via `record_dead_letter`.
+     - **Architectural Realities & Limitations**:
+       - *Transient Redis Dead-Letter*: Dead-letter entries in Redis are best-effort in-memory operational logs. If Redis restarts or evicts keys under memory pressure, dead-letter records may be lost. Permanent, durable auditability relies on PostgreSQL system-of-record tables (`governance_audit_log`, and future `extraction_runs` in Stages 14/16).
+       - *At-Least-Once Delivery*: Worker redelivery guarantees at-least-once, NOT exactly-once execution. Downstream worker tasks must remain idempotent.
+  7. **Strict Stage 12 Boundaries**:
+     - All 22 authoritative database tables and Alembic migrations preserved without schema drift.
+     - Zero Stage 13+ capability adapters mounted in `backend/app/adapters/` (only `storage/`).
+     - Zero Stage 15+ media transcode or extraction workers mounted in `backend/app/workers/` (only `celery_app.py` and `sandbox.py`).
+     - FastAPI shell routes remain strictly restricted to `/health/*` and `/v1/auth/*`.
+- **Rationale**: Realizes Phase 4 Section 1, Phase 10 Section 18.2, Phase 13 Section 10, and Phase 14 Stage 12 requirements with fail-fast Redis fallback, memory-safe execution, and JSON-only serialization.
+- **Alternatives Considered**: Using Python `pickle` (strictly rejected due to arbitrary remote code execution risks); passing raw media binary payloads through Celery broker (strictly rejected due to broker memory exhaustion); persistent dead-letter tables in Redis claimed as durable system of record (rejected per PostgreSQL system-of-record invariant).
+- **Affected Subsystem**: `backend/app/workers/celery_app.py`, `backend/app/workers/sandbox.py`, `backend/app/workers/__init__.py`, `backend/app/core/config.py`, `backend/pyproject.toml`, `backend/tests/unit/test_celery_app.py`, `backend/tests/compliance/test_stage_12_boundaries.py`, `backend/tests/integration/test_celery_live.py`.
+- **Reversibility**: Low.
+- **Checkpoint Commits**:
+  - `feat(workers): implement Redis broker and Celery asynchronous worker sandbox (Stage 12)`
+- **Status**: COMPLETE / LOCKED
