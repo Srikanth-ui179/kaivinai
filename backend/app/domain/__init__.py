@@ -27,6 +27,18 @@ from app.domain.craft import (
     Tool,
     ToolUsage,
 )
+from app.domain.embeddings import (
+    ClaimEmbedding,
+    EmbeddingDimensionMismatchError,
+    EmbeddingDomainError,
+    EmbeddingGenerationError,
+    EmbeddingModel,
+    EmbeddingSyncResult,
+    IndexingEligibility,
+    IndexingStatus,
+    IneligibleClaimError,
+    NonFiniteVectorError,
+)
 from app.domain.evidence import (
     ClaimEvidenceAnchor,
     Keyframe,
@@ -93,4 +105,15 @@ __all__ = [
     "MaterialUsage",
     # Multilingual
     "VernacularTerm",
+    # Embeddings & Indexing
+    "ClaimEmbedding",
+    "EmbeddingDimensionMismatchError",
+    "EmbeddingDomainError",
+    "EmbeddingGenerationError",
+    "EmbeddingModel",
+    "EmbeddingSyncResult",
+    "IndexingEligibility",
+    "IndexingStatus",
+    "IneligibleClaimError",
+    "NonFiniteVectorError",
 ]

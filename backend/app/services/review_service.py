@@ -17,7 +17,10 @@ Fulfills Phase 4 Section 13, Phase 10 API Contracts Section 14, and Phase 12 Sec
 import logging
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from app.services.embedding_service import EmbeddingService
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -117,6 +120,7 @@ class ReviewService:
         craft_repo: CraftRepository,
         evidence_repo: EvidenceRepository,
         policy_service: PolicyService,
+        embedding_service: "EmbeddingService | None" = None,
     ) -> None:
         self._claim_repo = claim_repo
         self._audit_repo = audit_repo
@@ -124,6 +128,7 @@ class ReviewService:
         self._craft_repo = craft_repo
         self._evidence_repo = evidence_repo
         self._policy_service = policy_service
+        self._embedding_service = embedding_service
 
     async def _resolve_consent_for_claim(self, claim: KnowledgeClaim) -> ConsentDeed | None:
         """Resolve the governing consent deed for a knowledge claim.
@@ -285,6 +290,17 @@ class ReviewService:
                 target_version_number = new_version.version_number
                 is_canonical = True
 
+            # Synchronize vector index if embedding service is configured
+            if self._embedding_service is not None and is_canonical:
+                try:
+                    await self._embedding_service.sync_claim_embedding(claim.id)
+                except Exception as emb_exc:
+                    logger.warning(
+                        "Embedding sync deferred or failed for approved claim %s: %s",
+                        claim.id,
+                        emb_exc,
+                    )
+
         elif action == ReviewAction.VERIFY:
             # Curatorial verification / triage
             decision = self._policy_service.evaluate_contextual_policy(
@@ -322,6 +338,17 @@ class ReviewService:
             latest_v = await self._claim_repo.get_latest_version(claim.lineage_id)
             target_version_number = latest_v.version_number if latest_v else None
             is_canonical = False
+
+            # Purge vector index entry so rejected claims cannot be retrieved
+            if self._embedding_service is not None:
+                try:
+                    await self._embedding_service.purge_claim_embedding(claim.id)
+                except Exception as emb_exc:
+                    logger.warning(
+                        "Embedding purge failed for rejected claim %s: %s",
+                        claim.id,
+                        emb_exc,
+                    )
 
         elif action in (
             ReviewAction.FLAG_FOR_ATTENTION,

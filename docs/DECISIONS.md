@@ -1039,3 +1039,22 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Checkpoint Commits**:
   - `feat(evaluation): implement and lock Stage 18 minimal evaluation foundation`
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-19-01] Stage 19: Vector Embedding & Retrieval Index Synchronization
+
+- **Stage**: 19
+- **Subsystem**: Vector embedding domain, repository, eligibility service, and Celery index synchronization workers.
+- **Decision**:
+  1. **Promoted-claim indexing only**: Index claims only when they are `ARTISAN_APPROVED`, represent the current approved version, and have valid evidence anchors. Candidate, rejected, superseded, and otherwise ineligible claims must not remain retrievable through the vector index.
+  2. **Consent is hierarchical and fail-closed**: Check consent for every unique master media asset referenced by the claim's evidence anchors. Explicitly revoked media-specific consent overrides general artisan consent. Missing or revoked required consent prevents indexing and triggers stale-index cleanup.
+  3. **Embedding protocol reuse**: Use the Stage 13 `EmbeddingProvider` capability adapter. Validate embedding dimensions and finite values before persistence. Support the dimensions declared by the existing embedding domain and schema.
+  4. **Idempotent synchronization and cleanup**: Use retry-safe synchronization and purge tasks on the existing `ai_extraction` Celery queue. Keep task payloads JSON-safe and use the established worker sandbox and retry behavior.
+  5. **Schema preservation**: Preserve the existing 22-table database schema. Do not add migrations or implement Stage 20 hybrid retrieval, Stage 21 evidence bundles, or Stage 22 grounded generation.
+  6. **Review workflow integration boundary**: The review service exposes an optional embedding synchronization hook. The live review API does not yet automatically dispatch embedding tasks; this is a documented integration limitation, not a claim of end-to-end automatic synchronization.
+- **Rationale**: Establishes a consent-aware vector index of currently approved knowledge while preserving artisan authority, evidence provenance, retry safety, and the planned dependency boundaries.
+- **Alternatives Considered**: Indexing unreviewed candidate claims; treating general artisan consent as overriding media-specific revocation; introducing a separate vector database; adding automatic API dispatch before the planned integration stage.
+- **Affected Subsystem**: `backend/app/domain/embeddings.py`, `backend/app/repositories/embedding_repo.py`, `backend/app/services/embedding_service.py`, `backend/app/workers/embedding_tasks.py`, Stage 19 tests, and the existing review service.
+- **Reversibility**: Moderate; indexing policy and synchronization implementation can evolve without changing the locked database schema.
+- **Checkpoint Commits**:
+  - `feat(embeddings): lock Stage 19 vector embedding & index synchronization`
+- **Status**: COMPLETE / LOCKED

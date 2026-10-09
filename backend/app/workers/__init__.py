@@ -7,6 +7,12 @@ from app.workers.celery_app import (
     celery_app,
     create_celery_app,
 )
+from app.workers.embedding_tasks import (
+    execute_claim_embedding_purge,
+    execute_claim_embedding_sync,
+    purge_claim_embedding,
+    sync_claim_embedding,
+)
 from app.workers.eval_tasks import (
     EvaluationWorkerError,
     run_benchmarks,
@@ -54,12 +60,16 @@ __all__ = [
     "celery_app",
     "create_celery_app",
     "execute_candidate_extraction",
+    "execute_claim_embedding_purge",
+    "execute_claim_embedding_sync",
     "execute_media_transcoding",
     "extract_candidate_claims",
     "failing_sandbox_task",
     "ping_worker",
+    "purge_claim_embedding",
     "record_dead_letter",
     "run_benchmarks",
+    "sync_claim_embedding",
     "transcode_media",
     "validate_safe_payload",
 ]

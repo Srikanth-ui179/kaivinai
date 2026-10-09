@@ -155,13 +155,19 @@ def test_routes_restricted_to_health_and_v1_auth() -> None:
 
 
 def test_services_restricted_to_stage_09_and_10() -> None:
-    """Verify backend/app/services contains only Stage 09, 10, 14, and 17 services (Stage 18+ boundary)."""
+    """Verify backend/app/services contains only Stage 09, 10, 14, 17, and 19 services (Stage 20+ boundary)."""
     services_dir = REPO_ROOT / "backend" / "app" / "services"
     assert services_dir.is_dir()
 
     py_files = {f.name for f in services_dir.glob("*.py") if f.name != "__init__.py"}
     assert py_files.issubset(
-        {"auth_service.py", "policy_service.py", "ingestion_service.py", "review_service.py"}
+        {
+            "auth_service.py",
+            "policy_service.py",
+            "ingestion_service.py",
+            "review_service.py",
+            "embedding_service.py",
+        }
     ), (
-        f"Unexpected services beyond Stage 17 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py'}}"
+        f"Unexpected services beyond Stage 19 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py', 'embedding_service.py'}}"
     )

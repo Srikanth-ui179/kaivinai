@@ -107,7 +107,7 @@ def test_user_domain_entity_excludes_password_hash() -> None:
 
 
 def test_services_restricted_to_stage_09_and_10() -> None:
-    """Verify backend/app/services contains only Stage 09, 10, 14, and 17 services (Stage 18+ boundary)."""
+    """Verify backend/app/services contains only Stage 09, 10, 14, 17, and 19 services (Stage 20+ boundary)."""
     services_dir = REPO_ROOT / "backend" / "app" / "services"
     assert services_dir.is_dir()
 
@@ -117,8 +117,9 @@ def test_services_restricted_to_stage_09_and_10() -> None:
         "policy_service.py",
         "ingestion_service.py",
         "review_service.py",
+        "embedding_service.py",
     }, (
-        f"Unexpected services beyond Stage 17 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py'}}"
+        f"Unexpected services beyond Stage 19 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py', 'embedding_service.py'}}"
     )
 
 
@@ -145,7 +146,7 @@ def test_adapters_restricted_to_stage_11_and_13() -> None:
 
 
 def test_zero_stage_12_plus_workers() -> None:
-    """Verify workers directory contains only Stage 12 infrastructure (no Stage 15+ Celery task workers)."""
+    """Verify workers directory contains only Stage 12 infrastructure (no Stage 20+ Celery task workers)."""
     workers_dir = REPO_ROOT / "backend" / "app" / "workers"
     assert workers_dir.is_dir()
     py_files = {f.name for f in workers_dir.glob("*.py") if f.name != "__init__.py"}
@@ -155,8 +156,9 @@ def test_zero_stage_12_plus_workers() -> None:
         "transcode_tasks.py",
         "extraction_tasks.py",
         "eval_tasks.py",
+        "embedding_tasks.py",
     }
-    assert len(prohibited) == 0, f"Prohibited Stage 18+ workers found: {prohibited}"
+    assert len(prohibited) == 0, f"Prohibited Stage 19+ workers found: {prohibited}"
 
 
 def test_routes_restricted_to_health_and_v1_auth() -> None:

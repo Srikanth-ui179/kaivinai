@@ -35,6 +35,7 @@ CELERY_QUEUES: tuple[Queue, ...] = (
 CELERY_ROUTES: dict[str, dict[str, str]] = {
     "app.workers.transcode_tasks.*": {"queue": QUEUE_MEDIA_TRANSCODE},
     "app.workers.extraction_tasks.*": {"queue": QUEUE_AI_EXTRACTION},
+    "app.workers.embedding_tasks.*": {"queue": QUEUE_AI_EXTRACTION},
     "app.workers.eval_tasks.*": {"queue": QUEUE_EVAL_OFFLINE},
     "app.workers.sandbox.ping_worker": {"queue": QUEUE_MEDIA_TRANSCODE},
     "app.workers.sandbox.failing_sandbox_task": {"queue": QUEUE_MEDIA_TRANSCODE},
@@ -100,6 +101,8 @@ def create_celery_app(
             "app.workers.sandbox",
             "app.workers.transcode_tasks",
             "app.workers.extraction_tasks",
+            "app.workers.embedding_tasks",
+            "app.workers.eval_tasks",
         ]
     )
 

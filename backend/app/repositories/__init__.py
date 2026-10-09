@@ -8,6 +8,7 @@ from app.repositories.audit_repo import AuditRepository
 from app.repositories.claim_repo import ClaimRepository
 from app.repositories.consent_repo import ConsentRepository
 from app.repositories.craft_repo import CraftRepository
+from app.repositories.embedding_repo import EmbeddingRepository
 from app.repositories.evidence_repo import EvidenceRepository
 from app.repositories.user_repo import UserRepository
 
@@ -16,6 +17,7 @@ __all__ = [
     "ClaimRepository",
     "ConsentRepository",
     "CraftRepository",
+    "EmbeddingRepository",
     "EvidenceRepository",
     "UserRepository",
 ]

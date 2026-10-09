@@ -43,7 +43,7 @@ def test_schema_remains_strictly_twenty_two_tables() -> None:
 
 
 def test_services_restricted_to_stage_09_10_14_and_17() -> None:
-    """Verify backend/app/services contains strictly Stage 09, 10, 14, and 17 services (zero Stage 19+)."""
+    """Verify backend/app/services contains strictly Stage 09, 10, 14, 17, and 19 services (zero Stage 20+)."""
     services_dir = REPO_ROOT / "backend" / "app" / "services"
     assert services_dir.is_dir()
     py_files = {f.name for f in services_dir.glob("*.py") if f.name != "__init__.py"}
@@ -52,12 +52,13 @@ def test_services_restricted_to_stage_09_10_14_and_17() -> None:
         "policy_service.py",
         "ingestion_service.py",
         "review_service.py",
+        "embedding_service.py",
     }
-    assert py_files == expected, f"Unexpected services beyond Stage 17 found: {py_files - expected}"
+    assert py_files == expected, f"Unexpected services beyond Stage 19 found: {py_files - expected}"
 
 
 def test_workers_restricted_to_stage_12_15_16_and_18() -> None:
-    """Verify workers directory contains strictly Stage 12, 15, 16, and 18 workers."""
+    """Verify workers directory contains strictly Stage 12, 15, 16, 18, and 19 workers."""
     workers_dir = REPO_ROOT / "backend" / "app" / "workers"
     assert workers_dir.is_dir()
     py_files = {f.name for f in workers_dir.glob("*.py") if f.name != "__init__.py"}
@@ -67,8 +68,9 @@ def test_workers_restricted_to_stage_12_15_16_and_18() -> None:
         "transcode_tasks.py",
         "extraction_tasks.py",
         "eval_tasks.py",
+        "embedding_tasks.py",
     }
-    assert py_files == expected, f"Prohibited tasks beyond Stage 18 found: {py_files - expected}"
+    assert py_files == expected, f"Prohibited tasks beyond Stage 19 found: {py_files - expected}"
 
 
 def test_routes_restricted_to_health_auth_ingest_and_review() -> None:

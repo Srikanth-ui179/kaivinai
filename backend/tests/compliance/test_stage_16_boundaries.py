@@ -109,7 +109,7 @@ def test_user_domain_entity_excludes_password_hash() -> None:
 
 
 def test_services_restricted_to_stage_09_10_and_14() -> None:
-    """Verify backend/app/services contains strictly Stage 09, 10, 14, and 17 services (zero Stage 18+)."""
+    """Verify backend/app/services contains strictly Stage 09, 10, 14, 17, and 19 services (zero Stage 20+)."""
     services_dir = REPO_ROOT / "backend" / "app" / "services"
     assert services_dir.is_dir()
     py_files = {f.name for f in services_dir.glob("*.py") if f.name != "__init__.py"}
@@ -118,8 +118,9 @@ def test_services_restricted_to_stage_09_10_and_14() -> None:
         "policy_service.py",
         "ingestion_service.py",
         "review_service.py",
+        "embedding_service.py",
     }, (
-        f"Unexpected services beyond Stage 17 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py'}}"
+        f"Unexpected services beyond Stage 19 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py', 'embedding_service.py'}}"
     )
 
 
@@ -144,8 +145,9 @@ def test_workers_restricted_to_stage_12_15_and_16() -> None:
         "transcode_tasks.py",
         "extraction_tasks.py",
         "eval_tasks.py",
+        "embedding_tasks.py",
     }
-    assert py_files == expected, f"Prohibited tasks beyond Stage 18 found: {py_files - expected}"
+    assert py_files == expected, f"Prohibited tasks beyond Stage 19 found: {py_files - expected}"
 
 
 def test_extraction_task_registered_in_celery() -> None:
