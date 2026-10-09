@@ -113,8 +113,14 @@ def test_workers_restricted_to_stage_12_15_and_16() -> None:
     workers_dir = REPO_ROOT / "backend" / "app" / "workers"
     assert workers_dir.is_dir()
     py_files = {f.name for f in workers_dir.glob("*.py") if f.name != "__init__.py"}
-    expected = {"celery_app.py", "sandbox.py", "transcode_tasks.py", "extraction_tasks.py"}
-    assert py_files == expected, f"Prohibited tasks beyond Stage 16 found: {py_files - expected}"
+    expected = {
+        "celery_app.py",
+        "sandbox.py",
+        "transcode_tasks.py",
+        "extraction_tasks.py",
+        "eval_tasks.py",
+    }
+    assert py_files == expected, f"Prohibited tasks beyond Stage 18 found: {py_files - expected}"
 
 
 def test_routes_restricted_to_health_auth_ingest_and_review() -> None:

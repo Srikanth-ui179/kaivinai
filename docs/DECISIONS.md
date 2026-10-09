@@ -1004,3 +1004,38 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Checkpoint Commits**:
   - `feat(review): implement and lock Stage 17 epistemic review workflows`
 - **Status**: COMPLETE / LOCKED
+
+### [IMP-18-01] Minimal Evaluation Foundation & Scientific Adjudication Architecture
+- **Date**: 2026-10-09
+- **Subsystem**: Evaluation Framework & Offline Benchmarks (`evaluation/config/`, `evaluation/benchmarks/`, `evaluation/runners/`, `evaluation/reports/`, `evaluation/compare.py`, `backend/app/workers/eval_tasks.py`)
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**: Implement the Minimal Evaluation Foundation establishing the empirical adjudication mechanism required prior to locking retrieval and model architectures:
+  1. **Reproducible Experiment Configuration**:
+     - Declarative Pydantic schemas in `evaluation/config/schemas.py` defining `RetrievalCandidateConfig` (lexical/vector weights, top-K, similarity thresholds), `ModelParametersConfig` (temperature, max_output_length, seed), `EvaluationThresholds` (minimum Precision@K, Recall@K, MRR, Faithfulness, maximum unsupported claim rate), `DatasetSplitConfig` (train/dev/test splits with anti-leakage grouping keys), and composite `ExperimentConfig`.
+     - Baseline configuration fixture committed to `evaluation/config/baseline_config.json`.
+  2. **Benchmark Dataset Loading, Anti-Leakage Governance & Offline Consent Boundary**:
+     - Schemas in `evaluation/benchmarks/schemas.py` modeling `GoldEvidenceReference`, `GoldProposition`, `BenchmarkSample`, and `BenchmarkDataset` with strict validation of temporal boundaries, confidence scores, proposition-anchor integrity, and claim disjointness.
+     - JSONL loading utility in `evaluation/benchmarks/loader.py` enforcing Phase 8 anti-leakage grouped splitting (`validate_anti_leakage_split` guarantees disjoint artisan profiles and recording sessions across splits) and fail-closed consent deed verification (`verify_dataset_consent_compliance` verifies active `ConsentDeed` records with `allows_evaluation_use = True` for both artisan and media assets).
+     - **Offline Consent Limitation**: Static benchmark JSONL fixtures evaluated offline cannot verify database `ConsentDeed` records directly; the fixture explicitly declares `provenance_and_consent` metadata in line 1 and the loader requires explicit invocation of `verify_dataset_consent_compliance` with authoritative `ConsentDeed` records prior to benchmark execution. Missing, revoked, or non-consenting deeds fail closed.
+     - Golden benchmark dataset fixture `evaluation/benchmarks/fixtures/thanjavur_craft_benchmark_v1.jsonl` covering diverse craft domains (doll balancing physics, bronze casting temperatures, electroplating out-of-domain abstention probes, teak wood grain carving).
+  3. **Deterministic Metric Execution**:
+     - Pure, zero-side-effect metric functions in `evaluation/runners/metrics.py`: Precision@K, Recall@K, Mean Reciprocal Rank (MRR), Hit Rate@K, Average Precision (AP/MAP), Faithfulness Ratio, Unsupported Claim Rate, Citation Precision, Citation Recall, and Multi-Artisan Variation Preservation.
+     - Runner in `evaluation/runners/evaluator.py` executing deterministic evaluations across queries and validating metrics against configured thresholds.
+  4. **Report Persistence & Production Isolation**:
+     - Isolated storage in `evaluation/reports/storage.py` writing dual artifacts (JSON machine-readable report + human-readable Markdown summary).
+     - Strict isolation invariant: Evaluation run outputs, synthetic metrics, and LLM-as-judge annotations are written exclusively to `evaluation/reports/` and NEVER touch or contaminate PostgreSQL production tables (`knowledge_claims`, `claim_versions`, `evidence_anchors`) or become gold labels.
+  5. **Automated Promotion Gating, Tier 1 Precedence & Safety Floors**:
+     - Comparison engine in `evaluation/compare.py` enforcing Phase 8 priority hierarchy where Tier 1 Evidence Correctness (`citation_precision`, `citation_recall`, `faithfulness_ratio`, `unsupported_claim_rate`) takes absolute precedence over retrieval quality and downstream metrics.
+     - Rejects zero-sample, non-finite (`NaN`/`Inf`), or unvalidated candidate reports, and enforces non-bypassable absolute safety floors and caps in `EvaluationThresholds`.
+  6. **Offline Celery Sandbox Integration**:
+     - Celery task `run_benchmarks` in `backend/app/workers/eval_tasks.py` running on `eval_offline` queue under `SandboxBaseTask` with safe payload auditing and isolated exception handling.
+  7. **Preserved Stage Boundaries & Database Schema**:
+     - Preserves the locked 22-table database schema with zero new migrations.
+     - Preserves the boundaries of Stages 01-17; no premature Stage 19-29 implementations.
+- **Rationale**: Realizes Phase 8 Evaluation Framework & Benchmark Datasets and Phase 14 Stage 18 requirements, guaranteeing empirical adjudication of all future retrieval, model, and ranking components.
+- **Alternatives Considered**: Immediate integration with hosted MLflow tracking server (deferred to Stage 24: file-based JSON/Markdown reports provide minimal, self-contained reproducibility without external server dependencies); storing evaluation results in production PostgreSQL database (strictly rejected: risks data contamination and violates schema boundaries).
+- **Affected Subsystem**: `evaluation/config/`, `evaluation/benchmarks/`, `evaluation/runners/`, `evaluation/reports/`, `evaluation/compare.py`, `backend/app/workers/eval_tasks.py`, `backend/app/workers/__init__.py`, `backend/tests/compliance/test_stage_18_boundaries.py`, `backend/tests/unit/test_evaluation_*.py`, `backend/tests/unit/test_eval_tasks.py`.
+- **Reversibility**: Low.
+- **Checkpoint Commits**:
+  - `feat(evaluation): implement and lock Stage 18 minimal evaluation foundation`
+- **Status**: COMPLETE / LOCKED

@@ -8,6 +8,7 @@ Verifies:
 """
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -93,6 +94,7 @@ def live_celery_worker() -> Generator[subprocess.Popen[bytes], None, None]:
             "warning",
         ],
         cwd=str(BACKEND_DIR),
+        env={**os.environ, "PYTHONPATH": f"{REPO_ROOT}{os.pathsep}{BACKEND_DIR}"},
         stdout=log_file,
         stderr=log_file,
     )

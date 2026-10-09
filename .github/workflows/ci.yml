@@ -42,13 +42,13 @@ jobs:
           python -m pip install -e "./backend[dev]"
 
       - name: Run Ruff Lint Check
-        run: ruff check backend
+        run: ruff check backend evaluation
 
       - name: Run Ruff Format Check
-        run: ruff format --check backend
+        run: ruff format --check backend evaluation
 
       - name: Run Mypy Static Type Check
-        run: mypy --config-file backend/pyproject.toml backend
+        run: mypy --config-file backend/pyproject.toml backend evaluation
 
       - name: Run Pytest Suite (Unit & Compliance)
         run: pytest -v

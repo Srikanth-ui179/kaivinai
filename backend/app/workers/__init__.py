@@ -7,6 +7,10 @@ from app.workers.celery_app import (
     celery_app,
     create_celery_app,
 )
+from app.workers.eval_tasks import (
+    EvaluationWorkerError,
+    run_benchmarks,
+)
 from app.workers.extraction_tasks import (
     ExtractionError,
     ExtractionExecutionError,
@@ -37,6 +41,7 @@ __all__ = [
     "ConsentRevokedError",
     "DEAD_LETTER_KEY",
     "DistributedMediaLock",
+    "EvaluationWorkerError",
     "ExtractionError",
     "ExtractionExecutionError",
     "MediaProbeError",
@@ -54,6 +59,7 @@ __all__ = [
     "failing_sandbox_task",
     "ping_worker",
     "record_dead_letter",
+    "run_benchmarks",
     "transcode_media",
     "validate_safe_payload",
 ]

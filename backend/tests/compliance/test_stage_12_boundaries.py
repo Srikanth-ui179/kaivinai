@@ -156,8 +156,9 @@ def test_workers_restricted_to_stage_12_sandbox() -> None:
         "sandbox.py",
         "transcode_tasks.py",
         "extraction_tasks.py",
+        "eval_tasks.py",
     }, (
-        f"Prohibited tasks beyond Stage 16 found: {py_files - {'celery_app.py', 'sandbox.py', 'transcode_tasks.py', 'extraction_tasks.py'}}"
+        f"Prohibited tasks beyond Stage 18 found: {py_files - {'celery_app.py', 'sandbox.py', 'transcode_tasks.py', 'extraction_tasks.py', 'eval_tasks.py'}}"
     )
 
 

@@ -154,8 +154,9 @@ def test_zero_stage_12_plus_workers() -> None:
         "sandbox.py",
         "transcode_tasks.py",
         "extraction_tasks.py",
+        "eval_tasks.py",
     }
-    assert len(prohibited) == 0, f"Prohibited Stage 17+ workers found: {prohibited}"
+    assert len(prohibited) == 0, f"Prohibited Stage 18+ workers found: {prohibited}"
 
 
 def test_routes_restricted_to_health_and_v1_auth() -> None:

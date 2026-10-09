@@ -1,0 +1,46 @@
+{
+  "experiment_id": "exp_baseline_hybrid_v1",
+  "experiment_name": "Baseline Hybrid Retrieval Experiment",
+  "version": "1.0.0",
+  "description": "Golden baseline evaluating balanced lexical and vector retrieval with cross-tradition variation preservation",
+  "candidate": {
+    "candidate_id": "cand_hybrid_balanced",
+    "strategy": "hybrid",
+    "dense_weight": 0.5,
+    "lexical_weight": 0.5,
+    "top_k": 5,
+    "fusion_method": "linear",
+    "rrf_k": 60,
+    "reranker_model": null
+  },
+  "model_params": {
+    "embedding_model": "mock-embedding-1024",
+    "embedding_dimension": 1024,
+    "reranker_model": null,
+    "temperature": 0.0,
+    "max_output_length": 512
+  },
+  "thresholds": {
+    "min_precision_at_k": 0.6,
+    "min_recall_at_k": 0.5,
+    "min_mrr": 0.5,
+    "min_faithfulness_ratio": 0.8,
+    "max_unsupported_claim_rate": 0.2,
+    "min_citation_precision": 0.7,
+    "min_citation_recall": 0.7,
+    "min_abstention_accuracy": 0.7,
+    "max_unsafe_answer_rate": 0.05,
+    "min_variation_preservation_score": 0.75
+  },
+  "split_config": {
+    "strategy": "artisan_session_grouped",
+    "train_ratio": 0.7,
+    "eval_ratio": 0.3,
+    "random_seed": 42
+  },
+  "metadata": {
+    "author": "Kaivinai Epistemic Evaluation Working Group",
+    "target_crafts": ["thanjavur_doll_making", "swamimalai_bronze_casting", "thanjavur_wood_carving"]
+  },
+  "created_at": "2026-10-09T12:00:00Z"
+}
