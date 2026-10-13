@@ -47,6 +47,18 @@ from app.domain.evidence import (
     MediaType,
     TranscriptSpan,
 )
+from app.domain.evidence_bundle import (
+    BundleAssemblyError,
+    BundledClaim,
+    BundledEvidenceAnchor,
+    BundledRelationship,
+    BundledUsageRights,
+    BundleProvenance,
+    CandidateBoundingConfig,
+    CandidateBoundingError,
+    EvidenceBundleDomainError,
+    ProvenanceIntegrityError,
+)
 from app.domain.governance import (
     GovernanceAuditLog,
     ReviewAction,
@@ -131,4 +143,15 @@ __all__ = [
     "RetrievalQuery",
     "RetrievalResult",
     "ScoredClaimCandidate",
+    # Evidence Bundle & Candidate Bounding
+    "BundleAssemblyError",
+    "BundleProvenance",
+    "BundledClaim",
+    "BundledEvidenceAnchor",
+    "BundledRelationship",
+    "BundledUsageRights",
+    "CandidateBoundingConfig",
+    "CandidateBoundingError",
+    "EvidenceBundleDomainError",
+    "ProvenanceIntegrityError",
 ]

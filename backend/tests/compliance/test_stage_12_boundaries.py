@@ -121,8 +121,9 @@ def test_services_restricted_to_stage_09_and_10() -> None:
         "review_service.py",
         "embedding_service.py",
         "retrieval_service.py",
+        "evidence_service.py",
     }, (
-        f"Unexpected services beyond Stage 20 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py', 'embedding_service.py', 'retrieval_service.py'}}"
+        f"Unexpected services beyond Stage 21 found: {py_files - {'auth_service.py', 'policy_service.py', 'ingestion_service.py', 'review_service.py', 'embedding_service.py', 'retrieval_service.py', 'evidence_service.py'}}"
     )
 
 

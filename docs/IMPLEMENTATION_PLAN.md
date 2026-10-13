@@ -222,7 +222,7 @@ STAGE 17: Epistemic Review Workflows & Canonical Claim Promotion (Incremental AP
 STAGE 18: Minimal Evaluation Foundation (Reproducible Config, Benchmark Loading, Metric Execution) [COMPLETE/LOCKED]
 STAGE 19: Vector Embedding & Retrieval Index Synchronization (Promoted Vector Index Strategy) [COMPLETE/LOCKED]
 STAGE 20: Phase 5 Hybrid Retrieval Engine (Lexical + Vector with Promoted Fusion/Ranking Strategy) [COMPLETE/LOCKED]
-STAGE 21: RetrievedEvidenceBundle Assembly & Candidate Bounding Firewall
+STAGE 21: RetrievedEvidenceBundle Assembly & Candidate Bounding Firewall [COMPLETE/LOCKED]
 STAGE 22: Phase 6 Grounded Generation Firewall & Modality Entailment Validator (Incremental API)
 STAGE 23: Phase 7 Multilingual Engine & Vernacular Glossary Primary Store (Language-Neutral Transliteration)
 STAGE 24: Phase 8 Full Evaluation Harness, System Benchmark Runners & Promotion Gating
@@ -969,7 +969,8 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │ **20**│ Hybrid Retrieval Engine       │ `retrieval_service`  │ Lexical + vector fusion │
 │       │ (Promoted Fusion Strategy)    │ (Incremental API)    │ returns ranked claims.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **21**│ Evidence Bundle Assembly      │ `evidence_service`   │ RetrievedEvidenceBundle │
+│ **21**│ Evidence Bundle Assembly      │ `evidence_service`   │ [COMPLETE/LOCKED]       │
+│       │                               │                      │ RetrievedEvidenceBundle │
 │       │                               │                      │ assembled with bounds.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **22**│ Grounded Generation Firewall  │ `grounded_qa_service`│ Entailment validator    │

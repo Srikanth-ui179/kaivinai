@@ -1087,3 +1087,30 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Checkpoint Commits**:
   - `feat(retrieval): implement and lock Stage 20 hybrid retrieval engine`
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-21-01] Stage 21: RetrievedEvidenceBundle Assembly & Candidate-Bounding Firewall
+
+- **Stage**: 21
+- **Subsystem**: Evidence bundle domain entities, candidate-bounding firewall, late evidence validation, and EvidenceService assembly.
+- **Decision**:
+  1. **Strict Candidate-Bounding Firewall**: Enforce bounded candidates ($1 \le \text{max\_candidates} \le 20$, default 5), bounded anchors per claim ($1 \le \text{max\_anchors\_per\_claim} \le 20$, default 5), bounded total anchors ($1 \le \text{max\_total\_anchors} \le 100$, default 25), and bounded relational edges ($0 \le \text{max\_relationships} \le 50$, default 20) before constructing bundles consumed by downstream stages. Deduplicate duplicate retrieval candidates deterministically by `claim_id`.
+  2. **Late Evidence Validation & Physical Hydration**: Fully verify physical master media assets in `EvidenceRepository` before admitting anchors. Hydrate temporal millisecond intervals (`start_ms`, `end_ms`), spatial normalized keyframe bounding boxes (`box_x`, `box_y`, `box_w`, `box_h`), and transcript excerpts (`text_vernacular`). Reject anchors whose master media asset is missing when `require_physical_media=True`. Prune candidates whose anchors fail validation.
+  3. **Authoritative Consent Hierarchy & AI Processing Gating**: Enforce that media-specific consent deeds override artisan-level deeds. Explicitly revoked media-specific consent fails closed and cannot be overridden by active artisan consent. Multi-anchor claims with any revoked supporting media asset are pruned. Explicitly enforce late evidence usage rights check: `allows_ai_processing=True` and `is_ai_processing_permitted()` across all supporting media before admitting claims into the bundle.
+  4. **Zero Storage Key / Credential Leakage & Canonical Opaque Token Semantics**: Generate cryptographically bound, tamper-proof, opaque delivery tokens using `generate_evidence_token(master_media_id, claim_id, media_segment_id, keyframe_id)` yielding `ev_{payload_b64}.{sig_b64}` conforming to Stage 11 [IMP-11-01]. Internal database `anchor.id`, storage keys (`s3://...`), filesystem paths, and credentials are never exposed downstream. Possession of the token confers zero ambient media access; media streams resolve strictly through contextual authorization.
+  5. **Pure Domain Decoupling & Serialization**: Domain entities (`BundledClaim`, `BundledEvidenceAnchor`, `BundledRelationship`, `BundledUsageRights`, `BundleProvenance`, `CandidateBoundingConfig`) are immutable Pydantic models with zero SQLAlchemy imports. The returned `RetrievedEvidenceBundle` conforms strictly to the frozen adapter interface in `app.adapters.interfaces`.
+  6. **Bounded Relational Traversal Between Admitted Claims**: Traverse `claim_relationships` strictly between admitted, eligible claims up to `max_relationships` to preserve craft tradition diversity and variation context without introducing excluded claims or unbounded graph expansion.
+  7. **Strict Stage Boundaries**: Preserve the 22-table database schema with zero migrations or schema changes. Zero Stage 22 grounded answer generation, modality entailment validation, or public QA endpoints (`/v1/qa/*`).
+- **Rationale**: Implements the Phase 5 Section 2.2 Late Evidence Validation and Candidate Bounding Firewall architecture. Prevents retrieval relevance from acting as an authorization bypass, guarantees complete evidence grounding, and shields downstream generation stages from unvetted or unbounded inputs.
+- **Alternatives Considered**: Direct pass-through of unbounded retrieval results to LLM generation (rejected due to context bloat, hallucination vulnerability, and cost); soft/post-generation evidence validation (rejected because ungrounded or consent-revoked data would already have leaked into model context); leaking raw S3 URLs in evidence bundles (rejected per security and storage isolation invariants).
+- **Affected Subsystem**: `backend/app/domain/evidence_bundle.py`, `backend/app/domain/__init__.py`, `backend/app/services/evidence_service.py`, `backend/app/services/__init__.py`, `backend/app/api/deps.py`, Stage 21 unit and compliance tests.
+- **Reversibility**: Moderate; bounding limits and hydration rules can be tuned via `CandidateBoundingConfig` without database schema changes.
+- **Checkpoint Commits**:
+  - `feat(evidence): implement and lock Stage 21 RetrievedEvidenceBundle assembly and candidate-bounding firewall`
+- **Verification Results**:
+  - Stage 21 Focused Tests (33/33 passed): Domain entities, candidate bounding, late evidence verification, fail-closed consent hierarchy, cryptographic HMAC tokens, and boundary compliance.
+  - Compliance Test Suite: 138/138 passed across Stages 08–21 boundaries, 22-table schema invariant, service whitelists, and worker restrictions.
+  - Contract Test Suite: 22/22 passed across ingestion and review contracts.
+  - Unit Test Suite: 316/316 passed.
+  - Full Test Suite: 476 passed, 48 skipped (the 48 skipped integration tests strictly require live PostgreSQL, Redis, or MinIO services).
+  - Code Quality: Ruff linter clean, Ruff format clean (163 files), Mypy static typing clean (0 errors across 161 source files), frontend type-check clean (`tsc --noEmit`), `git diff --check` clean.
+- **Status**: COMPLETE / LOCKED

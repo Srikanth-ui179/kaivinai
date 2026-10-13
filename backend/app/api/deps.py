@@ -26,6 +26,7 @@ from app.repositories.embedding_repo import EmbeddingRepository
 from app.repositories.evidence_repo import EvidenceRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
+from app.services.evidence_service import EvidenceService
 from app.services.ingestion_service import IngestionService
 from app.services.policy_service import PolicyService
 from app.services.retrieval_service import RetrievalService
@@ -186,6 +187,23 @@ async def get_retrieval_service(
         consent_repo=consent_repo,
         evidence_repo=evidence_repo,
         policy_service=policy_service,
+    )
+
+
+async def get_evidence_service(
+    claim_repo: Annotated[ClaimRepository, Depends(get_claim_repository)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+    craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
+) -> EvidenceService:
+    """Provide EvidenceService instance bound to session repositories and policy engine."""
+    return EvidenceService(
+        claim_repo=claim_repo,
+        evidence_repo=evidence_repo,
+        consent_repo=consent_repo,
+        policy_service=policy_service,
+        craft_repo=craft_repo,
     )
 
 
