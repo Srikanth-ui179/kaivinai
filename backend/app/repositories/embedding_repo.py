@@ -115,6 +115,16 @@ class EmbeddingRepository:
         result = await self._session.execute(stmt)
         return [_to_domain_model(row) for row in result.scalars().all()]
 
+    async def get_active_model(self, dimension: int | None = None) -> EmbeddingModel | None:
+        """Fetch an active embedding model optionally matching the required dimension."""
+        stmt = select(EmbeddingModelORM).where(EmbeddingModelORM.is_active == True)  # noqa: E712
+        if dimension is not None:
+            stmt = stmt.where(EmbeddingModelORM.dimension == dimension)
+        stmt = stmt.order_by(EmbeddingModelORM.created_at.asc())
+        result = await self._session.execute(stmt)
+        orm = result.scalar_one_or_none()
+        return _to_domain_model(orm) if orm else None
+
     async def upsert_claim_embedding(
         self,
         claim_id: uuid.UUID,
@@ -292,7 +302,7 @@ class EmbeddingRepository:
             stmt = (
                 select(ClaimEmbedding1024ORM.claim_id, dist_col)
                 .where(ClaimEmbedding1024ORM.model_id == model_id)
-                .order_by(dist_col.asc())
+                .order_by(dist_col.asc(), ClaimEmbedding1024ORM.claim_id.asc())
                 .limit(limit)
             )
             res = await self._session.execute(stmt)
@@ -307,7 +317,7 @@ class EmbeddingRepository:
             stmt = (
                 select(ClaimEmbedding1536ORM.claim_id, dist_col)
                 .where(ClaimEmbedding1536ORM.model_id == model_id)
-                .order_by(dist_col.asc())
+                .order_by(dist_col.asc(), ClaimEmbedding1536ORM.claim_id.asc())
                 .limit(limit)
             )
             res = await self._session.execute(stmt)

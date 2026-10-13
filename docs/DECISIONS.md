@@ -1058,3 +1058,32 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
 - **Checkpoint Commits**:
   - `feat(embeddings): lock Stage 19 vector embedding & index synchronization`
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-20-01] Stage 20: Hybrid Retrieval Engine & Promoted Fusion Strategy
+
+- **Stage**: 20
+- **Subsystem**: Hybrid retrieval engine, lexical FTS repository, fusion strategies, early eligibility gate, and reranker provider hook.
+- **Decision**:
+  1. **Dual candidate discovery**: Implement PostgreSQL full-text search (`ts_rank_cd` over `assertion_normalized_en` and `assertion_original` filtered by `ARTISAN_APPROVED`) and dense vector similarity search (pgvector `<=>` cosine distance via `EmbeddingRepository`) as parallel candidate generation channels.
+  2. **Canonical candidate fusion strategies**: Support four fusion modes:
+     - `HYBRID_RRF`: Reciprocal Rank Fusion ($k=60$) combining normalized reciprocal rank scores from lexical and dense candidate pools.
+     - `HYBRID_LINEAR`: Convex combination $(\alpha \cdot \text{lexical} + (1 - \alpha) \cdot \text{dense})$ with $\alpha = 0.5$ default.
+     - `DENSE_ONLY`: Vector similarity scoring only.
+     - `LEXICAL_ONLY`: PostgreSQL full-text rank scoring only.
+  3. **Early Retrieval Eligibility Gate**: Enforce fail-closed eligibility via `PolicyService.evaluate_retrieval_eligibility`:
+     - Claim must be `ClaimStatus.ARTISAN_APPROVED`.
+     - `is_current_approved_version == True`.
+     - Active unrevoked consent deed (`not is_revoked` and `revoked_at IS NULL`).
+     - Caller scopes must satisfy consent `access_scope` (defaulting to `PUBLIC` if unspecified).
+     - Valid evidence anchor in `claim_evidence_anchors`.
+     Any candidate failing any criterion is pruned prior to reranking and ranking.
+  4. **Deterministic tie-breaking and candidate bounding**: Tie-break identically scored candidates deterministically by `(fused_score DESC, claim_id ASC)`, bounding returned candidates strictly to `query.top_k` (bounded $1 \le k \le 100$).
+  5. **Cross-encoder reranker integration hook**: Expose optional `RerankerProvider` protocol hook for neural reranking over fused candidates prior to final bounding.
+  6. **Stage boundary preservation**: Strictly preserve the 22-table database schema with zero new migrations. Prohibit Stage 21 `RetrievedEvidenceBundle` assembly, Stage 22 grounded generation, or public QA routes (`/v1/qa/*`).
+- **Rationale**: Establishes a robust, culturally respectful, consent-enforced hybrid retrieval pipeline that guarantees unapproved, superseded, or consent-revoked claims are never surfaced to downstream generation or presentation systems.
+- **Alternatives Considered**: Post-retrieval filtering (rejected due to risk of information leakage and rank distortion); pure vector retrieval without lexical backing (rejected due to poor exact-match performance on vernacular Tamil terms and craft terminology); adding separate Elasticsearch/OpenSearch infrastructure (rejected to maintain architectural simplicity and transactional consistency within PostgreSQL).
+- **Affected Subsystem**: `backend/app/domain/retrieval.py`, `backend/app/repositories/claim_repo.py`, `backend/app/services/retrieval_service.py`, `backend/app/api/deps.py`, Stage 20 unit and compliance tests.
+- **Reversibility**: Moderate; fusion weights, RRF constants, and rerankers can be tuned without schema modifications.
+- **Checkpoint Commits**:
+  - `feat(retrieval): implement and lock Stage 20 hybrid retrieval engine`
+- **Status**: COMPLETE / LOCKED

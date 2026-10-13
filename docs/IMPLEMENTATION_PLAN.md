@@ -221,7 +221,7 @@ STAGE 16: Candidate Knowledge Extraction & Evidence Anchor Binding (Candidate !=
 STAGE 17: Epistemic Review Workflows & Canonical Claim Promotion (Incremental API) [COMPLETE/LOCKED]
 STAGE 18: Minimal Evaluation Foundation (Reproducible Config, Benchmark Loading, Metric Execution) [COMPLETE/LOCKED]
 STAGE 19: Vector Embedding & Retrieval Index Synchronization (Promoted Vector Index Strategy) [COMPLETE/LOCKED]
-STAGE 20: Phase 5 Hybrid Retrieval Engine (Lexical + Vector with Promoted Fusion/Ranking Strategy)
+STAGE 20: Phase 5 Hybrid Retrieval Engine (Lexical + Vector with Promoted Fusion/Ranking Strategy) [COMPLETE/LOCKED]
 STAGE 21: RetrievedEvidenceBundle Assembly & Candidate Bounding Firewall
 STAGE 22: Phase 6 Grounded Generation Firewall & Modality Entailment Validator (Incremental API)
 STAGE 23: Phase 7 Multilingual Engine & Vernacular Glossary Primary Store (Language-Neutral Transliteration)

@@ -22,11 +22,13 @@ from app.repositories.audit_repo import AuditRepository
 from app.repositories.claim_repo import ClaimRepository
 from app.repositories.consent_repo import ConsentRepository
 from app.repositories.craft_repo import CraftRepository
+from app.repositories.embedding_repo import EmbeddingRepository
 from app.repositories.evidence_repo import EvidenceRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
 from app.services.ingestion_service import IngestionService
 from app.services.policy_service import PolicyService
+from app.services.retrieval_service import RetrievalService
 from app.services.review_service import ReviewService
 
 # Optional HTTPBearer to cleanly support Swagger UI / OpenTelemetry headers
@@ -158,6 +160,30 @@ async def get_review_service(
         audit_repo=audit_repo,
         consent_repo=consent_repo,
         craft_repo=craft_repo,
+        evidence_repo=evidence_repo,
+        policy_service=policy_service,
+    )
+
+
+async def get_embedding_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> EmbeddingRepository:
+    """Provide EmbeddingRepository instance bound to the request database session."""
+    return EmbeddingRepository(session)
+
+
+async def get_retrieval_service(
+    claim_repo: Annotated[ClaimRepository, Depends(get_claim_repository)],
+    embedding_repo: Annotated[EmbeddingRepository, Depends(get_embedding_repository)],
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
+    policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+) -> RetrievalService:
+    """Provide RetrievalService instance bound to session repositories and policy engine."""
+    return RetrievalService(
+        claim_repo=claim_repo,
+        embedding_repo=embedding_repo,
+        consent_repo=consent_repo,
         evidence_repo=evidence_repo,
         policy_service=policy_service,
     )

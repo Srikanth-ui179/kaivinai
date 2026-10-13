@@ -95,8 +95,9 @@ def test_services_restricted_to_stage_09_10_14_and_17() -> None:
         "ingestion_service.py",
         "review_service.py",
         "embedding_service.py",
+        "retrieval_service.py",
     }
-    assert py_files == expected, f"Unexpected services beyond Stage 19 found: {py_files - expected}"
+    assert py_files == expected, f"Unexpected services beyond Stage 20 found: {py_files - expected}"
 
 
 def test_adapters_restricted_to_stage_11_and_13() -> None:

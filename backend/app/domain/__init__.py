@@ -63,6 +63,14 @@ from app.domain.relationships import (
     ClaimRelationship,
     RelationshipType,
 )
+from app.domain.retrieval import (
+    FusionStrategy,
+    InvalidRetrievalQueryError,
+    RetrievalDomainError,
+    RetrievalQuery,
+    RetrievalResult,
+    ScoredClaimCandidate,
+)
 
 __all__ = [
     # Base helpers
@@ -116,4 +124,11 @@ __all__ = [
     "IndexingStatus",
     "IneligibleClaimError",
     "NonFiniteVectorError",
+    # Retrieval
+    "FusionStrategy",
+    "InvalidRetrievalQueryError",
+    "RetrievalDomainError",
+    "RetrievalQuery",
+    "RetrievalResult",
+    "ScoredClaimCandidate",
 ]

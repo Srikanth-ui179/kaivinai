@@ -5,7 +5,7 @@ Translates between SQLAlchemy ORM persistence models and pure domain entities.
 
 import uuid
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.knowledge import (
@@ -452,3 +452,75 @@ class ClaimRepository:
         )
         result = await self._session.execute(stmt)
         return [_to_domain_version(row) for row in result.scalars().all()]
+
+    async def get_claims_by_ids(
+        self, claim_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, KnowledgeClaim]:
+        """Fetch multiple knowledge claims by their primary keys in a single batch query."""
+        if not claim_ids:
+            return {}
+        stmt = select(KnowledgeClaimORM).where(KnowledgeClaimORM.id.in_(claim_ids))
+        result = await self._session.execute(stmt)
+        return {row.id: _to_domain_claim(row) for row in result.scalars().all()}
+
+    async def search_lexical_claims(
+        self,
+        query_text: str,
+        tradition_id: uuid.UUID | None = None,
+        limit: int = 50,
+    ) -> list[tuple[KnowledgeClaim, float]]:
+        """Search canonical claims using PostgreSQL full-text search with fallback matching.
+
+        Queries KnowledgeClaimORM on both assertion_normalized_en ('english') and
+        assertion_original ('simple') using ts_rank_cd, filtered by status ARTISAN_APPROVED.
+        Returns list of (KnowledgeClaim, score) sorted by score descending.
+        """
+        cleaned_query = query_text.strip()
+        if not cleaned_query:
+            return []
+
+        # PostgreSQL tsvector and plainto_tsquery expressions
+        tsquery_en = func.plainto_tsquery("english", cleaned_query)
+        tsvector_en = func.to_tsvector(
+            "english", func.coalesce(KnowledgeClaimORM.assertion_normalized_en, "")
+        )
+        rank_en = func.ts_rank_cd(tsvector_en, tsquery_en)
+
+        tsquery_simple = func.plainto_tsquery("simple", cleaned_query)
+        tsvector_simple = func.to_tsvector(
+            "simple", func.coalesce(KnowledgeClaimORM.assertion_original, "")
+        )
+        rank_simple = func.ts_rank_cd(tsvector_simple, tsquery_simple)
+
+        # Full-text search match condition with ILIKE substring fallback
+        match_condition = or_(
+            tsvector_en.op("@@")(tsquery_en),
+            tsvector_simple.op("@@")(tsquery_simple),
+            func.coalesce(KnowledgeClaimORM.assertion_normalized_en, "").ilike(
+                f"%{cleaned_query}%"
+            ),
+            func.coalesce(KnowledgeClaimORM.assertion_original, "").ilike(f"%{cleaned_query}%"),
+        )
+
+        # Combined ranking score with coalesce to prevent null propagation
+        rank_score = (func.coalesce(rank_en, 0.0) + func.coalesce(rank_simple, 0.0)).label(
+            "lexical_score"
+        )
+
+        stmt = select(KnowledgeClaimORM, rank_score).where(
+            KnowledgeClaimORM.status == ClaimStatus.ARTISAN_APPROVED.value,
+            match_condition,
+        )
+        if tradition_id is not None:
+            stmt = stmt.where(KnowledgeClaimORM.tradition_id == tradition_id)
+
+        stmt = stmt.order_by(rank_score.desc(), KnowledgeClaimORM.id.asc()).limit(limit)
+
+        result = await self._session.execute(stmt)
+        matches: list[tuple[KnowledgeClaim, float]] = []
+        for row in result.all():
+            orm = row[0]
+            raw_score = float(row[1]) if row[1] is not None else 0.0
+            score = max(raw_score, 0.05)
+            matches.append((_to_domain_claim(orm), score))
+        return matches
