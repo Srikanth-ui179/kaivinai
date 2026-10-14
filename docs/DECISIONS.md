@@ -1114,3 +1114,39 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Full Test Suite: 476 passed, 48 skipped (the 48 skipped integration tests strictly require live PostgreSQL, Redis, or MinIO services).
   - Code Quality: Ruff linter clean, Ruff format clean (163 files), Mypy static typing clean (0 errors across 161 source files), frontend type-check clean (`tsc --noEmit`), `git diff --check` clean.
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-22-01] Stage 22: Grounded Generation Firewall & Modality Entailment Validator
+
+- **Stage**: 22
+- **Subsystem**: Grounded QA Service, Modality Entailment Validator, Answer Citation / Proposition domain models, Grounding Validation Report, and first-class domain abstention.
+- **Decision**:
+  1. **Strict Evidence Isolation**: `GroundedQAService` receives **only** the pre-authorized, candidate-bounded `RetrievedEvidenceBundle` contract from Stage 21. It maintains zero direct database connections, SQL queries, repository handles, or storage vault access. Architectural compliance tests enforce this boundary.
+  2. **Provider-Agnostic Capability Integration**: Generator and validator abstractions interact via `GroundedGenerationProvider` and `GroundingValidatorProvider` (protocols in `app.adapters.interfaces`). The generation step drafts propositions with citation indices, and the validator evaluates proposition-level entailment independently.
+  3. **Multi-Proposition Partitioning & Partial Grounding**: Answers are partitioned into atomic propositions. When a subset of propositions is entailed while others are ungrounded or contradicted, and `allow_partial_grounding=True`, unevidenced assertions are transparently partitioned out, emitting only entailed propositions accompanied by an explicit partial abstention notice explaining which inquiry aspects lack verified evidence.
+  4. **Modality Entailment Adjudication**: Enforce `ModalityEntailmentValidator` to verify physical modality compatibility:
+     - Visual actions and physical gestures require visual anchor corroboration (video/keyframes); purely audio/text anchors fail validation.
+     - Spiritual intent, unspoken craft philosophy, and internal reasoning require direct verbal testimony / transcript spans from master artisans; silent visual footage fails validation.
+     - Comprehensive multi-hour / multi-day procedures require temporal anchor spans covering the duration; brief temporal clips fail validation as complete representations.
+  5. **First-Class Domain Abstention**: When evidence is empty, insufficient, conflicting, or fails grounding/modality validation beyond retries, the service fails closed with an `AbstentionPayload` categorized by `AbstentionCategory`:
+     - `NO_EVIDENCE`: Zero candidate claims/anchors in bundle.
+     - `INSUFFICIENT_EVIDENCE`: Candidate evidence lacks required detail or confidence.
+     - `CONFLICTING_EVIDENCE`: Contradictory evidence anchors prevent a definitive assertion.
+     - `PROCESSING_INELIGIBLE`: Supporting assets forbid AI processing under consent/usage rights.
+     - `GENERATION_VALIDATION_FAILURE`: Model output fails validation after maximum retries.
+  6. **Strict Non-Leakage Invariant**: `AnswerCitation` instances accept and emit exclusively opaque delivery tokens (`ev_` or `ev-`). Any raw storage keys (`s3://...`), filesystem paths, or backslashes are strictly rejected at the domain boundary with `CitationIntegrityError`.
+  7. **Bounded Retry Mechanism**: Iterative regeneration on validation failure is strictly bounded by `GroundedGenerationConfig.max_regeneration_attempts` (default 2, upper bounded to 5), preventing infinite loops.
+  8. **Preservation of Core Boundaries**: Preserve the 22-table database schema with zero new migrations. Public QA routes (`/v1/qa/*`) remain unmounted on the main FastAPI application until external API finalization.
+- **Rationale**: Implements the Phase 6 Grounded Generation Firewall architecture to guarantee that unverified, fabricated, or modality-mismatched model assertions never reach learners.
+- **Alternatives Considered**: Direct pass-through of LLM text with post-hoc regex citations (rejected due to hallucination risks and inability to evaluate modality entailment); database joins within the QA service (rejected to preserve strict firewall isolation); binary all-or-nothing rejection without proposition partitioning (rejected to allow helpful partial answers while transparently signaling missing evidence).
+- **Affected Subsystem**: `backend/app/domain/grounded_generation.py`, `backend/app/domain/__init__.py`, `backend/app/services/grounded_qa_service.py`, `backend/app/services/__init__.py`, `backend/app/api/deps.py`, Stage 22 unit and compliance tests.
+- **Reversibility**: Moderate; thresholds, retry bounds, and regex heuristics can be configured via `GroundedGenerationConfig`.
+- **Checkpoint Commits**:
+  - `feat(qa): implement and lock Stage 22 grounded generation firewall and modality entailment validator`
+- **Verification Results**:
+  - Stage 22 Focused Tests (37/37 passed): Domain entities, proposition-level citation verification, modality entailment adjudication, bounded retry loops, consent preflight isolation, partial-grounding citation re-indexing, contradiction guards, fail-closed exception handling, and boundary compliance.
+  - Compliance Test Suite: 146/146 passed across Stages 08–22 boundaries, 22-table schema invariant, service whitelists, zero DB/storage imports in QA service, and worker restrictions.
+  - Contract Test Suite: 22/22 passed across ingestion and review contracts.
+  - Full Test Suite: 513 passed, 48 skipped (the 48 skipped integration tests strictly require live PostgreSQL, Redis, or MinIO services).
+  - Code Quality: Ruff linter clean, Ruff format clean (168 files), Mypy static typing clean (0 errors across 166 source files), frontend type-check clean (`tsc --noEmit`), `git diff --check` clean.
+- **Limitations**: Uses deterministic mock capability adapters (`MockGroundedGenerationAdapter`, `MockGroundingValidatorAdapter`) in local/CI environments; real production LLM/NLI provider integration is externalized behind provider protocols.
+- **Status**: COMPLETE / LOCKED

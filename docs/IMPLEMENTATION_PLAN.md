@@ -223,7 +223,7 @@ STAGE 18: Minimal Evaluation Foundation (Reproducible Config, Benchmark Loading,
 STAGE 19: Vector Embedding & Retrieval Index Synchronization (Promoted Vector Index Strategy) [COMPLETE/LOCKED]
 STAGE 20: Phase 5 Hybrid Retrieval Engine (Lexical + Vector with Promoted Fusion/Ranking Strategy) [COMPLETE/LOCKED]
 STAGE 21: RetrievedEvidenceBundle Assembly & Candidate Bounding Firewall [COMPLETE/LOCKED]
-STAGE 22: Phase 6 Grounded Generation Firewall & Modality Entailment Validator (Incremental API)
+STAGE 22: Phase 6 Grounded Generation Firewall & Modality Entailment Validator (Incremental API) [COMPLETE/LOCKED]
 STAGE 23: Phase 7 Multilingual Engine & Vernacular Glossary Primary Store (Language-Neutral Transliteration)
 STAGE 24: Phase 8 Full Evaluation Harness, System Benchmark Runners & Promotion Gating
 STAGE 25: Phase 10 External Typed API Finalization, Consistency Audit & Contract Tests (/v1/*)
@@ -612,6 +612,11 @@ The Phase 6 Grounded Generation Firewall enforces that unverified model output n
 
 - **Strict Evidence Isolation**: The GroundedGeneration subsystem receives **only** the authorized `RetrievedEvidenceBundle`. It possesses zero direct persistence, storage, or retrieval credentials, sessions, or dependencies. Architecture compliance tests must verify this boundary.
 - **First-Class Domain Abstention**: If the evidence bundle lacks conclusive backing for a question, the system emits an informative, respectful domain abstention explaining archival limits rather than fabricating an answer.
+- **Stage 22 Implementation Realization**:
+  - Pure domain entities in `backend/app/domain/grounded_generation.py`: `AnswerCitation`, `AnswerProposition`, `GroundingValidationReport`, `AbstentionPayload`, `GenerationProvenance`, `GroundedAnswer`, `GroundedGenerationConfig`.
+  - Orchestration service in `backend/app/services/grounded_qa_service.py`: `GroundedQAService` orchestrates pre-flight consent verification, citation integrity checks, independent NLI entailment via `GroundingValidatorProvider`, modality entailment validation via `ModalityEntailmentValidator`, bounded retry loops, multi-proposition partitioning for partial grounding, and domain abstention synthesis.
+  - Strict non-leakage: `AnswerCitation` enforces opaque delivery tokens (`ev_`, `ev-`), strictly rejecting raw storage keys and paths (`s3://`, `/`, `\`).
+  - Strict stage boundaries: Preserves 22-table database schema with zero migrations; public QA routes (`/v1/qa/*`) remain unmounted until external API finalization.
 
 ---
 
@@ -973,8 +978,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │                               │                      │ RetrievedEvidenceBundle │
 │       │                               │                      │ assembled with bounds.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **22**│ Grounded Generation Firewall  │ `grounded_qa_service`│ Entailment validator    │
-│       │ (Incremental /v1/qa API)      │                      │ passes grounded answers.│
+│ **22**│ Grounded Generation Firewall  │ `grounded_qa_service`│ [COMPLETE/LOCKED]       │
+│       │ (Incremental /v1/qa API)      │                      │ Entailment validator    │
+│       │                               │                      │ passes grounded answers.│
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **23**│ Multilingual Engine & Glossary│ `services/terms_*.py`│ Tamil script, glosses,  │
 │       │ (Language-Neutral Translit.)  │ (Incremental API)    │ and aliases preserved.  │

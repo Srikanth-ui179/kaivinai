@@ -13,7 +13,9 @@ from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.generation import MockGroundedGenerationAdapter
 from app.adapters.storage import S3StorageAdapter, StorageAdapter
+from app.adapters.validation import MockGroundingValidatorAdapter
 from app.core.errors import AuthenticationError, AuthorizationError
 from app.core.redis import get_redis_client
 from app.db.session import get_async_session
@@ -27,6 +29,7 @@ from app.repositories.evidence_repo import EvidenceRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
 from app.services.evidence_service import EvidenceService
+from app.services.grounded_qa_service import GroundedQAService
 from app.services.ingestion_service import IngestionService
 from app.services.policy_service import PolicyService
 from app.services.retrieval_service import RetrievalService
@@ -204,6 +207,19 @@ async def get_evidence_service(
         consent_repo=consent_repo,
         policy_service=policy_service,
         craft_repo=craft_repo,
+    )
+
+
+async def get_grounded_qa_service(
+    policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+) -> GroundedQAService:
+    """Provide GroundedQAService instance with deterministic capability providers and policy engine."""
+    generator = MockGroundedGenerationAdapter()
+    validator = MockGroundingValidatorAdapter()
+    return GroundedQAService(
+        generation_provider=generator,
+        validation_provider=validator,
+        policy_service=policy_service,
     )
 
 

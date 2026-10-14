@@ -8,6 +8,7 @@ from app.services.embedding_service import (
     EmbeddingValidationError,
 )
 from app.services.evidence_service import EvidenceService
+from app.services.grounded_qa_service import GroundedQAService, ModalityEntailmentValidator
 from app.services.ingestion_service import IngestionService
 from app.services.policy_service import PolicyAction, PolicyDecision, PolicyService
 from app.services.retrieval_service import RetrievalService
@@ -20,7 +21,9 @@ __all__ = [
     "EmbeddingServiceError",
     "EmbeddingValidationError",
     "EvidenceService",
+    "GroundedQAService",
     "IngestionService",
+    "ModalityEntailmentValidator",
     "PolicyAction",
     "PolicyDecision",
     "PolicyService",

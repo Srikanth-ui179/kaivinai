@@ -82,8 +82,9 @@ def test_services_restricted_to_stage_09_10_14_17_19_20_and_21() -> None:
         "embedding_service.py",
         "retrieval_service.py",
         "evidence_service.py",
+        "grounded_qa_service.py",
     }
-    assert py_files == expected, f"Unexpected services beyond Stage 21 found: {py_files - expected}"
+    assert py_files == expected, f"Unexpected services beyond Stage 22 found: {py_files - expected}"
 
 
 def test_workers_restricted_to_stage_12_15_16_18_and_19() -> None:
