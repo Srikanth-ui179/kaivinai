@@ -1150,3 +1150,56 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Code Quality: Ruff linter clean, Ruff format clean (168 files), Mypy static typing clean (0 errors across 166 source files), frontend type-check clean (`tsc --noEmit`), `git diff --check` clean.
 - **Limitations**: Uses deterministic mock capability adapters (`MockGroundedGenerationAdapter`, `MockGroundingValidatorAdapter`) in local/CI environments; real production LLM/NLI provider integration is externalized behind provider protocols.
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-23-01] Stage 23: Multilingual Engine & Vernacular Glossary Primary Store
+
+- **Stage**: 23
+- **Subsystem**: Multilingual Service, Vernacular Glossary Primary Store, Propositional Fidelity Validator, Transliteration & Translation Capability Integration, and Pure Domain Models.
+- **Decision**:
+  1. **Vernacular Primacy & Authority of Glossary Primary Store**:
+     - `VernacularGlossaryPrimaryStore` serves as the authoritative persistent store for Tamil craft terminology (`backend/app/services/terms_service.py`), initialized with baseline candidate Sikalnayakanpet Kalamkari terms (`கலம்`, `காசிம்`, `கரிசல்`, `கடுக்காய்`, `பொங்கல் பனை`, `கருப்பு மை`, `சூரை`, `வெள்ளை துணி`, `படாம் செய்தல்`). Baseline seeds are cataloged as `PROVISIONAL` (`TermApprovalAuthority.PROVISIONAL_SUGGESTION`) pending formal master artisan workshop review and sign-off.
+     - Machine-generated suggestions cannot enter as `APPROVED` canonical terms; they are strictly quarantined as `PROVISIONAL` (`TermApprovalAuthority.PROVISIONAL_SUGGESTION`).
+     - Unapproved suggestions cannot overwrite or downgrade approved canonical terms.
+     - Preserves regional/artisan divergences (`RegionalVariation`) without collapsing them into synthetic consensus.
+     - Optimistic concurrency control via `version` checking; concurrent conflict raises `TermConcurrencyError`.
+     - Immutable change history recorded in `TermHistoryEntry` on every creation, update, and deprecation.
+  2. **Strict Separation of Translation and Transliteration**:
+     - Transliteration maps writing script representation (ISO 15919 or learner-friendly phonetic) without semantic alteration via `TransliterationProvider`.
+     - Translation produces derived cross-lingual representations via `TranslationProvider`. Transliteration is NEVER treated as semantic translation.
+  3. **Non-Destructive Translation & Terminology Preservation Invariant**:
+     - Translation is derived; source text and transcripts remain canonical evidence.
+     - Registered craft terms present in source text MUST be preserved in the translated output.
+     - If a translation provider translates away or corrupts registered craft terms, `TerminologyPreservationError` is raised fail-closed.
+  4. **Propositional Translation Fidelity Adjudication**:
+     - `PropositionalFidelityValidator` evaluates cross-lingual propositional equivalence, identifying and classifying defects:
+       - `MODALITY_SHIFT`: Optionality ("may") converted to mandatory requirement ("must").
+       - `NEGATION_REVERSAL`: Prohibitive or negated assertions converted to affirmative.
+       - `QUANTITY_DRIFT`: Approximate estimations converted to exact quantities.
+       - `CONDITION_ELIMINATION`: Environmental or seasonal conditions (e.g. monsoon) dropped.
+       - `TERMINOLOGY_CORRUPTION`: Registered vernacular craft terms translated into generic English.
+  5. **Tanglish & Code-Mixed Query Processing**:
+     - Identifies language and script via `LanguageIdentityTag` (Tamil, English, Code-Mixed, Transliterated).
+     - Preserves `raw_query` verbatim while mapping candidate tokens to approved vernacular terms.
+     - Candidate retrieval aliases act as search hypotheses and do NOT establish entity identity.
+  6. **Dual-Script Presentation Formatting**:
+     - Supports `DisplayPolicy` rendering (`DUAL_SCRIPT`, `NATIVE_ONLY`, `TRANSLITERATED_ONLY`).
+  7. **Cultural Usage Restrictions & Authorization Gating**:
+     - Culturally restricted terms (`cultural_restrictions`) reject unauthorized access fail-closed (`TermCulturalRestrictionError`), restricted to artisan and curator roles.
+  8. **Strict Stage Boundaries**:
+     - Preserves the 22-table database schema with zero new migrations.
+     - File-backed structured persistence guarantees zero schema drift.
+     - Public terms routes (`/v1/terms/*`) remain unmounted on the application shell until Stage 25 API finalization.
+- **Rationale**: Implements the Phase 7 Multilingual Engine and vernacular terminology preservation architecture to protect indigenous Tamil craft knowledge from translation distortion and AI hallucination.
+- **Alternatives Considered**: Direct pass-through of machine translation (rejected due to frequent hallucination and erasure of vernacular craft terms); database table migration for glossary terms (rejected to preserve the frozen 22-table schema invariant; file-backed store fulfills all Phase 7 requirements without schema disruption).
+- **Affected Subsystem**: `backend/app/domain/multilingual.py`, `backend/app/domain/__init__.py`, `backend/app/services/terms_service.py`, `backend/app/services/__init__.py`, `backend/app/api/deps.py`, Stage 23 unit and compliance tests.
+- **Reversibility**: High; glossary terms and validation rules operate over pure domain entities and persistent JSON vaults without schema coupling.
+- **Limitations**:
+  - Persistence limitation: The store detects stale versions (`_reload_if_modified_sync`) and protects against temporary-file collisions via unique temporary UUID filenames and atomic replacement with `os.fsync`, but its optimistic check is not an OS-level cross-process transaction lock. Two independent processes could theoretically race between version validation and atomic replacement. Complete cross-process write serialization or guaranteed power-loss durability beyond what atomic file replacement establishes is not claimed.
+  - Deterministic capability adapters: Uses deterministic mock capability adapters (`MockTranslationAdapter`, `MockTransliterationAdapter`) in local/CI environments; real production translation/transliteration providers are externalized behind provider protocols.
+  - Baseline craft seeds: Pre-loaded Sikalnayakanpet Kalamkari terms are provisionally cataloged from ethnographic field research and remain provisional until formally approved by authenticated master artisans during Stage 27 workshop sessions.
+- **Verification Results**:
+  - Stage 23 Focused Tests (30/30 passed): Pure domain models, baseline seed terms loaded as provisional, machine suggestion quarantine, alias resolution, regional variation preservation, concurrency conflicts, supersession, Unicode NFC/Grantha preservation, non-destructive translation, transliteration decoupling, propositional fidelity checking, dual-script rendering, Tanglish query processing, fail-closed cultural restrictions, process restart persistence, multi-instance concurrency staleness detection, and boundary compliance.
+  - Compliance Test Suite: 153/153 passed across Stages 08–23 boundaries, 22-table schema invariant, service whitelists, zero DB/SQL imports in terms service, and worker restrictions.
+  - Full Backend Test Suite: 538 passed, 48 skipped (skipped tests require live PostgreSQL, Redis, or MinIO).
+  - Code Quality: Ruff linter clean, Ruff format clean (171 files), Mypy static typing clean (0 errors across 169 source files), `git diff --check` clean.
+- **Status**: COMPLETE / LOCKED

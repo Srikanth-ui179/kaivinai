@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.generation import MockGroundedGenerationAdapter
 from app.adapters.storage import S3StorageAdapter, StorageAdapter
+from app.adapters.translation import MockTranslationAdapter
+from app.adapters.transliteration import MockTransliterationAdapter
 from app.adapters.validation import MockGroundingValidatorAdapter
 from app.core.errors import AuthenticationError, AuthorizationError
 from app.core.redis import get_redis_client
@@ -34,6 +36,7 @@ from app.services.ingestion_service import IngestionService
 from app.services.policy_service import PolicyService
 from app.services.retrieval_service import RetrievalService
 from app.services.review_service import ReviewService
+from app.services.terms_service import MultilingualService, VernacularGlossaryPrimaryStore
 
 # Optional HTTPBearer to cleanly support Swagger UI / OpenTelemetry headers
 http_bearer = HTTPBearer(auto_error=False)
@@ -219,6 +222,36 @@ async def get_grounded_qa_service(
     return GroundedQAService(
         generation_provider=generator,
         validation_provider=validator,
+        policy_service=policy_service,
+    )
+
+
+_glossary_store_instance: VernacularGlossaryPrimaryStore | None = None
+
+
+def get_vernacular_glossary_store(
+    policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+) -> VernacularGlossaryPrimaryStore:
+    """Provide singleton VernacularGlossaryPrimaryStore instance configured with policy evaluation."""
+    global _glossary_store_instance
+    if _glossary_store_instance is None:
+        _glossary_store_instance = VernacularGlossaryPrimaryStore(policy_service=policy_service)
+    return _glossary_store_instance
+
+
+async def get_multilingual_service(
+    glossary_store: Annotated[
+        VernacularGlossaryPrimaryStore, Depends(get_vernacular_glossary_store)
+    ],
+    policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+) -> MultilingualService:
+    """Provide MultilingualService instance with deterministic capability adapters and glossary store."""
+    translation_adapter = MockTranslationAdapter()
+    transliteration_adapter = MockTransliterationAdapter()
+    return MultilingualService(
+        translation_provider=translation_adapter,
+        transliteration_provider=transliteration_adapter,
+        glossary_store=glossary_store,
         policy_service=policy_service,
     )
 

@@ -224,7 +224,7 @@ STAGE 19: Vector Embedding & Retrieval Index Synchronization (Promoted Vector In
 STAGE 20: Phase 5 Hybrid Retrieval Engine (Lexical + Vector with Promoted Fusion/Ranking Strategy) [COMPLETE/LOCKED]
 STAGE 21: RetrievedEvidenceBundle Assembly & Candidate Bounding Firewall [COMPLETE/LOCKED]
 STAGE 22: Phase 6 Grounded Generation Firewall & Modality Entailment Validator (Incremental API) [COMPLETE/LOCKED]
-STAGE 23: Phase 7 Multilingual Engine & Vernacular Glossary Primary Store (Language-Neutral Transliteration)
+STAGE 23: Phase 7 Multilingual Engine & Vernacular Glossary Primary Store (Language-Neutral Transliteration) [COMPLETE/LOCKED]
 STAGE 24: Phase 8 Full Evaluation Harness, System Benchmark Runners & Promotion Gating
 STAGE 25: Phase 10 External Typed API Finalization, Consistency Audit & Contract Tests (/v1/*)
 STAGE 26: Next.js Presentation Application Shell & Typed API Client Boundary (Untrusted Client)
@@ -627,6 +627,14 @@ The Phase 6 Grounded Generation Firewall enforces that unverified model output n
 - **Validated Aliases & Glosses**: Terms support validated phonetic aliases, regional dialect variants, and descriptive English functional glosses.
 - **Non-Destructive Translation**: Translations are treated as derived representations via `TranslationProvider`; translated text never replaces or overwrites source evidence.
 - **UTF-8 Database Collation**: PostgreSQL and FastAPI handle all strings with strict UTF-8 encoding.
+- **Stage 23 Implementation Realization [COMPLETE/LOCKED]**:
+  - Pure domain models in `backend/app/domain/multilingual.py`: `VernacularTerm`, `RegionalVariation`, `TermHistoryEntry`, `LanguageIdentityTag`, `PropositionFidelityReport`, `MultilingualTracePayload`, with enums `TermStatus`, `TermApprovalAuthority`, `TermCategory`, `TranslationFidelityStatus`, `FidelityViolationType`, `DisplayPolicy`.
+  - Authoritative Primary Store in `backend/app/services/terms_service.py`: `VernacularGlossaryPrimaryStore` provides persistent file-backed storage initialized with baseline candidate Sikalnayakanpet Kalamkari terms (`கலம்`, `காசிம்`, `கரிசல்`, `கடுக்காய்`, `பொங்கல் பனை`, `கருப்பு மை`, `சூரை`, `வெள்ளை துணி`, `படாம் செய்தல்`). Baseline seeds are honestly cataloged as `PROVISIONAL` with `PROVISIONAL_SUGGESTION` authority pending master artisan workshop review and sign-off. Machine suggestions cannot be created as `APPROVED`, unapproved suggestions cannot overwrite canonical terms, regional variations are preserved without synthetic flattening, and immutable audit history is recorded in `change_history`.
+  - Persistence Architecture & Concurrency Contract: File-backed persistence strictly preserves the 22-table database schema invariant without new migrations. The store detects stale versions (`_reload_if_modified_sync`), uses unique temporary staging files (`.<uuid>.tmp`) to prevent write collisions, and writes atomically via `os.fsync` and filesystem inode replacement. Persistence limitation: The optimistic version check is not an OS-level cross-process transaction lock; two independent processes could theoretically race between version validation and atomic replacement. Does not claim complete cross-process write serialization or guaranteed power-loss durability beyond what the atomic file replacement establishes.
+  - Multilingual Service in `backend/app/services/terms_service.py`: `MultilingualService` coordinates `TranslationProvider` and `TransliterationProvider`, verifies terminology preservation (`TerminologyPreservationError`), formats dual-script displays, and processes Tanglish queries while preserving `raw_query` verbatim.
+  - Propositional Fidelity Evaluation: `PropositionalFidelityValidator` adjudicates translation equivalence, flagging `MODALITY_SHIFT`, `NEGATION_REVERSAL`, `QUANTITY_DRIFT`, `CONDITION_ELIMINATION`, and `TERMINOLOGY_CORRUPTION`.
+  - Boundary Preservation: Preserves the 22-table database schema with zero migrations; public `/v1/terms/*` routes remain unmounted until Stage 25 API finalization.
+
 
 ---
 
