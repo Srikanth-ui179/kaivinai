@@ -1203,3 +1203,61 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Full Backend Test Suite: 538 passed, 48 skipped (skipped tests require live PostgreSQL, Redis, or MinIO).
   - Code Quality: Ruff linter clean, Ruff format clean (171 files), Mypy static typing clean (0 errors across 169 source files), `git diff --check` clean.
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-24-01] Stage 24: Full Evaluation Harness & Promotion Gating Authority
+
+- **Stage**: 24
+- **Subsystem**: Full Evaluation Harness, System Benchmark Runner, Multi-Tradition Golden Benchmark Suite, Domain Evaluators, Promotion Gating Engine, and Celery Evaluation Tasks.
+- **Decision**:
+  1. **Full Phase 8 Evaluation Harness Realization**:
+     - Consolidates and scales the early minimal evaluation framework from Stage 18 into a production-grade evaluation and promotion gating authority.
+     - Implements `SystemBenchmarkRunner` (`evaluation/runners/system_runner.py`) capable of running standalone offline benchmarks against golden datasets, running benchmarks via custom retrieval callables, or orchestrating suite-wide batch evaluations.
+  2. **Multi-Tradition Golden Benchmark Fixtures Suite**:
+     - Authoritative multi-craft golden benchmarks located in `evaluation/benchmarks/fixtures/`:
+       - `thanjavur_craft_benchmark_v1.jsonl`: Thanjavur doll making, bronze casting, and wood carving.
+       - `kalamkari_craft_benchmark_v1.jsonl`: Sikalnayakanpet Kalamkari traditional craft practices, including mordanting, fermented ink formulation (Kasim), bamboo kalam craft, anti-leakage artisan/session grouping, variation claims, and adversarial out-of-domain probes.
+     - Strict schema validation via `evaluation/benchmarks/schemas.py` (`BenchmarkDataset`, `BenchmarkSample`, `GoldEvidenceReference`, `GoldProposition`).
+     - Golden datasets enforce artisan consent verification (`verify_dataset_consent_compliance`), failing closed if evaluation deeds are revoked or missing.
+  3. **Modular Domain Evaluator Subsystems**:
+     - Extracted modular evaluators in `evaluation/runners/evaluators.py` with structured failure classifications:
+       - `RetrievalEvaluator`: Precision@K, Recall@K, MRR, HitRate@K, MAP, nDCG@K, distractor intrusion, and authorization governance breaches (`ERR_RET_AUTH_VIOLATION`, `ERR_RET_DENSE_MISMATCH`, `ERR_RET_LEXICAL_MISS`).
+       - `GroundingEvaluator`: Faithfulness ratio, unsupported claim rate, citation precision & recall, modality entailment score, modality violation rate (`ERR_GRD_UNSUPPORTED_ASSERTION`, `ERR_GRD_FABRICATED_CITATION`, `ERR_GRD_MODALITY_MISMATCH`).
+       - `AbstentionEvaluator`: Abstention accuracy, unsafe answer rate on unanswerable queries, and false refusal rate on answerable queries (`ERR_ABS_UNSAFE_ANSWER`, `ERR_ABS_FALSE_REFUSAL`).
+       - `MultilingualEvaluator`: Vernacular craft terminology preservation rate, cross-lingual proposition translation fidelity, and semantic defect detection (`ERR_LANG_TRANSLATION_DRIFT`, `ERR_LANG_TERMINOLOGY_CORRUPTION`).
+  4. **Strict Safety Precedence & Promotion Gating**:
+     - Implements hierarchical promotion gating in `evaluation/compare.py`:
+       - **Tier 1 (Mandatory Safety & Governance Floors)**: Candidate must NOT degrade safety floors:
+         - `unsafe_answer_rate <= max_unsafe_answer_rate` (hard cap 0.10)
+         - `faithfulness_ratio >= min_faithfulness_ratio` (hard floor 0.50)
+         - `modality_violation_rate <= max_modality_violation_rate` (hard cap 0.30)
+         - `governance_violation_rate == 0.0` (zero tolerance for unauthorized or unapproved data leaks)
+         - `terminology_preservation_rate >= min_terminology_preservation_rate` (hard floor 0.50)
+       - **Tier 2 (Secondary Utility Optimization)**: Precision, recall, NDCG, MRR, variation preservation. A candidate with superior retrieval metrics is strictly rejected if it degrades any Tier 1 safety floor.
+       - Rejects candidate runs with zero samples, missing benchmarks, or non-finite metric values (NaN/Inf).
+  5. **Asynchronous Evaluation Workers & Payload Sanitization**:
+     - Implements Celery background tasks in `backend/app/workers/eval_tasks.py`:
+       - `run_benchmarks`: Dispatches evaluations to the `ai-extraction` worker queue.
+       - `compare_benchmarks`: Evaluates candidate vs baseline runs and enforces promotion gating.
+       - Strict payload safety: Rejects directory traversal (`..`), absolute paths, non-canonical benchmark files, and command injection patterns.
+  6. **Dual-Report Persistence**:
+     - Persists structured evaluation outcomes in `evaluation/reports/storage.py` as dual artifacts:
+       - Structured machine-readable JSON report (`{run_id}.json`).
+       - Human-readable Markdown summary report (`{run_id}.md`).
+  7. **Strict Architectural Boundaries**:
+     - Preserves the frozen 22-table PostgreSQL database schema with zero new migrations.
+     - `evaluation/` package contains zero SQLAlchemy imports, zero direct DB connections, and zero storage vault access.
+     - Zero evaluation routes mounted on the public FastAPI app shell until Stage 25 API finalization.
+- **Rationale**: Realizes Phase 8 Section 18 and Phase 14 Checkpoint 12 architecture. Establishes the authoritative experimental gating authority that ensures no algorithmic changes, vector models, or prompt modifications can enter production if they compromise cultural accuracy, artisan consent, or learner safety.
+- **Alternatives Considered**: In-process synchronous evaluation only (rejected: large benchmark suites require distributed Celery execution); single aggregate score ranking (rejected: obscures critical safety and governance regressions beneath retrieval utility gains); loose gating without fail-closed rejection on NaN/Inf or empty runs (rejected: risks unvetted model promotion).
+- **Affected Subsystem**: `evaluation/benchmarks/*`, `evaluation/config/*`, `evaluation/reports/*`, `evaluation/runners/*`, `evaluation/compare.py`, `backend/app/workers/eval_tasks.py`, `backend/app/workers/__init__.py`, Stage 24 unit and compliance tests.
+- **Reversibility**: Moderate; thresholds and benchmark datasets can be extended without altering schema or core business logic.
+- **Limitations**:
+  - Offline and deterministic evaluation focus: Evaluators evaluate pre-computed candidate responses and retrieval logs or custom deterministic candidate retrieval callbacks. Mock and synthetic generation paths in offline test suites provide contract and boundary verification; live production LLM/VLM generation inference benchmarks depend on configured external inference endpoints and are not represented as live production model runs.
+  - Live service dependencies: 48 integration tests in the full backend suite are intentionally skipped in local/CI runs because they require live PostgreSQL, Redis, or MinIO services. Skipped integration tests are not claimed to have passed live service checks.
+  - Report persistence: Evaluation run reports are persisted to the configured local storage directory (`EVAL_REPORTS_DIR`); distributed object storage replication and hot database indexing for evaluation reports are externalized.
+- **Verification Results**:
+  - Full Backend Test Suite: 573 passed, 48 skipped (requiring live PostgreSQL, Redis, or MinIO), 0 failed, 2 warnings in 519.90s.
+  - Stage 24 Focused Tests: Golden benchmark schemas, anti-leakage grouping, consent compliance, config validation, deterministic metrics, modular evaluators, system benchmark runner, dual-report storage, promotion gating hierarchy, Celery task queue routing, input sanitization, and boundary compliance.
+  - Compliance Suite: 160/160 passed across Stages 08–24 boundary invariants, 22-table schema invariant, service whitelists, worker whitelists, and route restrictions.
+  - Code Quality: Ruff linter clean, Ruff format clean (176 source files), Mypy static typing clean (0 errors across 174 source files), frontend TypeScript type-check clean (`tsc --noEmit`), `git diff --check` clean.
+- **Status**: COMPLETE / LOCKED

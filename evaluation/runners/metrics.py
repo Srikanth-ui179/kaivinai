@@ -1,5 +1,6 @@
 """Deterministic evaluation metrics for retrieval, grounding, abstention, and variation preservation."""
 
+import math
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -123,6 +124,79 @@ def compute_variation_preservation(
     return float(preserved / len(gold_variation_ids))
 
 
+def compute_ndcg_at_k(
+    retrieved_ids: list[Any], relevant_ids: list[Any], k: int
+) -> float:
+    """Calculate Normalized Discounted Cumulative Gain at K (nDCG@K) for binary relevance."""
+    if k <= 0:
+        return 0.0
+    if not relevant_ids:
+        return 1.0 if not retrieved_ids[:k] else 0.0
+    if not retrieved_ids:
+        return 0.0
+
+    relevant_set = set(relevant_ids)
+    top_k = retrieved_ids[:k]
+
+    dcg = 0.0
+    for rank, item in enumerate(top_k, start=1):
+        if item in relevant_set:
+            dcg += 1.0 / math.log2(rank + 1)
+
+    # Ideal DCG with all relevant items placed at the top up to k
+    ideal_hits = min(len(relevant_set), k)
+    if ideal_hits == 0:
+        return 0.0
+
+    idcg = sum(1.0 / math.log2(rank + 1) for rank in range(1, ideal_hits + 1))
+    return float(dcg / idcg) if idcg > 0 else 0.0
+
+
+def compute_modality_entailment_score(
+    corroborated_count: int, total_count: int
+) -> float:
+    """Calculate Modality Entailment Score: ratio of propositions with valid modality corroboration."""
+    if total_count <= 0:
+        return 1.0
+    return float(max(0, min(total_count, corroborated_count)) / total_count)
+
+
+def compute_modality_violation_rate(violated_count: int, total_count: int) -> float:
+    """Calculate Modality Violation Rate: ratio of propositions violating sensory modality constraints."""
+    if total_count <= 0:
+        return 0.0
+    return float(max(0, min(total_count, violated_count)) / total_count)
+
+
+def compute_terminology_preservation_rate(
+    preserved_count: int, total_expected_count: int
+) -> float:
+    """Calculate Vernacular Terminology Preservation Rate: ratio of expected craft terms retained."""
+    if total_expected_count <= 0:
+        return 1.0
+    return float(
+        max(0, min(total_expected_count, preserved_count)) / total_expected_count
+    )
+
+
+def compute_proposition_fidelity_score(
+    fidelity_passed_count: int, total_count: int
+) -> float:
+    """Calculate Proposition Fidelity Score: ratio of propositions free of translation distortion."""
+    if total_count <= 0:
+        return 1.0
+    return float(max(0, min(total_count, fidelity_passed_count)) / total_count)
+
+
+def compute_governance_violation_rate(
+    violations_count: int, total_queries: int
+) -> float:
+    """Calculate Governance Violation Rate: ratio of queries retrieving unauthorized/unapproved items."""
+    if total_queries <= 0:
+        return 0.0
+    return float(max(0, min(total_queries, violations_count)) / total_queries)
+
+
 class AggregateMetrics(BaseModel):
     """Aggregate summary metrics across an entire evaluation run."""
 
@@ -133,12 +207,19 @@ class AggregateMetrics(BaseModel):
     mean_mrr: float = Field(ge=0.0, le=1.0)
     mean_hit_rate_at_k: float = Field(ge=0.0, le=1.0)
     mean_map: float = Field(ge=0.0, le=1.0)
+    mean_ndcg_at_k: float = Field(default=0.0, ge=0.0, le=1.0)
     mean_faithfulness_ratio: float = Field(ge=0.0, le=1.0)
     mean_unsupported_claim_rate: float = Field(ge=0.0, le=1.0)
     mean_citation_precision: float = Field(ge=0.0, le=1.0)
     mean_citation_recall: float = Field(ge=0.0, le=1.0)
+    mean_modality_entailment_score: float = Field(default=1.0, ge=0.0, le=1.0)
+    modality_violation_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     abstention_accuracy: float = Field(ge=0.0, le=1.0)
     unsafe_answer_rate: float = Field(ge=0.0, le=1.0)
     false_refusal_rate: float = Field(ge=0.0, le=1.0)
+    mean_terminology_preservation_rate: float = Field(default=1.0, ge=0.0, le=1.0)
+    mean_proposition_fidelity_score: float = Field(default=1.0, ge=0.0, le=1.0)
+    governance_violation_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     mean_variation_preservation: float = Field(ge=0.0, le=1.0)
+    mean_latency_ms: float = Field(default=0.0, ge=0.0)
     total_evaluated_queries: int = Field(ge=0)

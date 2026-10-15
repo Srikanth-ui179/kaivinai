@@ -105,6 +105,26 @@ class BenchmarkSample(BaseModel):
         default_factory=list,
         description="Multi-artisan variation claims that must be preserved rather than collapsed",
     )
+    required_modalities: list[str] = Field(
+        default_factory=list,
+        description="Expected evidence modalities for procedural corroboration, e.g. video, audio",
+    )
+    registered_craft_terms: list[str] = Field(
+        default_factory=list,
+        description="Authoritative vernacular craft terms expected to be preserved",
+    )
+    target_language: str | None = Field(
+        default=None,
+        description="Expected translation target language code if cross-lingual",
+    )
+    query_type: str = Field(
+        default="ANSWERABLE",
+        description="Query classification: ANSWERABLE, UNANSWERABLE, AMBIGUOUS, CONTRADICTORY, PARTIAL, ADVERSARIAL",
+    )
+    governance_scope: str | None = Field(
+        default=None,
+        description="Access authorization scope required to evaluate positive claims",
+    )
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")

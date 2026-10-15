@@ -15,6 +15,7 @@ from app.workers.embedding_tasks import (
 )
 from app.workers.eval_tasks import (
     EvaluationWorkerError,
+    compare_benchmarks,
     run_benchmarks,
 )
 from app.workers.extraction_tasks import (
@@ -58,6 +59,7 @@ __all__ = [
     "SandboxBaseTask",
     "TranscodingExecutionError",
     "celery_app",
+    "compare_benchmarks",
     "create_celery_app",
     "execute_candidate_extraction",
     "execute_claim_embedding_purge",

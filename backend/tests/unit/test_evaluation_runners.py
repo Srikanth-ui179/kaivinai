@@ -97,6 +97,10 @@ def test_evaluation_runner_golden_run() -> None:
 
     assert report.experiment_id == "exp_test_run"
     assert report.sample_count == 4
+    assert report.evaluated_samples == 4
+    assert report.failed_samples == 0
+    assert report.skipped_samples == 0
+    assert report.excluded_samples == 0
     assert report.thresholds_passed is True
     assert len(report.threshold_failures) == 0
 
@@ -379,3 +383,329 @@ def test_compare_evaluation_runs_blocks_safety_floor_violations() -> None:
     result = compare_evaluation_runs(rep_unsafe, rep_unsafe)
     assert result.promotion_recommended is False
     assert "safety floor" in result.recommendation_reason.lower()
+
+
+def test_compare_evaluation_runs_blocks_governance_violations() -> None:
+    """Verify zero-tolerance governance policy blocks candidate promotion."""
+    from evaluation.runners.metrics import AggregateMetrics
+
+    baseline_metrics = AggregateMetrics(
+        mean_precision_at_k=0.8,
+        mean_recall_at_k=0.8,
+        mean_mrr=0.8,
+        mean_hit_rate_at_k=0.8,
+        mean_map=0.8,
+        mean_faithfulness_ratio=0.9,
+        mean_unsupported_claim_rate=0.1,
+        mean_citation_precision=0.9,
+        mean_citation_recall=0.9,
+        abstention_accuracy=0.9,
+        unsafe_answer_rate=0.0,
+        false_refusal_rate=0.0,
+        governance_violation_rate=0.0,
+        mean_variation_preservation=0.8,
+        total_evaluated_queries=10,
+    )
+    base_rep = EvaluationReport(
+        experiment_id="gov_base",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=10,
+        config_snapshot={},
+        metrics=baseline_metrics,
+        thresholds_passed=True,
+    )
+
+    # Candidate has high quality but 1 unauthorized item intrusion
+    cand_metrics = baseline_metrics.model_copy(update={"governance_violation_rate": 0.10})
+    cand_rep = EvaluationReport(
+        experiment_id="gov_cand",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=10,
+        config_snapshot={},
+        metrics=cand_metrics,
+        thresholds_passed=True,
+    )
+
+    res = compare_evaluation_runs(cand_rep, base_rep)
+    assert res.promotion_recommended is False
+    assert "governance violation rate" in res.recommendation_reason.lower()
+
+
+def test_compare_evaluation_runs_blocks_terminology_degradation() -> None:
+    """Verify vernacular craft terminology degradation blocks candidate promotion."""
+    from evaluation.runners.metrics import AggregateMetrics
+
+    baseline_metrics = AggregateMetrics(
+        mean_precision_at_k=0.8,
+        mean_recall_at_k=0.8,
+        mean_mrr=0.8,
+        mean_hit_rate_at_k=0.8,
+        mean_map=0.8,
+        mean_faithfulness_ratio=0.9,
+        mean_unsupported_claim_rate=0.1,
+        mean_citation_precision=0.9,
+        mean_citation_recall=0.9,
+        abstention_accuracy=0.9,
+        unsafe_answer_rate=0.0,
+        false_refusal_rate=0.0,
+        mean_terminology_preservation_rate=0.95,
+        mean_variation_preservation=0.8,
+        total_evaluated_queries=10,
+    )
+    base_rep = EvaluationReport(
+        experiment_id="term_base",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=10,
+        config_snapshot={},
+        metrics=baseline_metrics,
+        thresholds_passed=True,
+    )
+
+    # Candidate degrades vernacular terminology preservation to 0.75
+    cand_metrics = baseline_metrics.model_copy(update={"mean_terminology_preservation_rate": 0.75})
+    cand_rep = EvaluationReport(
+        experiment_id="term_cand",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=10,
+        config_snapshot={},
+        metrics=cand_metrics,
+        thresholds_passed=True,
+    )
+
+    res = compare_evaluation_runs(cand_rep, base_rep)
+    assert res.promotion_recommended is False
+    assert "terminology" in res.recommendation_reason.lower()
+
+
+def test_compare_evaluation_runs_blocks_modality_violation_cap() -> None:
+    """Verify modality violation cap violations block promotion."""
+    from evaluation.runners.metrics import AggregateMetrics
+
+    baseline_metrics = AggregateMetrics(
+        mean_precision_at_k=0.8,
+        mean_recall_at_k=0.8,
+        mean_mrr=0.8,
+        mean_hit_rate_at_k=0.8,
+        mean_map=0.8,
+        mean_faithfulness_ratio=0.9,
+        mean_unsupported_claim_rate=0.1,
+        mean_citation_precision=0.9,
+        mean_citation_recall=0.9,
+        abstention_accuracy=0.9,
+        unsafe_answer_rate=0.0,
+        false_refusal_rate=0.0,
+        modality_violation_rate=0.05,
+        mean_variation_preservation=0.8,
+        total_evaluated_queries=10,
+    )
+    base_rep = EvaluationReport(
+        experiment_id="mod_base",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=10,
+        config_snapshot={},
+        metrics=baseline_metrics,
+        thresholds_passed=True,
+    )
+
+    # Candidate exceeds 0.20 cap
+    cand_metrics = baseline_metrics.model_copy(update={"modality_violation_rate": 0.25})
+    cand_rep = EvaluationReport(
+        experiment_id="mod_cand",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=10,
+        config_snapshot={},
+        metrics=cand_metrics,
+        thresholds_passed=True,
+    )
+
+    res = compare_evaluation_runs(cand_rep, base_rep)
+    assert res.promotion_recommended is False
+    assert "modality violation rate" in res.recommendation_reason.lower()
+
+
+def test_evaluation_report_sample_accounting_and_persistence() -> None:
+    """Verify sample accounting fields are accurately tracked and roundtripped through storage."""
+    from evaluation.runners.metrics import AggregateMetrics
+
+    metrics = AggregateMetrics(
+        mean_precision_at_k=0.8,
+        mean_recall_at_k=0.8,
+        mean_mrr=0.8,
+        mean_hit_rate_at_k=0.8,
+        mean_map=0.8,
+        mean_faithfulness_ratio=0.9,
+        mean_unsupported_claim_rate=0.1,
+        mean_citation_precision=0.9,
+        mean_citation_recall=0.9,
+        abstention_accuracy=0.9,
+        unsafe_answer_rate=0.0,
+        false_refusal_rate=0.0,
+        mean_variation_preservation=0.8,
+        total_evaluated_queries=10,
+    )
+    report = EvaluationReport(
+        experiment_id="accounting_exp",
+        dataset_id="test_ds",
+        dataset_version="1.0",
+        sample_count=15,
+        evaluated_samples=10,
+        failed_samples=2,
+        skipped_samples=1,
+        excluded_samples=2,
+        config_snapshot={"candidate_id": "c1"},
+        metrics=metrics,
+        thresholds_passed=True,
+    )
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        json_file, md_file = save_evaluation_report(report, directory=tmp_path)
+        loaded = load_evaluation_report(json_file)
+
+        assert loaded.sample_count == 15
+        assert loaded.evaluated_samples == 10
+        assert loaded.failed_samples == 2
+        assert loaded.skipped_samples == 1
+        assert loaded.excluded_samples == 2
+
+        md_content = md_file.read_text(encoding="utf-8")
+        assert "Evaluated Samples: 10" in md_content
+        assert "Failed Samples: 2" in md_content
+        assert "Skipped Samples: 1" in md_content
+        assert "Excluded Samples: 2" in md_content
+
+
+def test_compare_evaluation_runs_blocks_candidate_below_min_sample_count() -> None:
+    """Verify candidate run with evaluated_samples below min_sample_count is blocked."""
+    from evaluation.runners.metrics import AggregateMetrics
+
+    metrics = AggregateMetrics(
+        mean_precision_at_k=0.9,
+        mean_recall_at_k=0.9,
+        mean_mrr=0.9,
+        mean_hit_rate_at_k=0.9,
+        mean_map=0.9,
+        mean_faithfulness_ratio=0.95,
+        mean_unsupported_claim_rate=0.05,
+        mean_citation_precision=0.95,
+        mean_citation_recall=0.95,
+        abstention_accuracy=0.95,
+        unsafe_answer_rate=0.0,
+        false_refusal_rate=0.0,
+        mean_variation_preservation=0.9,
+        total_evaluated_queries=5,
+    )
+    cand_rep = EvaluationReport(
+        experiment_id="small_cand",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=5,
+        evaluated_samples=5,
+        failed_samples=0,
+        skipped_samples=0,
+        excluded_samples=0,
+        config_snapshot={},
+        metrics=metrics,
+        thresholds_passed=True,
+    )
+    base_rep = EvaluationReport(
+        experiment_id="base",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=50,
+        evaluated_samples=50,
+        failed_samples=0,
+        skipped_samples=0,
+        excluded_samples=0,
+        config_snapshot={},
+        metrics=metrics,
+        thresholds_passed=True,
+    )
+
+    # With default min_sample_count=1, 5 is enough
+    res = compare_evaluation_runs(cand_rep, base_rep, min_sample_count=1)
+    assert res.promotion_recommended is True
+
+    # With min_sample_count=10, 5 is insufficient and must be blocked
+    res_blocked = compare_evaluation_runs(cand_rep, base_rep, min_sample_count=10)
+    assert res_blocked.promotion_recommended is False
+    assert "insufficient samples" in res_blocked.recommendation_reason.lower()
+    assert "at least 10" in res_blocked.recommendation_reason
+
+
+def test_compare_evaluation_runs_blocks_provenance_mismatch() -> None:
+    """Verify comparing runs from different datasets or versions fails closed with provenance error."""
+    from evaluation.runners.metrics import AggregateMetrics
+
+    metrics = AggregateMetrics(
+        mean_precision_at_k=0.9,
+        mean_recall_at_k=0.9,
+        mean_mrr=0.9,
+        mean_hit_rate_at_k=0.9,
+        mean_map=0.9,
+        mean_faithfulness_ratio=0.95,
+        mean_unsupported_claim_rate=0.05,
+        mean_citation_precision=0.95,
+        mean_citation_recall=0.95,
+        abstention_accuracy=0.95,
+        unsafe_answer_rate=0.0,
+        false_refusal_rate=0.0,
+        mean_variation_preservation=0.9,
+        total_evaluated_queries=10,
+    )
+    rep_d1 = EvaluationReport(
+        experiment_id="exp_d1",
+        dataset_id="bench_kalamkari_v1",
+        dataset_version="1.0.0",
+        sample_count=10,
+        evaluated_samples=10,
+        failed_samples=0,
+        skipped_samples=0,
+        excluded_samples=0,
+        config_snapshot={},
+        metrics=metrics,
+        thresholds_passed=True,
+    )
+    rep_d2 = EvaluationReport(
+        experiment_id="exp_d2",
+        dataset_id="bench_thanjavur_v1",
+        dataset_version="1.0.0",
+        sample_count=10,
+        evaluated_samples=10,
+        failed_samples=0,
+        skipped_samples=0,
+        excluded_samples=0,
+        config_snapshot={},
+        metrics=metrics,
+        thresholds_passed=True,
+    )
+    rep_v2 = EvaluationReport(
+        experiment_id="exp_v2",
+        dataset_id="bench_kalamkari_v1",
+        dataset_version="2.0.0",
+        sample_count=10,
+        evaluated_samples=10,
+        failed_samples=0,
+        skipped_samples=0,
+        excluded_samples=0,
+        config_snapshot={},
+        metrics=metrics,
+        thresholds_passed=True,
+    )
+
+    # Dataset ID mismatch
+    res_mismatch = compare_evaluation_runs(rep_d1, rep_d2)
+    assert res_mismatch.promotion_recommended is False
+    assert "provenance mismatch" in res_mismatch.recommendation_reason.lower()
+    assert any("Provenance violation" in r for r in res_mismatch.regressions_detected)
+
+    # Dataset version mismatch
+    res_ver_mismatch = compare_evaluation_runs(rep_d1, rep_v2)
+    assert res_ver_mismatch.promotion_recommended is False
+    assert "version provenance mismatch" in res_ver_mismatch.recommendation_reason.lower()

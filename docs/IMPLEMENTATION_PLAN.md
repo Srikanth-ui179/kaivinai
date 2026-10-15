@@ -225,7 +225,7 @@ STAGE 20: Phase 5 Hybrid Retrieval Engine (Lexical + Vector with Promoted Fusion
 STAGE 21: RetrievedEvidenceBundle Assembly & Candidate Bounding Firewall [COMPLETE/LOCKED]
 STAGE 22: Phase 6 Grounded Generation Firewall & Modality Entailment Validator (Incremental API) [COMPLETE/LOCKED]
 STAGE 23: Phase 7 Multilingual Engine & Vernacular Glossary Primary Store (Language-Neutral Transliteration) [COMPLETE/LOCKED]
-STAGE 24: Phase 8 Full Evaluation Harness, System Benchmark Runners & Promotion Gating
+STAGE 24: Phase 8 Full Evaluation Harness, System Benchmark Runners & Promotion Gating [COMPLETE/LOCKED]
 STAGE 25: Phase 10 External Typed API Finalization, Consistency Audit & Contract Tests (/v1/*)
 STAGE 26: Next.js Presentation Application Shell & Typed API Client Boundary (Untrusted Client)
 STAGE 27: Learner & Artisan Presentation Experiences (Search, Player, Grounded Q&A, Studio UI, Accessibility)
@@ -649,6 +649,16 @@ The complete Phase 8 evaluation harness builds upon the early evaluation foundat
   - `AbstentionEvaluator`: Abstention accuracy on unanswerable/out-of-domain probe queries.
   - `MultilingualEvaluator`: Vernacular terminology preservation rate across translations and transliterations.
 - **Promotion Gating**: Automated benchmark runner compares candidate retrieval/model configurations against baseline thresholds; experimental strategies must demonstrate empirical superiority before promotion.
+- **Stage 24 Implementation Realization [COMPLETE/LOCKED]**:
+  - Full Phase 8 evaluation harness realized in `evaluation/`:
+    - `SystemBenchmarkRunner` in `evaluation/runners/system_runner.py`: orchestrates benchmark loading, anti-leakage split integrity verification, authoritative consent compliance preflight via `verify_dataset_consent_compliance`, offline golden evaluations, custom retrieval callback evaluation, and multi-dataset suite execution emitting dual reports.
+    - Multi-tradition golden benchmark fixtures suite in `evaluation/benchmarks/fixtures/`: includes `thanjavur_craft_benchmark_v1.jsonl` (Thanjavur dolls, Swamimalai bronze, wood carving) and `kalamkari_craft_benchmark_v1.jsonl` (mordants, fermented Kasim ink, bamboo kalam, anti-leakage grouping, multi-artisan variation, adversarial out-of-domain probes, and required modalities).
+    - Modular domain evaluators in `evaluation/runners/evaluators.py`: `RetrievalEvaluator` (precision@K, recall@K, MRR, hit rate, MAP, nDCG, governance violations), `GroundingEvaluator` (faithfulness ratio, unsupported claim rate, citation precision & recall, modality entailment score, modality violation rate), `AbstentionEvaluator` (abstention accuracy, unsafe answer rate, false refusal rate), and `MultilingualEvaluator` (vernacular craft terminology preservation, cross-lingual proposition translation fidelity).
+    - Promotion gating engine in `evaluation/compare.py`: `compare_evaluation_runs` enforces strict Phase 8 hierarchy, fail-closed handling on zero/insufficient samples, non-finite values (NaN/Inf), dataset provenance mismatches, Tier 1 mandatory safety floors, zero tolerance for governance violations, and threshold gating.
+    - Asynchronous Celery evaluation tasks in `backend/app/workers/eval_tasks.py`: `run_benchmarks` and `compare_benchmarks` routed strictly to `QUEUE_EVAL_OFFLINE` (`eval_offline`) with sandbox payload sanitization.
+    - Dual report storage in `evaluation/reports/storage.py`: persists structured JSON and human-readable Markdown reports with query-level telemetry and provenance.
+    - Architectural boundary preservation: preserves the 22-table database schema with zero new migrations; `evaluation/` contains zero SQLAlchemy imports; zero evaluation routes mounted on the public FastAPI app shell until Stage 25 API finalization.
+
 
 ---
 
@@ -993,8 +1003,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │ **23**│ Multilingual Engine & Glossary│ `services/terms_*.py`│ Tamil script, glosses,  │
 │       │ (Language-Neutral Translit.)  │ (Incremental API)    │ and aliases preserved.  │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **24**│ Full Evaluation Harness       │ `evaluation/`        │ Benchmark suite runs and│
-│       │ (Promotion Gating Authority)  │                      │ gates promotions.       │
+│ **24**│ Full Evaluation Harness       │ `evaluation/`        │ [COMPLETE/LOCKED]       │
+│       │ (Promotion Gating Authority)  │                      │ Benchmark suite runs and│
+│       │                               │                      │ gates promotions.       │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **25**│ Phase 10 API Finalization &   │ `api/v1/*` master    │ Contract tests pass for │
 │       │ Consistency Audit             │ audit suite          │ all external endpoints. │

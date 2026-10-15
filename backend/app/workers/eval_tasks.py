@@ -140,6 +140,52 @@ def run_benchmarks(
         "thresholds_passed": report.thresholds_passed,
         "threshold_failures": report.threshold_failures,
         "metrics": report.metrics.model_dump(),
+        "error_classifications": report.error_classifications,
+        "system_provenance": report.system_provenance,
         "report_json_path": str(json_path),
         "report_md_path": str(md_path),
     }
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    bind=True,
+    base=SandboxBaseTask,
+    name="app.workers.eval_tasks.compare_benchmarks",
+    queue=QUEUE_EVAL_OFFLINE,
+)
+def compare_benchmarks(
+    self: SandboxBaseTask,
+    candidate_report_dict: dict[str, Any],
+    baseline_report_dict: dict[str, Any],
+    max_tolerated_regression: float = 0.02,
+    min_sample_count: int = 1,
+) -> dict[str, Any]:
+    """Execute asynchronous comparison and promotion gating between candidate and baseline reports."""
+    validate_safe_payload(candidate_report_dict)
+    validate_safe_payload(baseline_report_dict)
+
+    from evaluation.runners.evaluator import EvaluationReport
+
+    try:
+        candidate_report = EvaluationReport.model_validate(candidate_report_dict)
+        baseline_report = EvaluationReport.model_validate(baseline_report_dict)
+    except Exception as exc:
+        raise EvaluationWorkerError(f"Invalid evaluation report for comparison: {exc}") from exc
+
+    from evaluation.compare import compare_evaluation_runs
+
+    result = compare_evaluation_runs(
+        candidate=candidate_report,
+        baseline=baseline_report,
+        max_tolerated_regression=max_tolerated_regression,
+        min_sample_count=min_sample_count,
+    )
+
+    logger.info(
+        "Comparison completed: candidate=%s, baseline=%s, promotion_recommended=%s",
+        result.candidate_run_id,
+        result.baseline_run_id,
+        result.promotion_recommended,
+    )
+
+    return result.model_dump()

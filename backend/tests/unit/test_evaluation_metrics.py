@@ -100,3 +100,72 @@ def test_variation_preservation_score() -> None:
     assert compute_variation_preservation(["var_workshop_a"], gold_variants) == 0.5
     # Neither preserved
     assert compute_variation_preservation(["unrelated_claim"], gold_variants) == 0.0
+    # Empty gold variants -> 1.0 (no variations required)
+    assert compute_variation_preservation(["claim1"], []) == 1.0
+
+
+def test_ndcg_at_k_calculation() -> None:
+    """Verify Normalized Discounted Cumulative Gain at K (nDCG@K)."""
+    from evaluation.runners.metrics import compute_ndcg_at_k
+
+    # Perfect ranking: [c1, c2] where both are relevant
+    retrieved = ["c1", "c2", "c3"]
+    relevant = ["c1", "c2"]
+    assert compute_ndcg_at_k(retrieved, relevant, k=3) == 1.0
+
+    # Inverted ranking: [c3, c2, c1]
+    inverted = ["c3", "c2", "c1"]
+    ndcg_inv = compute_ndcg_at_k(inverted, relevant, k=3)
+    assert 0.68 < ndcg_inv < 0.71
+
+    # Edge cases
+    assert compute_ndcg_at_k([], ["c1"], k=5) == 0.0
+    assert compute_ndcg_at_k(["c1"], [], k=5) == 0.0
+    assert compute_ndcg_at_k([], [], k=5) == 1.0
+    assert compute_ndcg_at_k(["c1"], ["c1"], k=0) == 0.0
+
+
+def test_modality_entailment_and_violation_metrics() -> None:
+    """Verify modality entailment score and violation rate computations."""
+    from evaluation.runners.metrics import (
+        compute_modality_entailment_score,
+        compute_modality_violation_rate,
+    )
+
+    # 4 evaluated modalities: 3 corroborated, 1 violated
+    assert compute_modality_entailment_score(3, 4) == 0.75
+    assert compute_modality_violation_rate(1, 4) == 0.25
+
+    # 0 evaluations (no modality constraints) -> 1.0 score, 0.0 violations
+    assert compute_modality_entailment_score(0, 0) == 1.0
+    assert compute_modality_violation_rate(0, 0) == 0.0
+
+
+def test_terminology_preservation_and_proposition_fidelity() -> None:
+    """Verify vernacular terminology preservation rate and proposition fidelity score."""
+    from evaluation.runners.metrics import (
+        compute_proposition_fidelity_score,
+        compute_terminology_preservation_rate,
+    )
+
+    # Terminology preservation: 3 expected, 2 preserved
+    assert round(compute_terminology_preservation_rate(2, 3), 4) == round(2.0 / 3.0, 4)
+    # Zero expected terms -> 1.0
+    assert compute_terminology_preservation_rate(0, 0) == 1.0
+
+    # Proposition fidelity: 4 propositions, 3 pass without defects
+    assert compute_proposition_fidelity_score(3, 4) == 0.75
+    # Zero propositions -> 1.0
+    assert compute_proposition_fidelity_score(0, 0) == 1.0
+
+
+def test_governance_violation_rate() -> None:
+    """Verify governance violation rate calculation."""
+    from evaluation.runners.metrics import compute_governance_violation_rate
+
+    # 10 queries, 1 violation
+    assert compute_governance_violation_rate(1, 10) == 0.10
+    # 10 queries, 0 violations
+    assert compute_governance_violation_rate(0, 10) == 0.0
+    # 0 queries
+    assert compute_governance_violation_rate(0, 0) == 0.0

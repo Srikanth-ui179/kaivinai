@@ -91,6 +91,24 @@ def load_benchmark_from_jsonl(file_path: Path | str) -> BenchmarkDataset:
     )
 
 
+DEFAULT_FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
+
+
+def load_benchmark_suite(
+    directory_path: Path | str | None = None,
+) -> list[BenchmarkDataset]:
+    """Load all golden benchmark datasets from the specified directory."""
+    dir_path = Path(directory_path) if directory_path else DEFAULT_FIXTURES_DIR
+    if not dir_path.is_dir():
+        raise BenchmarkFormatError(
+            f"Benchmark fixtures directory not found: {dir_path}"
+        )
+    datasets: list[BenchmarkDataset] = []
+    for file_path in sorted(dir_path.glob("*.jsonl")):
+        datasets.append(load_benchmark_from_jsonl(file_path))
+    return datasets
+
+
 def save_benchmark_to_jsonl(dataset: BenchmarkDataset, file_path: Path | str) -> None:
     """Persist a benchmark dataset bundle into standard JSONL format."""
     path = Path(file_path)

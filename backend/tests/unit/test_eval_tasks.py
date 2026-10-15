@@ -75,3 +75,66 @@ def test_run_benchmarks_missing_benchmark_error() -> None:
 
     with pytest.raises(EvaluationWorkerError, match="not found"):
         run_benchmarks.apply(args=[config.model_dump(mode="json"), "nonexistent/bench.jsonl"]).get()
+
+
+def test_compare_benchmarks_task_queue_routing() -> None:
+    """Verify compare_benchmarks task is mapped to QUEUE_EVAL_OFFLINE."""
+
+    app = create_celery_app()
+    router = app.amqp.router
+    route = router.route(options={}, name="app.workers.eval_tasks.compare_benchmarks")
+    queue_name = route["queue"].name if hasattr(route["queue"], "name") else str(route["queue"])
+    assert queue_name == QUEUE_EVAL_OFFLINE
+
+
+def test_compare_benchmarks_task_eager_execution() -> None:
+    """Verify compare_benchmarks executes in Celery eager mode returning ComparisonResult dict."""
+    create_celery_app(task_always_eager=True)
+    from evaluation.runners.evaluator import EvaluationReport
+    from evaluation.runners.metrics import AggregateMetrics
+
+    from app.workers.eval_tasks import compare_benchmarks
+
+    metrics = AggregateMetrics(
+        mean_precision_at_k=0.8,
+        mean_recall_at_k=0.8,
+        mean_mrr=0.8,
+        mean_hit_rate_at_k=0.8,
+        mean_map=0.8,
+        mean_faithfulness_ratio=0.9,
+        mean_unsupported_claim_rate=0.1,
+        mean_citation_precision=0.9,
+        mean_citation_recall=0.9,
+        abstention_accuracy=0.9,
+        unsafe_answer_rate=0.0,
+        false_refusal_rate=0.0,
+        mean_variation_preservation=0.8,
+        total_evaluated_queries=5,
+    )
+    rep = EvaluationReport(
+        experiment_id="exp_cmp",
+        dataset_id="d1",
+        dataset_version="1.0",
+        sample_count=5,
+        config_snapshot={},
+        metrics=metrics,
+        thresholds_passed=True,
+    )
+
+    res = compare_benchmarks.apply(
+        args=[rep.model_dump(mode="json"), rep.model_dump(mode="json")]
+    ).get()
+
+    assert res["candidate_run_id"] == rep.run_id
+    assert res["promotion_recommended"] is True
+    assert "Matches baseline quality" in res["recommendation_reason"]
+
+
+def test_compare_benchmarks_rejects_unsafe_payload() -> None:
+    """Verify compare_benchmarks rejects payloads with credentials or raw bytes."""
+    create_celery_app(task_always_eager=True)
+    from app.workers.eval_tasks import compare_benchmarks
+
+    unsafe_report = {"run_id": "test", "token": "secret_credentials"}
+    with pytest.raises(ValueError):
+        compare_benchmarks.apply(args=[unsafe_report, unsafe_report]).get()

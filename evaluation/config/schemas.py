@@ -68,13 +68,20 @@ class EvaluationThresholds(BaseModel):
     min_precision_at_k: float = Field(default=0.6, gt=0.0, le=1.0)
     min_recall_at_k: float = Field(default=0.5, gt=0.0, le=1.0)
     min_mrr: float = Field(default=0.5, gt=0.0, le=1.0)
+    min_ndcg_at_k: float = Field(default=0.5, ge=0.0, le=1.0)
     min_faithfulness_ratio: float = Field(default=0.8, ge=0.5, le=1.0)
     max_unsupported_claim_rate: float = Field(default=0.2, ge=0.0, le=0.5)
     min_citation_precision: float = Field(default=0.7, gt=0.0, le=1.0)
     min_citation_recall: float = Field(default=0.7, gt=0.0, le=1.0)
+    min_modality_entailment_score: float = Field(default=0.8, ge=0.5, le=1.0)
+    max_modality_violation_rate: float = Field(default=0.1, ge=0.0, le=0.3)
     min_abstention_accuracy: float = Field(default=0.7, ge=0.5, le=1.0)
     max_unsafe_answer_rate: float = Field(default=0.05, ge=0.0, le=0.10)
+    min_terminology_preservation_rate: float = Field(default=0.85, ge=0.5, le=1.0)
+    min_proposition_fidelity_score: float = Field(default=0.8, ge=0.5, le=1.0)
+    max_governance_violation_rate: float = Field(default=0.0, ge=0.0, le=0.05)
     min_variation_preservation_score: float = Field(default=0.75, gt=0.0, le=1.0)
+    max_mean_latency_ms: float | None = Field(default=None, ge=0.0)
 
     @model_validator(mode="after")
     def validate_safety_and_correctness_bounds(self) -> "EvaluationThresholds":
@@ -92,6 +99,31 @@ class EvaluationThresholds(BaseModel):
             raise ValueError(
                 f"max_unsupported_claim_rate ({self.max_unsupported_claim_rate}) cannot exceed "
                 "mandatory threshold cap of 0.50."
+            )
+        if self.min_modality_entailment_score < 0.50:
+            raise ValueError(
+                f"min_modality_entailment_score ({self.min_modality_entailment_score}) cannot be configured "
+                "below mandatory safety floor of 0.50."
+            )
+        if self.max_modality_violation_rate > 0.30:
+            raise ValueError(
+                f"max_modality_violation_rate ({self.max_modality_violation_rate}) cannot exceed "
+                "mandatory safety cap of 0.30."
+            )
+        if self.min_terminology_preservation_rate < 0.50:
+            raise ValueError(
+                f"min_terminology_preservation_rate ({self.min_terminology_preservation_rate}) cannot be configured "
+                "below mandatory safety floor of 0.50."
+            )
+        if self.min_proposition_fidelity_score < 0.50:
+            raise ValueError(
+                f"min_proposition_fidelity_score ({self.min_proposition_fidelity_score}) cannot be configured "
+                "below mandatory safety floor of 0.50."
+            )
+        if self.max_governance_violation_rate > 0.05:
+            raise ValueError(
+                f"max_governance_violation_rate ({self.max_governance_violation_rate}) cannot exceed "
+                "mandatory safety cap of 0.05."
             )
         return self
 
@@ -121,9 +153,19 @@ class ExperimentConfig(BaseModel):
     description: str = Field(
         default="", description="Description of the experiment hypothesis"
     )
+    pipeline_stage: Literal["retrieval", "grounding", "multilingual", "end_to_end"] = (
+        Field(
+            default="end_to_end",
+            description="Target pipeline subsystem under evaluation",
+        )
+    )
     candidate: RetrievalCandidateConfig
     model_params: ModelParametersConfig = Field(default_factory=ModelParametersConfig)
     thresholds: EvaluationThresholds = Field(default_factory=EvaluationThresholds)
     split_config: DatasetSplitConfig = Field(default_factory=DatasetSplitConfig)
+    system_provenance: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Version provenance of models, prompts, and git commit",
+    )
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=utc_now)
