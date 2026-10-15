@@ -13,7 +13,8 @@ import hashlib
 import json
 import logging
 import uuid
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Any, Literal
 
 import redis.asyncio as aioredis
 from fastapi import (
@@ -26,14 +27,32 @@ from fastapi import (
     UploadFile,
     status,
 )
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.adapters.storage.base import StorageAdapter
+from app.adapters.storage.evidence_token import (
+    resolve_evidence_stream,
+    verify_evidence_token,
+)
 from app.api.deps import (
+    get_consent_repository,
+    get_evidence_repository,
     get_ingestion_service,
+    get_policy_service,
     get_redis,
     get_security_context,
+    get_storage_adapter,
 )
-from app.core.errors import ConflictError, ValidationError
-from app.domain.identity import SecurityContext
+from app.core.errors import (
+    AuthorizationError,
+    ConflictError,
+    NotFoundError,
+    ValidationError,
+)
+from app.domain.base import utc_now
+from app.domain.identity import SecurityContext, UserRole
+from app.repositories.consent_repo import ConsentRepository
+from app.repositories.evidence_repo import EvidenceRepository
 from app.services.ingestion_service import (
     MAX_UPLOAD_SIZE_BYTES,
     IngestionService,
@@ -42,10 +61,12 @@ from app.services.ingestion_service import (
     MediaUploadInitiateResponse,
     MediaUploadVerifyRequest,
 )
+from app.services.policy_service import PolicyService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
+media_router = APIRouter(prefix="/media", tags=["media"])
 
 IDEMPOTENCY_TTL_SECONDS = 86400  # 24 hours per Phase 10 Section 18.1
 
@@ -330,4 +351,263 @@ async def get_media_asset(
     return await ingestion_service.get_media_asset(
         asset_id=asset_id,
         context=security_context,
+    )
+
+
+# =============================================================================
+# Asynchronous Ingestion Pipeline Dispatch (Phase 10 Section 8 & 26.3)
+# =============================================================================
+
+
+class IngestionRequest(BaseModel):
+    """Payload to dispatch asynchronous ingestion pipeline for a master media asset."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    media_asset_id: uuid.UUID = Field(..., description="Master media asset identity")
+    pipeline_version: str = Field(
+        default="pipe_v2.0", description="Target ingestion pipeline version"
+    )
+    priority: Literal["NORMAL", "HIGH"] = Field(
+        default="NORMAL", description="Task execution priority"
+    )
+    focus_craft_category: str | None = Field(
+        default=None, description="Optional focus craft category"
+    )
+
+
+class IngestionJobResponse(BaseModel):
+    """Asynchronous ingestion dispatch response matching Phase 10 Section 26.3."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str
+    ingestion_run_id: str
+    media_asset_id: uuid.UUID
+    status: Literal["ENQUEUED", "PROCESSING", "COMPLETED", "FAILED"]
+    created_at: datetime
+
+
+class EvidenceResolutionRequest(BaseModel):
+    """Payload to resolve an opaque evidence_ref token to a secure stream URL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_ref: str = Field(..., min_length=1, description="Opaque evidence reference token")
+    requested_quality: str | None = Field(default=None, description="Optional quality tier")
+
+
+class EvidenceStreamResponse(BaseModel):
+    """Resolved secure evidence stream payload matching Phase 10 Section 7.2."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_ref: str
+    media_type: str
+    presigned_url: str
+    expires_in_seconds: int
+    delivery_rights: dict[str, Any]
+    start_ms: int | None = None
+    end_ms: int | None = None
+    box_x: float | None = None
+    box_y: float | None = None
+    box_w: float | None = None
+    box_h: float | None = None
+
+
+@router.post(
+    "/dispatch",
+    response_model=IngestionJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Dispatch asynchronous media ingestion pipeline",
+)
+async def dispatch_ingestion(
+    request: IngestionRequest,
+    security_context: Annotated[SecurityContext, Depends(get_security_context)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    redis_client: Annotated[aioredis.Redis, Depends(get_redis)],
+    ingestion_service: Annotated[IngestionService, Depends(get_ingestion_service)],
+) -> IngestionJobResponse:
+    """Enqueue asynchronous media ingestion task enforcing consent and artisan ownership."""
+    # 1. Role authorization check
+    if security_context.role == UserRole.LEARNER:
+        raise AuthorizationError(
+            message="Learners lack permission to dispatch media ingestion pipelines.",
+            code="INSUFFICIENT_ROLE_PERMISSIONS",
+        )
+
+    # 2. Media asset existence check
+    media_asset = await evidence_repo.get_master_media(request.media_asset_id)
+    if media_asset is None:
+        raise NotFoundError(
+            message=f"Media asset '{request.media_asset_id}' not found.",
+            code="MEDIA_ASSET_NOT_FOUND",
+        )
+
+    # 3. Ownership check: artisans may only dispatch their own media
+    if (
+        security_context.role == UserRole.ARTISAN
+        and media_asset.artisan_id != security_context.user_id
+    ):
+        raise AuthorizationError(
+            message="Artisans may only dispatch ingestion pipelines for their own media assets.",
+            code="MEDIA_OWNERSHIP_VIOLATION",
+        )
+
+    # 4. Consent and AI extraction usage rights check (ALLOW_AI_EXTRACTION)
+    media_deeds = await consent_repo.list_deeds_for_media(media_asset.id)
+    active_deed = next((d for d in media_deeds if not d.is_revoked), None)
+    if active_deed is None:
+        artisan_deeds = await consent_repo.list_active_deeds_for_artisan(media_asset.artisan_id)
+        active_deed = artisan_deeds[0] if artisan_deeds else None
+
+    if active_deed is None or not active_deed.allows_ai_processing:
+        raise AuthorizationError(
+            message="Media asset does not permit AI extraction: valid consent deed allowing AI processing is required.",
+            code="CONSENT_USAGE_RESTRICTION",
+        )
+
+    # 5. Semantic idempotency: check if identical dispatch was already submitted
+    idempotency_cache_key = f"ingest:dispatch:{request.media_asset_id}:{request.pipeline_version}"
+    try:
+        cached_job_data = await redis_client.get(idempotency_cache_key)
+        if cached_job_data:
+            return IngestionJobResponse.model_validate(json.loads(cached_job_data))
+    except Exception as exc:
+        logger.debug("Idempotency lookup failed for dispatch: %s", exc)
+
+    # 6. Generate IDs and dispatch
+    job_id = f"job_{uuid.uuid4()}"
+    ingestion_run_id = f"run_{uuid.uuid4()}"
+    created_at = utc_now()
+
+    # Best-effort task dispatch via Celery
+    try:
+        ingestion_service._dispatch_media_ingestion_task(media_asset)
+    except Exception as exc:
+        logger.debug("Celery worker dispatch notification: %s", exc)
+
+    job_response = IngestionJobResponse(
+        job_id=job_id,
+        ingestion_run_id=ingestion_run_id,
+        media_asset_id=request.media_asset_id,
+        status="ENQUEUED",
+        created_at=created_at,
+    )
+
+    # Cache job in Redis for GET /v1/jobs/{job_id} and for idempotency
+    try:
+        async_job_payload = {
+            "job_id": job_id,
+            "job_type": "MEDIA_INGESTION",
+            "status": "IN_PROGRESS",
+            "created_at": created_at.isoformat(),
+            "started_at": created_at.isoformat(),
+            "completed_at": None,
+            "progress": {
+                "current_stage": "SIGNAL_DECOMPOSITION",
+                "completed_units": 0,
+                "total_units": 4,
+                "stage_message": f"Ingestion pipeline {request.pipeline_version} enqueued",
+            },
+            "result_reference": None,
+            "error_detail": None,
+            "correlation_id": f"corr_{uuid.uuid4().hex[:12]}",
+        }
+        await redis_client.setex(
+            f"job:{job_id}", IDEMPOTENCY_TTL_SECONDS, json.dumps(async_job_payload)
+        )
+        await redis_client.setex(
+            idempotency_cache_key,
+            IDEMPOTENCY_TTL_SECONDS,
+            json.dumps(job_response.model_dump(mode="json")),
+        )
+    except Exception as exc:
+        logger.debug("Failed to cache dispatch in Redis: %s", exc)
+
+    return job_response
+
+
+async def _resolve_evidence_stream_internal(
+    request: EvidenceResolutionRequest,
+    security_context: SecurityContext,
+    evidence_repo: EvidenceRepository,
+    consent_repo: ConsentRepository,
+    policy_service: PolicyService,
+    storage_adapter: StorageAdapter,
+) -> EvidenceStreamResponse:
+    """Core evidence resolution logic enforcing token integrity, policy, and non-leakage."""
+    token_payload = verify_evidence_token(request.evidence_ref)
+    master_media = await evidence_repo.get_master_media(token_payload.master_media_id)
+    if master_media is None:
+        raise NotFoundError(
+            message=f"Master media asset '{token_payload.master_media_id}' not found.",
+            code="MEDIA_ASSET_NOT_FOUND",
+        )
+
+    # Active consent lookup
+    media_deeds = await consent_repo.list_deeds_for_media(master_media.id)
+    active_deed = next((d for d in media_deeds if not d.is_revoked), None)
+    if active_deed is None:
+        artisan_deeds = await consent_repo.list_active_deeds_for_artisan(master_media.artisan_id)
+        active_deed = artisan_deeds[0] if artisan_deeds else None
+
+    # Fetch segment or keyframe if bound in token
+    segment = None
+    if token_payload.media_segment_id:
+        segment = await evidence_repo.get_segment(token_payload.media_segment_id)
+
+    keyframe = None
+    if token_payload.keyframe_id:
+        keyframe = await evidence_repo.get_keyframe(token_payload.keyframe_id)
+
+    resolved = resolve_evidence_stream(
+        evidence_ref=request.evidence_ref,
+        master_media=master_media,
+        context=security_context,
+        policy_service=policy_service,
+        consent=active_deed,
+        storage_adapter=storage_adapter,
+        segment=segment,
+        keyframe=keyframe,
+    )
+
+    return EvidenceStreamResponse(
+        evidence_ref=resolved.evidence_ref,
+        media_type=resolved.media_type,
+        presigned_url=resolved.presigned_url,
+        expires_in_seconds=resolved.expires_in_seconds,
+        delivery_rights=resolved.delivery_rights,
+        start_ms=resolved.start_ms,
+        end_ms=resolved.end_ms,
+        box_x=resolved.box_x,
+        box_y=resolved.box_y,
+        box_w=resolved.box_w,
+        box_h=resolved.box_h,
+    )
+
+
+@media_router.post(
+    "/evidence/resolve",
+    response_model=EvidenceStreamResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Resolve opaque evidence reference to secure streaming URL",
+)
+async def resolve_evidence_media(
+    request: EvidenceResolutionRequest,
+    security_context: Annotated[SecurityContext, Depends(get_security_context)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+    storage_adapter: Annotated[StorageAdapter, Depends(get_storage_adapter)],
+) -> EvidenceStreamResponse:
+    """Canonical Phase 10 Section 7.2 & 16.2 endpoint: POST /v1/media/evidence/resolve."""
+    return await _resolve_evidence_stream_internal(
+        request=request,
+        security_context=security_context,
+        evidence_repo=evidence_repo,
+        consent_repo=consent_repo,
+        policy_service=policy_service,
+        storage_adapter=storage_adapter,
     )

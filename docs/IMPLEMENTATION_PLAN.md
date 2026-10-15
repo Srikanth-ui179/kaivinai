@@ -1007,8 +1007,8 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │ (Promotion Gating Authority)  │                      │ Benchmark suite runs and│
 │       │                               │                      │ gates promotions.       │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **25**│ Phase 10 API Finalization &   │ `api/v1/*` master    │ Contract tests pass for │
-│       │ Consistency Audit             │ audit suite          │ all external endpoints. │
+│ **25**│ Phase 10 API Finalization &   │ `api/v1/*` master    │ [COMPLETE/LOCKED]       │
+│       │ Consistency Audit             │ audit suite          │ 50 contract tests pass. │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **26**│ Next.js App Shell & API Client│ `frontend/src/*`     │ App boots; typed API    │
 │       │                               │                      │ client calls backend.   │

@@ -524,3 +524,43 @@ class ClaimRepository:
             score = max(raw_score, 0.05)
             matches.append((_to_domain_claim(orm), score))
         return matches
+
+    async def list_approved_claims(
+        self,
+        tradition_id: uuid.UUID | None = None,
+        craft_category: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[KnowledgeClaim], int]:
+        """List canonical claims whose status is ARTISAN_APPROVED and version is current approved."""
+        base_query = (
+            select(KnowledgeClaimORM)
+            .join(ClaimVersionORM, ClaimVersionORM.claim_id == KnowledgeClaimORM.id)
+            .where(
+                KnowledgeClaimORM.status == ClaimStatus.ARTISAN_APPROVED.value,
+                ClaimVersionORM.is_current_approved_version == True,  # noqa: E712
+            )
+        )
+        count_query = (
+            select(func.count(KnowledgeClaimORM.id))
+            .join(ClaimVersionORM, ClaimVersionORM.claim_id == KnowledgeClaimORM.id)
+            .where(
+                KnowledgeClaimORM.status == ClaimStatus.ARTISAN_APPROVED.value,
+                ClaimVersionORM.is_current_approved_version == True,  # noqa: E712
+            )
+        )
+        if tradition_id is not None:
+            base_query = base_query.where(KnowledgeClaimORM.tradition_id == tradition_id)
+            count_query = count_query.where(KnowledgeClaimORM.tradition_id == tradition_id)
+
+        count_res = await self._session.execute(count_query)
+        total = count_res.scalar_one_or_none() or 0
+
+        stmt = (
+            base_query.order_by(KnowledgeClaimORM.created_at.desc(), KnowledgeClaimORM.id.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+        result = await self._session.execute(stmt)
+        claims = [_to_domain_claim(row) for row in result.scalars().all()]
+        return claims, total

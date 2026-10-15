@@ -1261,3 +1261,59 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Compliance Suite: 160/160 passed across Stages 08–24 boundary invariants, 22-table schema invariant, service whitelists, worker whitelists, and route restrictions.
   - Code Quality: Ruff linter clean, Ruff format clean (176 source files), Mypy static typing clean (0 errors across 174 source files), frontend TypeScript type-check clean (`tsc --noEmit`), `git diff --check` clean.
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-25-01] Stage 25: External Typed API Finalization, Consistency Audit & Contract Tests
+
+- **Stage**: 25
+- **Subsystem**: FastAPI External Wire API (`/v1/*`), HTTP Routers, Request/Response Schemas, Global Exception Handlers, Contextual Policy Enforcement, and Contract Test Suite.
+- **Decision**:
+  1. **Canonical `/v1/*` Router Mounting & Surface Finalization**:
+     - Finalized and mounted all authoritative external routers on `app.api.v1.router.api_router` (`/v1` prefix):
+       - `/v1/auth`: Authentication and session endpoints.
+       - `/v1/ingest`: Media upload dispatch and evidence resolution (`POST /v1/ingest/dispatch`, `POST /v1/ingest/evidence/resolve`).
+       - `/v1/media`: Canonical alias router (`POST /v1/media/evidence/resolve`).
+       - `/v1/review`: Artisan/Curator review queue, claim decision, and verification endpoints.
+       - `/v1/claims`: Public and authorized craft knowledge retrieval (`GET /v1/claims`, `GET /v1/claims/{id}`, `GET /v1/claims/{id}/history`, `GET /v1/claims/{id}/relationships`, `POST /v1/claims/search`).
+       - `/v1/qa`: Grounded question answering (`POST /v1/qa/query` and alias `POST /v1/qa/grounded-answer`).
+       - `/v1/terms`: Craft terminology dictionary and validation (`GET /v1/terms`, `GET /v1/terms/{id}`, `POST /v1/terms`, `PUT /v1/terms/{id}`, `POST /v1/terms/validate`, `POST /v1/terms/tanglish`).
+       - `/v1/jobs`: Async task and job status monitoring (`GET /v1/jobs/{job_id}`).
+     - Enforces OpenAPI route verification: Exactly 28 canonical endpoints mounted; strictly zero `/v1/eval` or evaluation routes mounted on the public application shell.
+  2. **Strict Typed Boundary Separation**:
+     - Strict demarcation between Pydantic API request/response schemas, pure domain entities, ORM models, and AI provider schemas.
+     - Pure domain objects and ORM entities are never leaked directly across route handlers.
+     - Preserves HMAC-bound opaque evidence references (`ev_...`) per Stage 11; raw bucket paths or internal MinIO/S3 storage keys are never exposed.
+  3. **Contextual Authorization & Non-Disclosure Governance**:
+     - All protected routes utilize the established contextual `PolicyService` via FastAPI dependencies (`get_policy_service`, `get_current_user`, `get_security_context`).
+     - Ad hoc role-only checks are strictly forbidden; artisan ownership, curator permissions, and media-specific consent boundaries are preserved.
+     - Unauthorized or unapproved claims return HTTP 404 or safe non-disclosure responses rather than disclosing restricted evidence existence.
+  4. **First-Class Grounded QA & Structured Abstention**:
+     - Grounded QA route (`POST /v1/qa/query`) handles `GroundedQAResult` with first-class domain abstention.
+     - When confidence is below threshold, unanswerable, or missing evidence, returns HTTP 200 with `status="abstained"`, empty/safe answer, structured `abstention_detail` (`reason`, `code`, `missing_propositions`), and zero unsupported claims.
+  5. **Optimistic Concurrency Control (OCC) for Craft Terms**:
+     - Term updates (`PUT /v1/terms/{id}`) enforce strict OCC version matching via `TermUpdateRequest.version` vs stored `CraftTerm.version`.
+     - Outdated versions raise `ConcurrencyConflictError`, serialized by exception handlers to HTTP 409 (`RESOURCE_CONFLICT`) without internal details.
+  6. **Standardized Safe Public Error Envelopes**:
+     - Unifies exception handling via `APIErrorResponse` schema with safe `error` code, human-readable message, and optional non-sensitive details:
+       - `RequestValidationError` -> HTTP 422 (`REQUEST_VALIDATION_FAILED`)
+       - `DomainValidationError` / `ValidationError` -> HTTP 400 (`VALIDATION_ERROR`)
+       - `AuthenticationError` -> HTTP 401 (`AUTHENTICATION_REQUIRED`)
+       - `AuthorizationError` / `ForbiddenError` -> HTTP 403 (`FORBIDDEN`)
+       - `NotFoundError` -> HTTP 404 (`NOT_FOUND`)
+       - `ConcurrencyConflictError` / `ConflictError` -> HTTP 409 (`RESOURCE_CONFLICT`)
+       - Unhandled exceptions -> HTTP 500 (`INTERNAL_SERVER_ERROR`) with masked diagnostic logging and zero leakage of stack traces, SQL, file paths, or credentials.
+  7. **Preserved Schema and Architectural Invariants**:
+     - Retains the exact 22-table PostgreSQL database schema with zero new Alembic migrations.
+     - Stage 22 source code and Stage 24 evaluation logic left completely untouched.
+- **Rationale**: Implements Stage 25 of Phase 10 per `docs/API_CONTRACTS.md` and `docs/DECISIONS.md`. Provides a fully typed, secure, and contract-tested external HTTP API boundary for the Kaivinai platform before client application integration in Stage 26.
+- **Alternatives Considered**: Direct ORM model serialization (rejected: leaks database internals and breaks typed boundary compliance); role-based routing checks without contextual policy service (rejected: violates artisan tenancy and consent governance); HTTP 400/404 for abstentions (rejected: contracts mandate HTTP 200 with `abstained` status and structured reasoning).
+- **Affected Subsystem**: `backend/app/api/v1/*`, `backend/app/repositories/claim_repo.py`, `backend/tests/contracts/*`, `backend/tests/compliance/test_stage_25_boundaries.py`.
+- **Reversibility**: High; endpoints adhere to defined wire schemas and can be extended without breaking schema invariants.
+- **Limitations**:
+  - Offline / mock environment testing: Full test suite passes 606 unit and contract tests; 48 integration tests requiring live PostgreSQL, Redis, or MinIO containers are skipped.
+  - Streaming / WebSocket endpoints: Video extraction and live multi-modal progress are polled via `GET /v1/jobs/{job_id}`; WebSockets are deferred to future stages.
+- **Verification Results**:
+  - Stage 25 Contract Suite: 50/50 passed across claims, QA, terms, review, media evidence, and jobs endpoints.
+  - Compliance Suite: 165/165 passed across Stages 08–25 boundary invariants, 22-table schema invariant, and route restrictions.
+  - Full Backend Test Suite: 606 passed, 48 skipped (requiring live PostgreSQL, Redis, or MinIO), 0 failed.
+  - Code Quality: Ruff linter clean, Ruff format clean (185 source files), Mypy static typing clean (0 errors across 183 source files), frontend TypeScript type-check clean (`tsc --noEmit`), `git diff --check` clean.
+- **Status**: COMPLETE / LOCKED

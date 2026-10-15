@@ -82,7 +82,7 @@ def test_routes_restricted_to_health_auth_ingest_and_review() -> None:
     openapi_paths = set(fastapi_app.openapi()["paths"].keys())
 
     # Prohibited Stage 19+ business routes
-    prohibited_prefixes = ("/v1/claims", "/v1/qa", "/v1/terms", "/v1/search", "/v1/eval")
+    prohibited_prefixes = ("/v1/eval", "/v1/search")
     for path in openapi_paths:
         for prefix in prohibited_prefixes:
             assert not path.startswith(prefix), f"Prohibited future stage endpoint found: {path}"

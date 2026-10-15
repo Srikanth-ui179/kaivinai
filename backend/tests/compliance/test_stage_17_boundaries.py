@@ -165,7 +165,7 @@ def test_routes_restricted_to_health_auth_ingest_and_review() -> None:
     assert expected_review_endpoints.issubset(openapi_paths)
 
     # Prohibited Stage 18+ business routes
-    prohibited_prefixes = ("/v1/claims", "/v1/qa", "/v1/terms")
+    prohibited_prefixes = ("/v1/eval",)
     for path in openapi_paths:
         for prefix in prohibited_prefixes:
             assert not path.startswith(prefix), f"Prohibited future stage endpoint found: {path}"
