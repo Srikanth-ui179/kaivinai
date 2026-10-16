@@ -50,20 +50,6 @@ jobs:
           --health-timeout 3s
           --health-retries 5
 
-      minio:
-        image: bitnami/minio:latest
-        env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin
-          MINIO_DEFAULT_BUCKETS: kaivinai-media
-        ports:
-          - 9000:9000
-        options: >-
-          --health-cmd "curl -f http://localhost:9000/minio/health/live"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 5
-
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/kaivinai_dev
       REDIS_URL: redis://localhost:6379/0
@@ -109,6 +95,22 @@ jobs:
       - name: Verify Alembic Baseline Migration
         run: |
           alembic upgrade head
+
+      - name: Start MinIO Object Storage
+        run: |
+          docker run -d --name minio -p 9000:9000 -p 9001:9001 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            cgr.dev/chainguard/minio:latest-dev@sha256:b963236e6821c93316e1ba210183d908fc10a3edd7e1818ae9156723417afb95 \
+            server /data --console-address ":9001"
+          for i in $(seq 1 30); do
+            if curl -s -f http://localhost:9000/minio/health/live; then
+              echo "MinIO is ready."
+              break
+            fi
+            echo "Waiting for MinIO..."
+            sleep 1
+          done
 
       - name: Initialize MinIO Bucket
         run: |
