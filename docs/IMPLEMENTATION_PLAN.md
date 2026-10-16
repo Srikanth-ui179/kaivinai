@@ -228,7 +228,7 @@ STAGE 23: Phase 7 Multilingual Engine & Vernacular Glossary Primary Store (Langu
 STAGE 24: Phase 8 Full Evaluation Harness, System Benchmark Runners & Promotion Gating [COMPLETE/LOCKED]
 STAGE 25: Phase 10 External Typed API Finalization, Consistency Audit & Contract Tests (/v1/*) [COMPLETE/LOCKED]
 STAGE 26: Next.js Presentation Application Shell & Typed API Client Boundary (Untrusted Client) [COMPLETE/LOCKED]
-STAGE 27: Learner & Artisan Presentation Experiences (Search, Player, Grounded Q&A, Studio UI, Accessibility)
+STAGE 27: Learner & Artisan Presentation Experiences (Search, Player, Grounded Q&A, Studio UI, Accessibility) [COMPLETE/LOCKED]
 STAGE 28: Dual-Stream Observability, Correlation IDs & Audit Log Streaming
 STAGE 29: End-to-End Vertical Slice Verification & Full CI Pipeline Hardening
 ```
@@ -1014,8 +1014,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │ (Untrusted Client Boundary)   │                      │ App boots; typed client │
 │       │                               │                      │ calls backend.          │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **27**│ Learner & Artisan UI          │ `frontend/src/app/`  │ Search, media playback, │
-│       │                               │                      │ studio, a11y verified.  │
+│ **27**│ Learner & Artisan UI          │ `frontend/src/app/`  │ [COMPLETE/LOCKED]       │
+│       │                               │                      │ Search, media, studio,  │
+│       │                               │                      │ a11y, 33 tests pass.    │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **28**│ Dual-Stream Observability     │ `core/logging.py`    │ Correlation IDs traced; │
 │       │                               │                      │ audit logs streamed.    │

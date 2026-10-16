@@ -1367,3 +1367,58 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Full Backend Test Suite: 614 passed, 48 skipped (requiring live PostgreSQL, Redis, or MinIO), 0 failed.
   - Code Hygiene: Ruff lint clean, Ruff format clean, Mypy static typing clean (0 errors across backend source), `git diff --check` clean.
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-27-01] Stage 27: Learner & Artisan Presentation Experiences (Search, Player, Grounded Q&A, Studio UI, Accessibility)
+
+- **Stage**: 27
+- **Subsystem**: Next.js Presentation Tier, Learner Exploration (`frontend/src/app/explore/page.tsx`), Evidence-Aware Media Player (`frontend/src/app/player/page.tsx`), Grounded Q&A Interface (`frontend/src/app/qa/page.tsx`), Artisan Studio (`frontend/src/app/studio/page.tsx`), Domain UI Primitives (`frontend/src/components/*`), Frontend Test Suite (`frontend/tests/stage27-experiences.test.ts`), and Architectural Boundary Compliance (`backend/tests/compliance/test_stage_27_boundaries.py`).
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**:
+  1. **Canonical Learner Exploration & Search (`/explore`)**:
+     - Connected directly to `apiClient.claims.search` and `apiClient.terms.listTerms`.
+     - Provides craft tradition filters (Sikalnayakanpet Kalamkari, Thanjavur Art), query language selectors (`ta`, `en`), and verified terminology glossary viewer.
+     - Implements readable `ClaimCard` presentation with vernacular Tamil assertion, English translation, provenance metadata, evidence anchor badges, and direct navigation links to Player and Q&A.
+     - Handles loading skeleton, empty archive, network error with correlation ID, and retry states.
+  2. **Evidence-Aware Media Player (`/player`)**:
+     - Resolves opaque evidence tokens (`ev_...`) strictly through `apiClient.media.resolveEvidence` without leaking raw S3 storage keys.
+     - Renders native `<video>`, `<audio>`, and `<img>` players with standard controls, current timecode display, duration, and timecode jump handlers.
+     - Renders synchronized transcript excerpt dock and spatial bounding box overlays (`box_x`, `box_y`, `box_w`, `box_h`) on video canvas when spatial anchor metadata is present.
+     - Handles invalid, unauthorized (403), or expired (404) evidence tokens with clear educational fallback notices.
+  3. **Grounded Q&A Interface (`/qa`)**:
+     - Executes evidence-grounded inquiry via `apiClient.qa.query` with language and tradition options.
+     - Strict epistemic grounding: renders introductory attribution ("Documented craft recordings show:"), proposition-level citations, and entailment status badges (`ENTAILED`, `NEUTRAL`, `CONTRADICTED`).
+     - Respectful first-class abstention rendering: displays authoritative "Archival Documentation Boundary" when `answer_status === "ABSTAINED"`, detailing that recordings do not contain verified artisan evidence, without hallucinating generic chatbot language.
+     - Surfaces multi-artisan variation summaries when documented in knowledge base.
+  4. **Artisan Contribution Studio (`/studio`)**:
+     - Mobile-first craft recording contribution workflow using `apiClient.ingest.directUpload` and `apiClient.ingest.dispatch`.
+     - Client-side validation enforcing 500MB file size limit and MIME restrictions (`video/mp4`, `video/webm`, `audio/wav`, `audio/mp4`, `image/jpeg`, `image/png`).
+     - Explicit consent deed declaration acknowledging craft recording archiving and AI extraction policies prior to submission.
+     - Dispatches asynchronous extraction pipelines and polls job progress via `apiClient.jobs.getJob`.
+     - Candidate Knowledge Review Queue (`CandidateReviewQueue`): lists unreviewed candidate extractions for authenticated artisans; supports human review actions (`APPROVE`, `CORRECT`, `REJECT`, `FLAG_FOR_ATTENTION`) via `apiClient.review.reviewClaim`; displays previous review history.
+  5. **Shared Accessibility & Cultural Heritage Design Tokens**:
+     - WCAG 2.1 AA semantic landmarks, accessible form controls, visible focus rings, ARIA live status announcements (`polite`/`assertive`), and reduced-motion query compliance.
+     - Retains pure Vanilla CSS design system rooted in Tamil craft heritage palette (Terracotta, Ochre, Kasim Black, Mineral Emerald, Sand canvas) without TailwindCSS.
+  6. **Untrusted Presentation Boundary & Epistemic Authority Preservation**:
+     - Zero direct database, Redis, S3, or external AI model SDK dependencies in `package.json` or frontend source.
+     - Candidate extractions are visually and semantically distinct from canonical knowledge; only authenticated master artisans have canonical approval authority.
+     - 22-table PostgreSQL database schema preserved with zero new Alembic migrations.
+  7. **Strict Preservation of Stage 28 & 29 Boundaries**:
+     - Dual-stream observability dashboards (`/observability`) and distributed log forwarders remain deferred to Stage 28.
+     - Golden path end-to-end integration test automation remains deferred to Stage 29.
+     - Gold-plated hand-pose CV, WebSockets canvas, and decentralized DID remain strictly out-of-scope.
+- **Rationale**: Implements Stage 27 of Phase 11 & Phase 14 per `docs/IMPLEMENTATION_PLAN.md`. Delivers accessible, evidence-grounded learner and artisan presentation experiences that strictly respect backend epistemic authority and untrusted client invariants.
+- **Alternatives Considered**: Client-side AI generative completion (strictly rejected: violates epistemic grounding and untrusted client invariants); Fabricating conversational text for ungrounded queries (strictly rejected: explicit epistemic abstention is mandated); Direct S3 presigned PUT bypassing backend verification (strictly rejected: breaks consent and integrity checking).
+- **Affected Subsystem**: `frontend/src/app/*`, `frontend/src/components/*`, `frontend/tests/stage27-experiences.test.ts`, `backend/tests/compliance/test_stage_27_boundaries.py`.
+- **Reversibility**: High; presentation pages are clean React components decoupled from backend via HTTP REST client.
+- **Limitations**:
+  - Live container integration: 49 live container integration tests requiring PostgreSQL/Redis/MinIO remain skipped in offline unit test runs.
+  - Video streaming / seeking precision: Browser native HTMLMediaElement controls used; specialized multi-track HLS/DASH players deferred to post-MVP.
+- **Verification Results**:
+  - Frontend TypeScript Check: `npm run type-check` clean (exit code 0).
+  - Frontend Linter: `npm run lint` clean (0 errors, 0 warnings).
+  - Frontend Production Build: `npm run build` completed successfully (prerendered static content 8/8).
+  - Frontend Test Suite: 33/33 tests passing via `npm test` across `tests/api-client.test.ts` and `tests/stage27-experiences.test.ts` (including component-level rendering and epistemic wire-contract tests).
+  - Architecture Boundary Suite: 182/182 compliance tests passing (including 10 Stage 27 boundary tests in `test_stage_27_boundaries.py`).
+  - Full Backend Test Suite: 623 passed, 49 skipped (requiring live PostgreSQL, Redis, or MinIO), 0 failed across entire backend test suite.
+  - Code Hygiene: Ruff lint clean, Ruff format clean, Mypy static typing clean (0 errors across 171 source files), `git diff --check` clean.
+- **Status**: COMPLETE / LOCKED

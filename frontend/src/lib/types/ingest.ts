@@ -29,18 +29,24 @@ export interface MediaUploadVerifyRequest {
 }
 
 export interface MediaAssetResponse {
-  asset_id: string;
+  media_asset_id: string;
+  asset_id?: string;
   artisan_id: string;
   tradition_id: string;
-  storage_key: string;
+  storage_key?: string;
+  filename?: string;
   file_size_bytes: number;
   mime_type: string;
+  media_type?: string;
   sha256_checksum: string;
+  status?: string;
+  is_duplicate?: boolean;
   created_at: string;
 }
 
 export interface DirectUploadResponse {
-  asset_id: string;
+  media_asset_id: string;
+  asset_id?: string;
   artisan_id: string;
   tradition_id: string;
   file_size_bytes: number;

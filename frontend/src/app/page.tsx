@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { apiClient } from "../lib/api";
 import {
   Alert,
@@ -107,18 +108,28 @@ export default function HomePage() {
           </div>
 
           <div style={{ display: "flex", justifyContent: "center", gap: "1rem", flexWrap: "wrap" }}>
-            <a href="#traditions">
+            <Link href="/explore">
               <Button variant="primary" size="lg">
-                Explore Living Traditions
+                Explore Knowledge Archive
               </Button>
-            </a>
+            </Link>
+            <Link href="/qa">
+              <Button variant="secondary" size="lg">
+                Grounded Q&A
+              </Button>
+            </Link>
+            <Link href="/studio">
+              <Button variant="outline" size="lg">
+                Artisan Studio
+              </Button>
+            </Link>
             <Button
-              variant="outline"
+              variant="ghost"
               size="lg"
               onClick={testApiGateway}
               isLoading={isProbing}
             >
-              Verify Authoritative Gateway
+              Verify Gateway Probes
             </Button>
           </div>
 

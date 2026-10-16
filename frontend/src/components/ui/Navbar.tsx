@@ -90,7 +90,7 @@ export function Navbar() {
         </Link>
 
         {/* Global Navigation links */}
-        <nav aria-label="Main Navigation" style={{ display: "flex", alignItems: "center", gap: "1.5rem" }}>
+        <nav aria-label="Main Navigation" style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap" }}>
           <Link
             href="/"
             style={{
@@ -102,39 +102,50 @@ export function Navbar() {
           >
             Overview
           </Link>
-          <a
-            href="#traditions"
+          <Link
+            href="/explore"
             style={{
               fontSize: "0.95rem",
               fontWeight: 500,
-              color: "var(--text-secondary)",
+              color: "var(--text-primary)",
               textDecoration: "none",
             }}
           >
-            Traditions
-          </a>
-          <a
-            href="#pedagogy"
+            Explore
+          </Link>
+          <Link
+            href="/player"
             style={{
               fontSize: "0.95rem",
               fontWeight: 500,
-              color: "var(--text-secondary)",
+              color: "var(--text-primary)",
               textDecoration: "none",
             }}
           >
-            Craft Pedagogy
-          </a>
-          <a
-            href="#epistemic-charter"
+            Player
+          </Link>
+          <Link
+            href="/qa"
             style={{
               fontSize: "0.95rem",
               fontWeight: 500,
-              color: "var(--text-secondary)",
+              color: "var(--text-primary)",
               textDecoration: "none",
             }}
           >
-            Charter
-          </a>
+            Grounded Q&A
+          </Link>
+          <Link
+            href="/studio"
+            style={{
+              fontSize: "0.95rem",
+              fontWeight: 600,
+              color: "var(--color-terracotta)",
+              textDecoration: "none",
+            }}
+          >
+            Artisan Studio
+          </Link>
         </nav>
 
         {/* Right side controls: Health status + User session badge */}

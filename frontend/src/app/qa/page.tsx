@@ -1,0 +1,251 @@
+"use client";
+
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { apiClient, KaivinaiAPIError } from "../../lib/api";
+import { GroundedAnswerResponse } from "../../lib/types";
+import { Alert, Badge, Button, Card, CardContent, Input, Select } from "../../components/ui";
+import { GroundedAnswerView } from "../../components/qa/GroundedAnswerView";
+
+const EXAMPLE_QUERIES = [
+  "How is the black outline dye (karuppu mai) prepared in Sikalnayakanpet?",
+  "Why is buffalo milk preferred over cow milk for fabric mordanting?",
+  "What is the drying orientation for cloth after myrobalan soaking?",
+  "What are the traditional boiling conditions for alizarin red dye?",
+];
+
+const TARGET_LANG_OPTIONS = [
+  { label: "English Synthesis (ஆங்கிலம்)", value: "eng" },
+  { label: "Tamil Synthesis (தமிழ்)", value: "tam" },
+];
+
+const CRAFT_SCOPE_OPTIONS = [
+  { label: "All Craft Traditions", value: "" },
+  { label: "Sikalnayakanpet Kalamkari", value: "sikalnayakanpet_kalamkari" },
+  { label: "Thanjavur Painting", value: "thanjavur_painting" },
+  { label: "Swamimalai Bronze Casting", value: "swamimalai_bronze" },
+];
+
+function QaContent() {
+  const searchParams = useSearchParams();
+  const initialQ = searchParams.get("q") || "";
+
+  const [queryText, setQueryText] = useState(initialQ);
+  const [targetLang, setTargetLang] = useState<"eng" | "tam">("eng");
+  const [craftScope, setCraftScope] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [answer, setAnswer] = useState<GroundedAnswerResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [correlationId, setCorrelationId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialQ) {
+      handleQuery(initialQ);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQ]);
+
+  const handleQuery = async (q: string = queryText) => {
+    const trimmed = q.trim();
+    if (!trimmed) {
+      setError("Please enter a craft question to inquire.");
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+    setCorrelationId(null);
+    setSubmittedQuery(trimmed);
+
+    try {
+      const result = await apiClient.qa.query({
+        raw_query: trimmed,
+        target_language: targetLang,
+        craft_scope: craftScope || null,
+      });
+      setAnswer(result);
+    } catch (err) {
+      setAnswer(null);
+      if (err instanceof KaivinaiAPIError) {
+        setError(err.message);
+        setCorrelationId(err.correlationId || null);
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Failed to execute grounded question answering request.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="app-container" style={{ padding: "2.5rem 1.5rem 5rem 1.5rem" }}>
+      {/* Header */}
+      <div style={{ marginBottom: "2rem" }}>
+        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.5rem" }}>
+          <Badge variant="terracotta">Grounded Q&A</Badge>
+          <Badge variant="emerald">Zero Hallucination Firewall</Badge>
+        </div>
+        <h1 style={{ marginBottom: "0.5rem" }}>Evidence-Grounded Craft Inquiry</h1>
+        <p style={{ color: "var(--text-secondary)", fontSize: "1.05rem", maxWidth: "800px" }}>
+          Ask natural-language questions about traditional Tamil craft practices.
+          Every answer claim is validated by the Phase 6 Grounding Firewall against authenticated artisan evidence,
+          with explicit abstention when unevidenced.
+        </p>
+      </div>
+
+      {/* Inquiry Input Card */}
+      <Card style={{ marginBottom: "2rem", boxShadow: "var(--shadow-sm)" }}>
+        <CardContent style={{ padding: "1.5rem" }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleQuery();
+            }}
+            role="search"
+            aria-label="Grounded craft inquiry"
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <Input
+                label="Craft Question"
+                id="qa-question-input"
+                placeholder="Ask about a tool, procedure, chemical reaction, or material preparation..."
+                value={queryText}
+                onChange={(e) => setQueryText(e.target.value)}
+                style={{ width: "100%", fontSize: "1rem" }}
+              />
+
+              <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "flex-end" }}>
+                <div style={{ minWidth: "220px" }}>
+                  <Select
+                    label="Response Language"
+                    id="qa-target-lang-select"
+                    options={TARGET_LANG_OPTIONS}
+                    value={targetLang}
+                    onChange={(e) => setTargetLang(e.target.value as "eng" | "tam")}
+                  />
+                </div>
+
+                <div style={{ minWidth: "220px" }}>
+                  <Select
+                    label="Tradition Filter"
+                    id="qa-craft-scope-select"
+                    options={CRAFT_SCOPE_OPTIONS}
+                    value={craftScope}
+                    onChange={(e) => setCraftScope(e.target.value)}
+                  />
+                </div>
+
+                <Button type="submit" variant="primary" disabled={isLoading} style={{ height: "42px", marginLeft: "auto" }}>
+                  {isLoading ? "Validating Evidence..." : "Ask Grounded Q&A"}
+                </Button>
+              </div>
+            </div>
+          </form>
+
+          {/* Curated Prompt Chips */}
+          <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid var(--border-subtle)" }}>
+            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", display: "block", marginBottom: "0.5rem" }}>
+              Suggested Inquiries from Authenticated Recordings:
+            </span>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              {EXAMPLE_QUERIES.map((ex, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setQueryText(ex);
+                    handleQuery(ex);
+                  }}
+                  style={{
+                    backgroundColor: "var(--bg-surface-subtle)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-full)",
+                    padding: "0.35rem 0.85rem",
+                    fontSize: "0.8rem",
+                    color: "var(--text-secondary)",
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                >
+                  &ldquo;{ex}&rdquo;
+                </button>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Error State */}
+      {error && (
+        <Alert
+          variant="error"
+          title="Inquiry Gateway Error"
+          correlationId={correlationId || undefined}
+          style={{ marginBottom: "1.75rem" }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>{error}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleQuery()}
+              style={{ marginLeft: "1rem" }}
+            >
+              Retry
+            </Button>
+          </div>
+        </Alert>
+      )}
+
+      {/* Loading Skeleton */}
+      {isLoading && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            textAlign: "center",
+            padding: "4rem 2rem",
+            backgroundColor: "var(--bg-surface)",
+            borderRadius: "var(--radius-md)",
+            border: "1px solid var(--border-subtle)",
+          }}
+        >
+          <div
+            style={{
+              display: "inline-block",
+              width: "36px",
+              height: "36px",
+              border: "3px solid var(--border-subtle)",
+              borderTopColor: "var(--color-terracotta)",
+              borderRadius: "50%",
+              animation: "spin 1s linear infinite",
+              marginBottom: "1rem",
+            }}
+          />
+          <p style={{ color: "var(--text-secondary)", fontWeight: 500, marginBottom: "0.25rem" }}>
+            Synthesizing response and validating proposition entailment against artisan anchors...
+          </p>
+          <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+            Phase 6 Grounding Firewall Invariant: Zero unevidenced claims permitted.
+          </span>
+        </div>
+      )}
+
+      {/* Grounded Answer View */}
+      {!isLoading && answer && (
+        <GroundedAnswerView query={submittedQuery} answer={answer} />
+      )}
+    </div>
+  );
+}
+
+export default function QaPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: "4rem", textAlign: "center" }}>Loading grounded Q&A...</div>}>
+      <QaContent />
+    </Suspense>
+  );
+}

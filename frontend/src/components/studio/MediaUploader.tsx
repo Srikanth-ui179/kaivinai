@@ -1,0 +1,452 @@
+"use client";
+
+import React, { useState } from "react";
+import { apiClient, KaivinaiAPIError } from "../../lib/api";
+import { DirectUploadResponse, IngestionJobResponse } from "../../lib/types";
+import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Select } from "../ui";
+
+export interface MediaUploaderProps {
+  currentArtisanId?: string;
+  onAssetRegistered?: (asset: DirectUploadResponse) => void;
+}
+
+const TRADITION_OPTIONS = [
+  { label: "Sikalnayakanpet Kalamkari (சீகநாயக்கன்பேட்டை)", value: "0192a000-0000-7000-8000-000000000004" },
+  { label: "Thanjavur Traditional Craft (தஞ்சாவூர் கலை)", value: "0192a000-0000-7000-8000-000000000001" },
+  { label: "Swamimalai Bronze Casting (சுவாமிமலை)", value: "0192a000-0000-7000-8000-000000000002" },
+  { label: "Traditional Wood Carving (மரச் சிற்பங்கள்)", value: "0192a000-0000-7000-8000-000000000003" },
+];
+
+const ALLOWED_MIME_TYPES = [
+  "video/mp4",
+  "video/webm",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/mp3",
+  "image/jpeg",
+  "image/png",
+];
+
+const MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024; // 500MB
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUploaderProps) {
+  const [file, setFile] = useState<File | null>(null);
+  const [artisanId, setArtisanId] = useState(currentArtisanId || "");
+  const [traditionId, setTraditionId] = useState(TRADITION_OPTIONS[0].value);
+  const [consentDeedId, setConsentDeedId] = useState("");
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
+
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  const [registeredAsset, setRegisteredAsset] = useState<DirectUploadResponse | null>(null);
+  const [dispatchedJob, setDispatchedJob] = useState<IngestionJobResponse | null>(null);
+  const [jobStatus, setJobStatus] = useState<string | null>(null);
+  const [isDispatching, setIsDispatching] = useState(false);
+
+  const [error, setError] = useState<string | null>(null);
+  const [correlationId, setCorrelationId] = useState<string | null>(null);
+
+  // Sync artisanId when currentArtisanId prop updates from session
+  React.useEffect(() => {
+    if (currentArtisanId) {
+      setArtisanId(currentArtisanId);
+    }
+  }, [currentArtisanId]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setError(null);
+    if (!e.target.files || e.target.files.length === 0) {
+      setFile(null);
+      return;
+    }
+
+    const selected = e.target.files[0];
+    if (selected.size > MAX_FILE_SIZE_BYTES) {
+      setError(`File size (${(selected.size / (1024 * 1024)).toFixed(1)}MB) exceeds maximum limit of 500MB.`);
+      setFile(null);
+      return;
+    }
+
+    if (!ALLOWED_MIME_TYPES.includes(selected.type) && !selected.name.match(/\.(mp4|webm|mp3|wav|jpg|jpeg|png)$/i)) {
+      setError(`Unsupported file type '${selected.type}'. Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG.`);
+      setFile(null);
+      return;
+    }
+
+    setFile(selected);
+  };
+
+  const handleUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file) {
+      setError("Please select a master media file to upload.");
+      return;
+    }
+    if (!consentConfirmed) {
+      setError("You must confirm the craft rights and consent affirmation before submitting material.");
+      return;
+    }
+
+    const trimmedArtisan = artisanId.trim();
+    if (!trimmedArtisan || !UUID_REGEX.test(trimmedArtisan)) {
+      setError("Contributing Artisan ID must be a valid UUID. Please sign in with an authenticated artisan profile.");
+      return;
+    }
+
+    const trimmedTradition = traditionId.trim();
+    if (!trimmedTradition || !UUID_REGEX.test(trimmedTradition)) {
+      setError("Please select a valid craft tradition identifier.");
+      return;
+    }
+
+    const trimmedConsent = consentDeedId.trim();
+    if (trimmedConsent && !UUID_REGEX.test(trimmedConsent)) {
+      setError("Consent Deed Reference ID must be a valid UUID, or left blank if not yet registered.");
+      return;
+    }
+
+    setIsUploading(true);
+    setError(null);
+    setCorrelationId(null);
+    setUploadProgress("Preparing client validation & dispatching binary stream to gateway...");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("artisan_id", trimmedArtisan);
+      formData.append("tradition_id", trimmedTradition);
+      if (trimmedConsent) {
+        formData.append("consent_deed_id", trimmedConsent);
+      }
+
+      // Generate client correlation / idempotency key
+      const idempotencyKey = `up_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+      setUploadProgress("Streaming binary to S3 Media Vault with SHA-256 integrity verification...");
+      const asset = await apiClient.ingest.directUpload(formData, {
+        idempotencyKey,
+      });
+
+      setRegisteredAsset(asset);
+      setUploadProgress(null);
+      if (onAssetRegistered) {
+        onAssetRegistered(asset);
+      }
+    } catch (err) {
+      setUploadProgress(null);
+      if (err instanceof KaivinaiAPIError) {
+        setError(err.message);
+        setCorrelationId(err.correlationId || null);
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Direct media upload failed. Please verify network connectivity.");
+      }
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleDispatchPipeline = async () => {
+    if (!registeredAsset) return;
+    const assetId = registeredAsset.media_asset_id || registeredAsset.asset_id;
+    if (!assetId) {
+      setError("Registered media asset ID is missing.");
+      return;
+    }
+
+    setIsDispatching(true);
+    setError(null);
+    try {
+      const job = await apiClient.ingest.dispatch({
+        media_asset_id: assetId,
+        pipeline_version: "pipe_v2.0",
+      });
+      setDispatchedJob(job);
+      setJobStatus(job.status);
+      pollJobStatus(job.job_id);
+    } catch (err) {
+      if (err instanceof KaivinaiAPIError) {
+        setError(err.message);
+        setCorrelationId(err.correlationId || null);
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Failed to dispatch ingestion pipeline.");
+      }
+    } finally {
+      setIsDispatching(false);
+    }
+  };
+
+  const pollJobStatus = async (jobId: string) => {
+    try {
+      const statusRes = await apiClient.jobs.getJobStatus(jobId);
+      setJobStatus(statusRes.status);
+      if (statusRes.status === "PENDING" || statusRes.status === "IN_PROGRESS") {
+        setTimeout(() => pollJobStatus(jobId), 3000);
+      }
+    } catch {
+      // Polling error non-fatal
+    }
+  };
+
+  return (
+    <Card style={{ boxShadow: "var(--shadow-sm)" }}>
+      <CardHeader>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+          <Badge variant="terracotta" size="md">
+            Master Recording Ingestion
+          </Badge>
+          <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+            Whole-File SHA-256 Vault Verification
+          </span>
+        </div>
+        <CardTitle style={{ marginTop: "0.5rem", fontSize: "1.2rem" }}>
+          Contribute Master Workshop Media
+        </CardTitle>
+      </CardHeader>
+
+      <CardContent>
+        {/* Error Alert */}
+        {error && (
+          <Alert
+            variant="error"
+            title="Ingestion Error"
+            correlationId={correlationId || undefined}
+            style={{ marginBottom: "1.25rem" }}
+          >
+            {error}
+          </Alert>
+        )}
+
+        {/* Upload Form */}
+        {!registeredAsset ? (
+          <form onSubmit={handleUpload}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.25rem" }}>
+              {/* File input */}
+              <div>
+                <label
+                  htmlFor="media-file-input"
+                  style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, marginBottom: "0.35rem" }}
+                >
+                  Select Workshop Media Recording (Video, Audio, or Keyframe)
+                </label>
+                <input
+                  id="media-file-input"
+                  type="file"
+                  accept="video/mp4,video/webm,audio/mpeg,audio/wav,audio/mp3,image/jpeg,image/png"
+                  onChange={handleFileChange}
+                  disabled={isUploading}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    padding: "0.75rem",
+                    borderRadius: "var(--radius-sm)",
+                    border: "2px dashed var(--border-strong)",
+                    backgroundColor: "var(--bg-surface-subtle)",
+                    fontSize: "0.9rem",
+                    cursor: "pointer",
+                  }}
+                  aria-required="true"
+                />
+                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.25rem", display: "block" }}>
+                  Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG (Max 500 MB).
+                </span>
+              </div>
+
+              {/* Artisan & Tradition Identifiers */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "1rem" }}>
+                <Input
+                  label="Contributing Artisan ID"
+                  id="artisan-id-input"
+                  value={artisanId}
+                  onChange={(e) => setArtisanId(e.target.value)}
+                  placeholder="artisan_id..."
+                  disabled={isUploading}
+                  required
+                />
+
+                <Select
+                  label="Craft Tradition"
+                  id="tradition-id-select"
+                  options={TRADITION_OPTIONS}
+                  value={traditionId}
+                  onChange={(e) => setTraditionId(e.target.value)}
+                  disabled={isUploading}
+                />
+
+                <Input
+                  label="Consent Deed Reference ID (Optional)"
+                  id="consent-deed-id-input"
+                  value={consentDeedId}
+                  onChange={(e) => setConsentDeedId(e.target.value)}
+                  placeholder="Optional registered Consent Deed UUID..."
+                  disabled={isUploading}
+                />
+              </div>
+
+              {/* Informative Consent Note */}
+              <div
+                style={{
+                  backgroundColor: "var(--bg-surface-subtle)",
+                  padding: "0.85rem 1rem",
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid var(--border-subtle)",
+                  fontSize: "0.85rem",
+                  lineHeight: 1.5,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                ℹ️ <strong>Consent Deed Notice (Phase 12 Invariant):</strong> In accordance with Tamil craft heritage preservation policy, formal consent deeds are executed with master artisans during workshop onboarding. If your workshop has an active registered Consent Deed UUID, enter it above. Submitting without a verified deed permitting AI processing will register the master recording in the vault, but will restrict automated AI extraction dispatch until verified by a curator. Checking the declaration below affirms artisan attribution and authenticity; it does not create, approve, or substitute for a legally executed consent deed.
+              </div>
+
+              {/* Explicit Consent Deed Affirmation */}
+              <div
+                style={{
+                  backgroundColor: "var(--bg-surface-subtle)",
+                  padding: "1rem",
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid var(--border-subtle)",
+                }}
+              >
+                <label style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start", cursor: "pointer" }}>
+                  <input
+                    id="consent-confirm"
+                    type="checkbox"
+                    checked={consentConfirmed}
+                    onChange={(e) => setConsentConfirmed(e.target.checked)}
+                    style={{ marginTop: "0.2rem", width: "18px", height: "18px" }}
+                    disabled={isUploading}
+                    aria-required="true"
+                  />
+                  <div style={{ fontSize: "0.85rem", color: "var(--text-primary)", lineHeight: 1.5 }}>
+                    <strong>Artisan Consent & Rights Declaration:</strong>
+                    <br />
+                    I confirm that this recording represents authentic craft practice contributed under verified artisan authority. This media is authorized strictly for cultural preservation and educational learning under Phase 12 Security & Governance. I acknowledge that this declaration does <em>not</em> create, approve, or replace a formal consent deed, and that automated AI extraction remains subject to backend consent deed verification.
+                  </div>
+                </label>
+              </div>
+
+              {/* Progress message */}
+              {uploadProgress && (
+                <div style={{ fontSize: "0.85rem", color: "var(--color-terracotta)", fontWeight: 500 }}>
+                  ⏳ {uploadProgress}
+                </div>
+              )}
+
+              {/* Submit Button */}
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={!file || !consentConfirmed || isUploading}
+                >
+                  {isUploading ? "Uploading to Vault..." : "Register & Upload to Vault"}
+                </Button>
+              </div>
+            </div>
+          </form>
+        ) : (
+          /* Registered Asset Confirmation & Pipeline Dispatch */
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+            <div
+              style={{
+                backgroundColor: "var(--color-emerald-light)",
+                border: "1px solid var(--color-emerald-grounded)",
+                padding: "1.25rem",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.5rem" }}>
+                <span style={{ fontSize: "1.25rem" }}>✓</span>
+                <strong style={{ color: "var(--color-emerald-grounded)", fontSize: "1rem" }}>
+                  Media Asset Registered & Verified in Vault
+                </strong>
+              </div>
+
+              <div style={{ fontSize: "0.85rem", color: "var(--text-primary)", display: "grid", gap: "0.35rem" }}>
+                <div><strong>Asset ID:</strong> <code>{registeredAsset.media_asset_id || registeredAsset.asset_id}</code></div>
+                <div><strong>SHA-256 Checksum:</strong> <code>{registeredAsset.sha256_checksum.slice(0, 24)}...</code></div>
+                <div><strong>Size:</strong> {(registeredAsset.file_size_bytes / (1024 * 1024)).toFixed(2)} MB</div>
+                <div><strong>Registered At:</strong> {registeredAsset.created_at}</div>
+              </div>
+            </div>
+
+            {/* Asynchronous Ingestion Pipeline Dispatch */}
+            <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem" }}>
+              <h4 style={{ fontSize: "1rem", marginBottom: "0.35rem" }}>
+                Asynchronous Extraction Pipeline Dispatch
+              </h4>
+              <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1rem" }}>
+                Enqueue automated transcoding, audio separation, and candidate claim mining via Celery workers.
+                Extractions remain <code>CANDIDATE</code> status until your formal review and approval.
+              </p>
+
+              {!dispatchedJob ? (
+                <Button
+                  variant="secondary"
+                  onClick={handleDispatchPipeline}
+                  disabled={isDispatching}
+                >
+                  {isDispatching ? "Enqueuing Pipeline..." : "Dispatch Extraction Pipeline (pipe_v2.0)"}
+                </Button>
+              ) : (
+                <div
+                  style={{
+                    backgroundColor: "var(--bg-surface-subtle)",
+                    padding: "1rem",
+                    borderRadius: "var(--radius-sm)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "0.5rem",
+                  }}
+                >
+                  <div>
+                    <span style={{ fontSize: "0.85rem", color: "var(--text-muted)", display: "block" }}>
+                      Job ID: <code>{dispatchedJob.job_id}</code>
+                    </span>
+                    <strong style={{ fontSize: "0.95rem" }}>
+                      Ingestion Run: <code>{dispatchedJob.ingestion_run_id}</code>
+                    </strong>
+                  </div>
+
+                  <Badge
+                    variant={
+                      jobStatus === "COMPLETED"
+                        ? "emerald"
+                        : jobStatus === "FAILED"
+                        ? "crimson"
+                        : "ochre"
+                    }
+                    size="md"
+                  >
+                    Status: {jobStatus || "ENQUEUED"}
+                  </Badge>
+                </div>
+              )}
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setRegisteredAsset(null);
+                setFile(null);
+                setDispatchedJob(null);
+                setJobStatus(null);
+              }}
+              style={{ alignSelf: "flex-start", marginTop: "0.5rem" }}
+            >
+              Upload Another Recording
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

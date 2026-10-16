@@ -3,11 +3,13 @@ import React from "react";
 export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: "info" | "success" | "warning" | "error";
   title?: string;
+  correlationId?: string;
 }
 
 export function Alert({
   variant = "info",
   title,
+  correlationId,
   children,
   style,
   className = "",
@@ -84,6 +86,11 @@ export function Alert({
           </h4>
         )}
         <div style={{ fontSize: "0.875rem", color: "var(--text-primary)" }}>{children}</div>
+        {correlationId && (
+          <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.5rem" }}>
+            Correlation ID: <code>{correlationId}</code>
+          </div>
+        )}
       </div>
     </div>
   );
