@@ -1,4 +1,4 @@
-name: Kaivinai CI Quality Foundation
+name: Kaivinai CI Quality & Verification Pipeline
 
 on:
   push:
@@ -18,12 +18,65 @@ permissions:
 
 jobs:
   backend-quality:
-    name: Backend Quality (Python ${{ matrix.python-version }})
+    name: Backend Quality & Verification (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kaivinai_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kaivinai_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+
+      minio:
+        image: cgr.dev/chainguard/minio:latest-dev@sha256:b963236e6821c93316e1ba210183d908fc10a3edd7e1818ae9156723417afb95
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadmin
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "wget -q --spider http://localhost:9000/minio/health/live"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+        args:
+          - server
+          - /data
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/kaivinai_dev
+      REDIS_URL: redis://localhost:6379/0
+      S3_ENDPOINT_URL: http://localhost:9000
+      S3_BUCKET_NAME: kaivinai-media
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin
+      S3_REGION: us-east-1
+      S3_USE_SSL: "false"
+      SECRET_KEY: "0123456789012345678901234567890123456789"
+      ENVIRONMENT: test
 
     steps:
       - name: Check out repository
@@ -50,11 +103,80 @@ jobs:
       - name: Run Mypy Static Type Check
         run: mypy --config-file backend/pyproject.toml backend evaluation
 
-      - name: Run Pytest Suite (Unit & Compliance)
-        run: pytest -v
+      - name: Initialize PostgreSQL Extensions
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          PGPASSWORD=postgres psql -h localhost -U postgres -d kaivinai_dev -f deploy/local/init-db.sql
+
+      - name: Verify Alembic Baseline Migration
+        run: |
+          alembic upgrade head
+
+      - name: Initialize MinIO Bucket
+        run: |
+          python -c "
+          import asyncio
+          import httpx
+          from app.adapters.storage import S3StorageAdapter
+
+          async def init_bucket():
+              adapter = S3StorageAdapter(
+                  endpoint_url='http://localhost:9000',
+                  bucket_name='kaivinai-media',
+                  access_key_id='minioadmin',
+                  secret_access_key='minioadmin',
+                  region='us-east-1',
+                  use_ssl=False,
+              )
+              uri = '/kaivinai-media'
+              headers = adapter._sign_headers('PUT', uri)
+              async with httpx.AsyncClient() as client:
+                  resp = await client.put(f'http://localhost:9000{uri}', headers=headers)
+                  if resp.status_code in (200, 409):
+                      print('MinIO bucket initialized successfully.')
+                  else:
+                      print(f'Bucket creation response: {resp.status_code}')
+
+          asyncio.run(init_bucket())
+          "
+
+      - name: Verify Live Backing Services Readiness
+        run: |
+          python -c "
+          import asyncio
+          import redis
+          import httpx
+          from app.db.session import check_database_health
+          from app.core.config import get_settings
+
+          settings = get_settings()
+
+          # 1. Verify PostgreSQL
+          db_ok = asyncio.run(check_database_health())
+          if not db_ok:
+              raise SystemExit('CI Error: PostgreSQL backing service is unreachable!')
+          print('PostgreSQL is healthy and connected.')
+
+          # 2. Verify Redis
+          r = redis.Redis.from_url(settings.REDIS_URL)
+          if not r.ping():
+              raise SystemExit('CI Error: Redis backing service is unreachable!')
+          print('Redis is healthy and responding to PING.')
+
+          # 3. Verify MinIO
+          with httpx.Client(timeout=2.0) as client:
+              resp = client.get(settings.S3_ENDPOINT_URL)
+              if resp.status_code not in (200, 403, 404):
+                  raise SystemExit(f'CI Error: MinIO returned unexpected status: {resp.status_code}')
+          print('MinIO is healthy and reachable.')
+          "
+
+      - name: Run Pytest Suite (Unit, Contracts, Compliance, Integration, and E2E)
+        run: |
+          pytest -v backend/tests/unit backend/tests/contracts backend/tests/compliance backend/tests/e2e backend/tests/integration
 
   frontend-quality:
-    name: Frontend Quality (Node.js 20)
+    name: Frontend Quality, Tests & Build (Node.js 20)
     runs-on: ubuntu-latest
 
     steps:
@@ -73,7 +195,22 @@ jobs:
           cd frontend
           npm install
 
+      - name: Run ESLint
+        run: |
+          cd frontend
+          npm run lint
+
       - name: Run TypeScript Type Check
         run: |
           cd frontend
           npm run type-check
+
+      - name: Run Frontend Wire & Experience Tests
+        run: |
+          cd frontend
+          npm test
+
+      - name: Run Next.js Production Build
+        run: |
+          cd frontend
+          npm run build

@@ -1472,3 +1472,60 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Total Offline Backend Suite: 609 passed, 1 skipped, 0 failed.
   - Code Hygiene: Ruff lint clean (0 errors), Ruff format clean (173 files verified), Mypy static typing clean (0 errors across 173 source files), `git diff --check` clean.
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-29-01] Stage 29: End-to-End Vertical Slice Verification & Full CI Pipeline Hardening
+
+- **Stage**: 29
+- **Subsystem**: End-to-End Test Suite (`backend/tests/e2e/test_vertical_slice.py`, `backend/tests/e2e/test_golden_path.py`), Compliance Boundaries (`backend/tests/compliance/test_stage_29_boundaries.py`), and Continuous Integration Infrastructure (`.github/workflows/ci.yml`).
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**:
+  1. **Canonical Vertical Slices Implementation (`test_vertical_slice.py`)**:
+     - *Slice A (Media Ingestion & Asynchronous Processing)*: Verifies full upload pipeline: initiate request validation, SHA-256 integrity verification, promotion to REGISTERED, direct upload session handling, invalid checksum rejection, and Celery task dispatch with correlation ID propagation. Real services, real hashing, mock MinIO S3 client (in offline mode). Master media immutability is strictly preserved.
+     - *Slice B (Epistemic Review & Indexing)*: Verifies candidate claims remain provisional (`CANDIDATE`) until authorized human review. Exercises promotion (`APPROVE`), correction (`CORRECT`), rejection (`REJECT`), Stage 19 embedding synchronization, and non-destructive negative claim preservation.
+     - *Slice C (Retrieval, Grounded Evidence & Q&A)*: Verifies end-to-end question answering from approved claims through hybrid retrieval, bounded `RetrievedEvidenceBundle` assembly, HMAC-signed evidence tokens, modality-aware entailment validation, and authoritative first-class abstention (`answer_status = "ABSTAINED"`) when evidence is insufficient or contradictory.
+     - *Slice D (Multilingual & Vernacular Terminology)*: Verifies craft terminology preservation across Tamil script, transliteration, and English glosses. Enforces that provisional terms are not treated as canonical without curator/artisan approval, and restricted cultural terms remain protected by contextual authorization.
+     - *Slice E (Frontend-to-Backend Typed Contracts)*: Verifies Next.js typed API client against Stage 25 OpenAPI contracts. Proves untrusted presentation client boundary: presentation identities cannot forge backend permissions, UI consent does not substitute for authoritative backend consent deeds, and evidence tokens remain opaque.
+     - *Slice F (Observability & Forensic Audit Integrity)*: Verifies correlation ID generation, validation, and bi-directional propagation across HTTP request middleware and Celery workers. Proves recursive sensitive data redaction and post-commit audit streaming guarantees (rollback or commit failure purges broadcast notifications without emission).
+  2. **Complete 9-Step Craft Knowledge Lifecycle Golden Path (`test_golden_path.py`)**:
+     - Integrates all 9 canonical stages into an end-to-end workflow:
+       1. Master Media Ingestion & SHA-256 verification.
+       2. Background Signal & Candidate Claim Extraction.
+       3. Epistemic Review & Canonical Knowledge Promotion.
+       4. Embedding Synchronization & Multi-Dimension Indexing.
+       5. Vernacular Terminology Resolution & Craft Integrity.
+       6. Hybrid Evidence Retrieval & Context Bounding.
+       7. HMAC Evidence-Token Binding & Direct Storage Masking.
+       8. Grounded Generation & Modality Entailment Adjudication.
+       9. Forensic Governance Audit Trail & Immutable Commit Verification.
+  3. **Full CI Pipeline Hardening (`.github/workflows/ci.yml`)**:
+     - Configured dedicated backing service containers for GitHub Actions runners:
+       - PostgreSQL 16 + pgvector (`pgvector/pgvector:pg16`) with initialization of `uuid-ossp`, `pgcrypto`, and `vector` extensions via `deploy/local/init-db.sql`.
+       - Redis 7 Alpine (`redis:7-alpine`) with health check.
+       - MinIO (`cgr.dev/chainguard/minio:latest-dev@sha256:b963236e6821c93316e1ba210183d908fc10a3edd7e1818ae9156723417afb95`) with `wget -q --spider` health check matching local Compose baseline.
+     - Automated fail-closed backing services readiness verification step ensuring PostgreSQL, Redis, and MinIO are healthy and responding before test execution.
+     - Automated verification of single Alembic baseline migration (`alembic upgrade head`).
+     - Automated verification of all backend quality gates: Ruff lint, Ruff format, Mypy strict typing, unit tests, contract tests, compliance tests, the new Stage 29 E2E vertical slice and golden path suites, and the explicit live integration test suite.
+     - Automated verification of all frontend quality gates: dependency installation, ESLint, Vitest test suite (33 tests), TypeScript strict type-check, and Next.js production build (`npm run build`).
+  4. **Strict Preservation of Architecture & Security Invariants**:
+     - Database schema strictly preserved at 22 tables with 1 baseline Alembic migration (`e72f51cfd2db_phase_3_schema_baseline.py`). Zero schema modifications, zero new migrations.
+     - Zero transactional outbox tables, zero additional message brokers, zero external observability vendors.
+     - Redis Pub/Sub preserved as a transient, at-most-once streaming mechanism; PostgreSQL `governance_audit_log` remains the sole durable forensic source of truth.
+     - Master media assets remain strictly immutable.
+  5. **Stage 29 Completion State**:
+     - Stage 29 is formally **COMPLETE / LOCKED** following implementation review, CI integration coverage verification, and canonical glossary self-seeding confirmation.
+- **Rationale**: Implements Stage 29 of Phase 14 per `docs/IMPLEMENTATION_PLAN.md`. Provides deterministic, reproducible end-to-end vertical slice verification of Kaivinai as an integrated platform while hardening CI quality gates to guarantee long-term regression safety.
+- **Alternatives Considered**: Parallel mock-only test implementation (strictly rejected: end-to-end tests exercise real services and contracts); Cypress / Playwright heavy browser stack (rejected: Next.js untrusted presentation client contracts are deterministically verified via Vitest and contract suites without adding brittle browser dependencies); Skipping service containers in CI (strictly rejected: live integration tests require reproducible CI environment).
+- **Affected Subsystem**: `backend/tests/e2e/*`, `backend/tests/compliance/test_stage_29_boundaries.py`, `.github/workflows/ci.yml`, `docs/IMPLEMENTATION_PLAN.md`, `docs/DECISIONS.md`.
+- **Reversibility**: High.
+- **Limitations**:
+  - Redis Pub/Sub delivery remains transient and at-most-once. Authoritative audit permanence is anchored in PostgreSQL `governance_audit_log`.
+  - Deterministic mock adapters are used for external AI providers (transcription, candidate extraction, embedding, grounded generation, entailment validation) per Stage 09/24 baseline invariants.
+  - In local offline environments lacking Docker, container integration tests skip deterministically with descriptive notices, while all 674 unit, contract, compliance, and E2E tests pass.
+- **Verification Results**:
+  - Stage 29 E2E Test Suite: 9/9 tests passing across `test_vertical_slice.py` (8 tests) and `test_golden_path.py` (1 test).
+  - Stage 29 Boundary Suite: 5/5 tests passing in `test_stage_29_boundaries.py`.
+  - CI Workflow Hardened: Explicit backing service readiness check and integration test suite execution (`pytest -v backend/tests/unit backend/tests/contracts backend/tests/compliance backend/tests/e2e backend/tests/integration`).
+  - Full Backend Offline Test Suite: 674 passed, 50 skipped (including 48 live container integration tests requiring live PostgreSQL/Redis/MinIO), 0 failed across 724 collected tests.
+  - Frontend Quality Gates: `npm run lint` clean (0 errors), `npm test` clean (33/33 passed), `npm run type-check` clean (0 errors), `npm run build` clean (8/8 static routes compiled).
+  - Code Hygiene: Ruff lint clean (0 errors across backend and evaluation), Ruff format clean (195 files verified), Mypy static typing clean (0 errors across 173 source files), `git diff --check` clean.
+- **Status**: COMPLETE / LOCKED

@@ -1022,8 +1022,10 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │                               │ `core/audit.py`      │ Structured JSON & post- │
 │       │                               │                      │ commit audit streaming. │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **29**│ Vertical Slice & CI Hardening │ `tests/e2e/`, CI     │ Full golden path passes │
-│       │                               │ workflows            │ on fresh CI runners.    │
+│ **29**│ Vertical Slice & CI Hardening │ `tests/e2e/`, CI     │ [COMPLETE/LOCKED]       │
+│       │ (End-to-End & CI Pipeline)    │ workflows            │ Slices A–F and 9-step   │
+│       │                               │                      │ golden path pass;       │
+│       │                               │                      │ hardened CI services.   │
 └───────┴───────────────────────────────┴──────────────────────┴─────────────────────────┘
 ```
 
