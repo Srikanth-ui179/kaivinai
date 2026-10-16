@@ -1317,3 +1317,53 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Full Backend Test Suite: 606 passed, 48 skipped (requiring live PostgreSQL, Redis, or MinIO), 0 failed.
   - Code Quality: Ruff linter clean, Ruff format clean (185 source files), Mypy static typing clean (0 errors across 183 source files), frontend TypeScript type-check clean (`tsc --noEmit`), `git diff --check` clean.
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-26-01] Stage 26: Next.js Presentation Application Shell & Typed API Client Boundary
+
+- **Stage**: 26
+- **Subsystem**: Next.js Presentation Tier, Typed API Client (`frontend/src/lib/api.ts`), Untrusted Wire Types (`frontend/src/lib/types/*`), Session Manager (`frontend/src/lib/auth.ts`), Design System Tokens (`frontend/src/app/globals.css`), Semantic UI Primitives (`frontend/src/components/ui/*`), Application Shell (`frontend/src/app/layout.tsx`, `frontend/src/app/page.tsx`), Frontend Test Suite (`frontend/tests/api-client.test.ts`), and Architectural Boundary Compliance (`backend/tests/compliance/test_stage_26_boundaries.py`).
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**:
+  1. **Strict Untrusted Client Boundary & Direct Infrastructure Prohibition**:
+     - The Next.js presentation application shell is explicitly treated as an untrusted client running on client devices or Next.js edge/node runtimes.
+     - Strictly zero direct access or dependencies on PostgreSQL, pgvector, Redis, or S3/MinIO.
+     - Zero backend database drivers (`pg`, `asyncpg`, `prisma`, `drizzle`), zero direct SQL queries, zero Celery worker references, and zero infrastructure credentials (`DATABASE_URL`, `REDIS_URL`, `MINIO_SECRET_KEY`) in client packages or code.
+     - Preserves the authoritative 22-table PostgreSQL database schema with zero new Alembic migrations.
+  2. **Complete TypeScript Wire Type Mirroring (Zero Domain/ORM Model Leakage)**:
+     - Implemented full TypeScript type definitions mirroring external FastAPI Pydantic request/response contracts in `docs/API_CONTRACTS.md` across 9 modules (`api.ts`, `auth.ts`, `claims.ts`, `evidence.ts`, `grounding.ts`, `ingest.ts`, `jobs.ts`, `multilingual.ts`, `review.ts`).
+     - Types enforce strict contract mirroring: HMAC-bound opaque evidence references (`ev_...`), `status="abstained"` structured responses with `abstention_detail`, multi-aspect epistemic reviews with `ReviewAction`, optimistic concurrency control version tags for craft terms, and standard `APIErrorResponse` envelopes.
+  3. **Authoritative Typed API Client (`KaivinaiClient`)**:
+     - Centralized in `frontend/src/lib/api.ts` with sub-clients matching canonical router resources: `health`, `auth`, `claims`, `qa`, `terms`, `review`, `ingest`, `media`, and `jobs`.
+     - 100% endpoint coverage across all 28 canonical endpoints defined in Phase 10 / Stage 25.
+     - Automatic propagation of correlation headers (`X-Request-ID`, `X-Correlation-ID`) and `Idempotency-Key` headers for mutating operations (`POST`, `PUT`, `DELETE`).
+     - Pluggable bearer token provider (`setTokenProvider`) for seamless contextual authorization.
+     - Custom `KaivinaiAPIError` providing strongly typed error code and status parsing without leaking stack traces or internal infrastructure errors.
+  4. **Presentation Session Management**:
+     - Implemented `SessionManager` in `frontend/src/lib/auth.ts` providing secure in-memory presentation session state with optional local storage synchronization.
+     - Role-based authorization convenience helpers (`isLearner`, `isArtisan`, `isCurator`, `isAdmin`) decoupled from backend security enforcement (which remains authoritative in FastAPI's `PolicyService`).
+  5. **Cultural Heritage Design System & Semantic UI Primitives**:
+     - Built purely on Vanilla CSS (`frontend/src/app/globals.css`) adhering to strict requirements against TailwindCSS.
+     - Design tokens inspired by living craft traditions: Terracotta primary (`#c25e38`), Ochre secondary (`#d48b38`), Kasim Black ink (`#1c1a17`), Mineral Emerald accent (`#2d6a4f`), Crimson error (`#9d0208`), and Sand canvas (`#faf7f2`).
+     - Epistemic color coding for knowledge verification: `CANONICAL` (Emerald), `ARTISAN_APPROVED` (Teal), `CANDIDATE` (Amber), `REJECTED` (Crimson), and `ABSTAINED` (Slate).
+     - Standardized WCAG 2.1 AA accessible primitives in `frontend/src/components/ui/`: `Button`, `Card`, `Badge`, `EpistemicBadge`, `Input`, `Select`, `Dialog`, `Alert`, `StatusIndicator`, `SkipToContent`, `Navbar`, and `Footer`.
+  6. **Application Shell & Gateway Probe**:
+     - Root `layout.tsx` encapsulating skip-to-content accessibility navigation, responsive header navbar with role-aware navigational links, and cultural provenance footer.
+     - Landing page `page.tsx` celebrating Tamil craft heritage (Sikalnayakanpet Kalamkari and Thanjavur art), detailing core craft pedagogy principles, and featuring a live API gateway probe button calling `apiClient.health.getReady()`.
+  7. **Strict Preservation of Stage 27 Boundaries**:
+     - Dedicated learner exploration (`/explore`), rich media playback (`/player`), grounded inquiry (`/qa`), artisan studio (`/studio`), and curator review (`/review`) routes and components are strictly deferred to Stage 27.
+- **Rationale**: Establishes a rock-solid, typed, secure, and accessible presentation foundation for Kaivinai in compliance with the untrusted client architecture of Phase 10 and Phase 14 Stage 26.
+- **Alternatives Considered**: TailwindCSS (strictly rejected per project web application guidance rules); GraphQL / tRPC (rejected: architecture standardizes on OpenAPI REST `/v1/*`); Direct Server Actions connecting to PostgreSQL (strictly rejected: violates untrusted client boundary and contextual authorization invariants).
+- **Affected Subsystem**: `frontend/src/*`, `frontend/package.json`, `frontend/tests/api-client.test.ts`, `backend/tests/compliance/test_stage_26_boundaries.py`.
+- **Reversibility**: High; presentation UI and client wrappers are decoupled from backend services via REST contracts.
+- **Limitations**:
+  - Local/CI mock tests: Full backend test suite passes 614 tests, skipping 48 live container integration tests.
+  - Media streaming / video playback: Complex video players and interactive keyframe seekbars are deferred to Stage 27.
+- **Verification Results**:
+  - Frontend TypeScript Check: `npm run type-check` clean (exit code 0).
+  - Frontend Linter: `npm run lint` clean (0 errors, 0 warnings).
+  - Frontend Production Build: `npm run build` completed successfully (prerendered static content 4/4).
+  - Frontend API Client Test Suite: 10/10 tests passing via `npx tsx tests/api-client.test.ts` (58ms).
+  - Architecture Boundary Suite: 173/173 compliance tests passing (including 8 Stage 26 boundary tests in `test_stage_26_boundaries.py`).
+  - Full Backend Test Suite: 614 passed, 48 skipped (requiring live PostgreSQL, Redis, or MinIO), 0 failed.
+  - Code Hygiene: Ruff lint clean, Ruff format clean, Mypy static typing clean (0 errors across backend source), `git diff --check` clean.
+- **Status**: COMPLETE / LOCKED
