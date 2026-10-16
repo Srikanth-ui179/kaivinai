@@ -777,3 +777,63 @@ async def test_review_nonexistent_claim_raises_not_found(
             security_context=artisan_context,
         )
     assert exc_info.value.code == "CLAIM_NOT_FOUND"
+
+
+@pytest.mark.asyncio
+async def test_review_service_audit_notification_emitted_only_after_commit(
+    review_service: ReviewService,
+    claim_id: uuid.UUID,
+    artisan_context: SecurityContext,
+    mock_audit_repo: MagicMock,
+) -> None:
+    """Audit notification is emitted only after authoritative session commit, never on rollback."""
+    import asyncio
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.core.audit import audit_broadcaster
+
+    engine = create_engine("sqlite:///:memory:")
+    session = Session(bind=engine)
+    mock_audit_repo._session = session
+
+    queue = await audit_broadcaster.register_subscriber()
+
+    try:
+        # 1. Submit review within uncommitted transaction
+        result = await review_service.submit_claim_review(
+            claim_id=claim_id,
+            action=ReviewAction.APPROVE,
+            security_context=artisan_context,
+        )
+        assert result.action == "APPROVE"
+
+        # 2. Before commit: broadcaster queue must be empty
+        assert queue.empty(), "Audit broadcast leaked before authoritative transaction commit"
+
+        # 3. Simulate rollback: event must be dropped
+        session.rollback()
+        await asyncio.sleep(0.02)
+        assert queue.empty(), "Audit broadcast emitted despite transaction rollback"
+
+        # 4. Now perform a new review in a committing transaction
+        await review_service.submit_claim_review(
+            claim_id=claim_id,
+            action=ReviewAction.APPROVE,
+            security_context=artisan_context,
+        )
+        assert queue.empty()
+
+        # 5. Authoritative transaction commits
+        session.commit()
+        await asyncio.sleep(0.02)
+
+        # 6. Notification received exactly once
+        assert not queue.empty(), "Audit broadcast failed to emit after authoritative commit"
+        emitted = queue.get_nowait()
+        assert emitted.action_type == "CLAIM_REVIEW_APPROVE"
+        assert queue.empty(), "Audit notification duplicated"
+    finally:
+        await audit_broadcaster.unregister_subscriber(queue)
+        session.close()

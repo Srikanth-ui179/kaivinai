@@ -8,12 +8,22 @@ Enforces:
    result expiration TTL, and bounded execution timeouts.
 """
 
+import logging
 from typing import Any
 
 from celery import Celery
+from celery.signals import before_task_publish, task_failure, task_postrun, task_prerun
 from kombu import Exchange, Queue
 
 from app.core.config import get_settings
+from app.core.logging import (
+    get_correlation_id,
+    reset_correlation_id,
+    set_correlation_id,
+    validate_and_sanitize_correlation_id,
+)
+
+logger = logging.getLogger(__name__)
 
 # Authoritative queue names per INFRASTRUCTURE_ARCHITECTURE.md Section 10
 QUEUE_MEDIA_TRANSCODE = "media_transcode"
@@ -111,3 +121,100 @@ def create_celery_app(
 
 # Default singleton application instance
 celery_app = create_celery_app()
+
+# Registry to track contextvar tokens per task for clean context isolation
+_task_tokens: dict[str, Any] = {}
+
+
+@before_task_publish.connect  # type: ignore[untyped-decorator]
+def on_before_task_publish(
+    sender: Any = None,
+    headers: dict[str, Any] | None = None,
+    body: Any = None,
+    **kwargs: Any,
+) -> None:
+    """Inject current execution context correlation ID into Celery task headers on dispatch."""
+    if headers is not None:
+        active_corr_id = get_correlation_id()
+        if active_corr_id and not headers.get("correlation_id"):
+            headers["correlation_id"] = active_corr_id
+
+
+@task_prerun.connect  # type: ignore[untyped-decorator]
+def on_task_prerun(
+    task_id: str | None = None,
+    task: Any = None,
+    args: Any = None,
+    kwargs: Any = None,
+    **extra: Any,
+) -> None:
+    """Extract correlation ID from Celery task headers and set in worker execution context."""
+    corr_id: str | None = None
+    if task and hasattr(task, "request") and task.request:
+        headers = getattr(task.request, "headers", None)
+        if headers and isinstance(headers, dict):
+            corr_id = headers.get("correlation_id")
+        if not corr_id and hasattr(task.request, "correlation_id"):
+            corr_id = getattr(task.request, "correlation_id", None)
+
+    sanitized = validate_and_sanitize_correlation_id(corr_id)
+    token = set_correlation_id(sanitized)
+    if task_id:
+        _task_tokens[str(task_id)] = token
+
+    logger.info(
+        "Celery task execution started",
+        extra={
+            "event": "task_prerun",
+            "task_id": str(task_id) if task_id else "unknown",
+            "task_name": getattr(task, "name", str(task)),
+            "correlation_id": sanitized,
+        },
+    )
+
+
+@task_postrun.connect  # type: ignore[untyped-decorator]
+def on_task_postrun(
+    task_id: str | None = None,
+    task: Any = None,
+    retval: Any = None,
+    state: str | None = None,
+    **extra: Any,
+) -> None:
+    """Log structured task completion and reset worker execution context."""
+    logger.info(
+        "Celery task execution finished",
+        extra={
+            "event": "task_postrun",
+            "task_id": str(task_id) if task_id else "unknown",
+            "task_name": getattr(task, "name", str(task)),
+            "state": state,
+            "correlation_id": get_correlation_id(),
+        },
+    )
+    if task_id and str(task_id) in _task_tokens:
+        token = _task_tokens.pop(str(task_id))
+        reset_correlation_id(token)
+
+
+@task_failure.connect  # type: ignore[untyped-decorator]
+def on_task_failure(
+    task_id: str | None = None,
+    exception: Exception | None = None,
+    args: Any = None,
+    kwargs: Any = None,
+    traceback: Any = None,
+    einfo: Any = None,
+    **extra: Any,
+) -> None:
+    """Log structured task failure telemetry."""
+    logger.error(
+        "Celery task execution failed",
+        extra={
+            "event": "task_failure",
+            "task_id": str(task_id) if task_id else "unknown",
+            "error_type": type(exception).__name__ if exception else "UnknownException",
+            "correlation_id": get_correlation_id(),
+        },
+        exc_info=einfo,
+    )

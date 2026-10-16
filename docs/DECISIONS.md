@@ -1422,3 +1422,53 @@ This document constitutes the locked architectural record for **Kaivinai**. Ever
   - Full Backend Test Suite: 623 passed, 49 skipped (requiring live PostgreSQL, Redis, or MinIO), 0 failed across entire backend test suite.
   - Code Hygiene: Ruff lint clean, Ruff format clean, Mypy static typing clean (0 errors across 171 source files), `git diff --check` clean.
 - **Status**: COMPLETE / LOCKED
+
+## [IMP-28-01] Stage 28: Dual-Stream Observability, Correlation IDs & Audit Log Streaming
+
+- **Stage**: 28
+- **Subsystem**: Core Logging & Operational Telemetry (`backend/app/core/logging.py`), Core Governance Audit & Streaming Broadcaster (`backend/app/core/audit.py`), HTTP Correlation Middleware (`backend/app/main.py`), Celery Asynchronous Worker Signal Telemetry (`backend/app/workers/celery_app.py`), Epistemic Review Audit Broadcasting (`backend/app/services/review_service.py`), Unit Test Suite (`backend/tests/unit/test_observability.py`), and Architectural Boundary Compliance (`backend/tests/compliance/test_stage_28_boundaries.py`).
+- **Category**: IMPLEMENTATION-SPECIFIC
+- **Decision**:
+  1. **Strict Dual-Stream Observability Separation**:
+     - *Operational Telemetry Stream*: Single-line structured JSON logs emitted to stdout/stderr via `StructuredJSONFormatter` capturing ISO-8601 UTC timestamp, log level, service name (`kaivinai-backend`), module, function, line number, correlation ID, and execution context. Used exclusively for runtime monitoring, performance diagnostics, and debugging.
+     - *Governance Audit Stream*: Immutable, append-only forensic records committed directly to PostgreSQL `governance_audit_log` via `AuditRepository`. Under no circumstances do operational stdout logs become an alternative or surrogate source of truth for epistemic governance or audit decisions.
+  2. **Bounded Correlation ID Handling & End-to-End Propagation**:
+     - Strict regex validation (`^[a-zA-Z0-9_\-]{8,64}$`) ensuring IDs are between 8 and 64 characters long and rejecting CR (`\r`), LF (`\n`), control codes, and injection payloads to prevent log forgery.
+     - Safe fallback: absent or invalid IDs automatically generate cryptographically safe `corr_` prefixed UUIDv4 tokens.
+     - Thread- and async-safe context propagation via `correlation_id_ctx` (`contextvars.ContextVar[str | None]`).
+     - HTTP request middleware (`correlation_id_middleware`) extracts incoming `X-Correlation-ID` or `X-Request-ID` headers, validates and binds to ContextVar, records execution duration, emits operational access logs, and exposes `X-Correlation-ID` on all responses.
+     - Celery worker hooks (`before_task_publish`, `task_prerun`, `task_postrun`, `task_failure`) inject correlation IDs into task message headers upon dispatch, restore worker ContextVar before task execution, emit structured lifecycle telemetry, and reset context tokens safely upon task completion.
+  3. **Comprehensive Sensitive Data Redaction**:
+     - `SensitiveDataFilter` and `redact_sensitive_data` recursively scrub sensitive dictionary keys (`password`, `access_token`, `refresh_token`, `secret`, `api_key`, `authorization`, `credentials`, etc.), regex patterns matching S3 presigned signatures (`X-Amz-Signature`), Bearer tokens, and binary media byte arrays (`[BINARY_DATA_N_BYTES]`).
+  4. **Post-Commit Audit Streaming & Reliability Guarantees**:
+     - Implemented `AuditBroadcaster`, `AuditService`, and `schedule_audit_broadcast_after_commit` in `backend/app/core/audit.py`.
+     - Authoritative PostgreSQL persistence executes first via `AuditRepository.record_audit_event()`.
+     - PostgreSQL `governance_audit_log` is the authoritative and permanent source of truth for all forensic and governance events.
+     - For database-backed request workflows, live audit broadcasts to Redis Pub/Sub and local subscribers are scheduled strictly **after** the request transaction (`get_db_session`) commits successfully to PostgreSQL via SQLAlchemy session commit event hooks.
+     - Transaction rollbacks, exceptions, and commit failures automatically purge pending notifications without emitting any broadcast frames.
+     - Multiple audit events recorded in a single transaction are each published exactly once in order after a successful commit.
+     - Missing or non-transactional session contexts in request workflows fail safe without triggering premature fallback broadcasts.
+     - Delivery semantics: Redis Pub/Sub (`kaivinai:governance:audit`) and in-memory subscriber queues remain transient and at-most-once. They do not provide durable delivery or gapless replay.
+     - If the application process terminates or the event loop closes after a database commit but before the asynchronous broadcast task completes, the live broadcast may be lost, while the authoritative database record remains durably persisted in PostgreSQL.
+     - Replay & Catch-Up: Authorized consumers recover missed events by querying PostgreSQL via `list_audit_events_for_resource` or `list_review_events_for_claim`.
+     - Monotonic sequence numbers (`stream_sequence`) provide in-process ordering.
+     - Role-based access control: subscription (`stream_audit_events`) and historical resource audit queries (`list_audit_events_for_resource`) are strictly restricted to CURATOR and ADMIN roles. Unauthorized caller attempts (LEARNER, ARTISAN, GUEST) raise `AuthorizationError`.
+  5. **Schema and Architectural Boundaries Preserved**:
+     - Zero database schema changes; PostgreSQL schema remains strictly at 22 tables with 1 baseline Alembic migration (`e72f51cfd2db_phase_3_schema_baseline.py`).
+     - Zero transactional outbox tables or new message brokers introduced.
+     - Zero external observability vendor libraries, proprietary APM agents, or heavyweight dependencies introduced.
+     - Stage 29 end-to-end golden path testing remains completely unstarted.
+- **Rationale**: Implements Stage 28 of Phase 12, Phase 13, and Phase 14 per `docs/IMPLEMENTATION_PLAN.md`. Provides production-grade observability and secure audit event streaming while preserving strict epistemic governance invariants.
+- **Alternatives Considered**: Direct operational logging of governance audit events without PostgreSQL persistence (strictly rejected: violates audit permanence and Section 1 constitutional invariants); External APM agents (Datadog/NewRelic) (rejected: unnecessary vendor lock-in for Stage 28 scope); Kafka / RabbitMQ event brokers (strictly rejected: violates broker simplicity baseline; Redis Pub/Sub satisfies streaming requirements without additional infrastructure); Pre-commit audit broadcast (strictly rejected: causes phantom notifications on transaction rollback; corrected via post-commit hooks).
+- **Affected Subsystem**: `backend/app/core/logging.py`, `backend/app/core/audit.py`, `backend/app/main.py`, `backend/app/workers/celery_app.py`, `backend/app/services/review_service.py`, `backend/tests/unit/test_observability.py`, `backend/tests/compliance/test_stage_28_boundaries.py`.
+- **Reversibility**: High; logging formatter and audit broadcaster are modular core components cleanly integrated through standard logging filters and repository interfaces.
+- **Limitations**:
+  - Live container integration: 48 live container integration tests requiring PostgreSQL/Redis/MinIO remain skipped in offline test runs.
+  - Redis Pub/Sub is at-most-once delivery across distributed worker processes; persistent replay is supported via PostgreSQL historical audit queries.
+  - Process shutdown immediately post-commit can drop live Pub/Sub delivery without affecting PostgreSQL persistence.
+- **Verification Results**:
+  - Stage 28 Focused Tests: 57/57 tests passing across `test_observability.py`, `test_review_service.py`, and `test_stage_28_boundaries.py`.
+  - Compliance Boundary Suite: 188 passed, 1 skipped across all 20 historical boundary test files (`test_stage_09_boundaries.py` through `test_stage_28_boundaries.py`).
+  - Total Offline Backend Suite: 609 passed, 1 skipped, 0 failed.
+  - Code Hygiene: Ruff lint clean (0 errors), Ruff format clean (173 files verified), Mypy static typing clean (0 errors across 173 source files), `git diff --check` clean.
+- **Status**: COMPLETE / LOCKED

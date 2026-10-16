@@ -10,7 +10,7 @@ Phase 13 Section 6 & Phase 14 Stage 08 Specification:
 """
 
 import logging
-import uuid
+import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -22,6 +22,12 @@ from app.api.health import router as health_router
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
+from app.core.logging import (
+    reset_correlation_id,
+    set_correlation_id,
+    setup_logging,
+    validate_and_sanitize_correlation_id,
+)
 from app.db.session import dispose_engine
 
 logger = logging.getLogger(__name__)
@@ -31,6 +37,10 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage application startup and graceful shutdown."""
     cfg = getattr(app.state, "settings", get_settings())
+    setup_logging(
+        service_name=cfg.PROJECT_NAME.lower(),
+        log_level="DEBUG" if cfg.DEBUG else "INFO",
+    )
     logger.info(
         "Starting %s (%s) in '%s' environment",
         cfg.PROJECT_NAME,
@@ -68,19 +78,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
-    # 2. Correlation ID Middleware
+    # 2. Correlation ID & Operational Request Logging Middleware
     @application.middleware("http")
     async def correlation_id_middleware(request: Request, call_next: Any) -> Response:
-        correlation_id = request.headers.get("X-Correlation-ID") or request.headers.get(
-            "X-Request-ID"
-        )
-        if not correlation_id:
-            correlation_id = f"corr_{uuid.uuid4().hex[:12]}"
+        raw_corr_id = request.headers.get("X-Correlation-ID") or request.headers.get("X-Request-ID")
+        correlation_id = validate_and_sanitize_correlation_id(raw_corr_id)
 
+        token = set_correlation_id(correlation_id)
         request.state.correlation_id = correlation_id
-        response: Response = await call_next(request)
-        response.headers["X-Correlation-ID"] = correlation_id
-        return response
+        start_time = time.perf_counter()
+
+        try:
+            response: Response = await call_next(request)
+            duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+            response.headers["X-Correlation-ID"] = correlation_id
+
+            # Emit structured operational telemetry
+            logger.info(
+                "HTTP request completed",
+                extra={
+                    "event": "http_request",
+                    "endpoint": request.url.path,
+                    "method": request.method,
+                    "status_code": response.status_code,
+                    "duration_ms": duration_ms,
+                    "correlation_id": correlation_id,
+                },
+            )
+            return response
+        finally:
+            reset_correlation_id(token)
 
     # 3. Standardized Exception Handlers
     register_exception_handlers(application)

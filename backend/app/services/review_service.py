@@ -121,6 +121,7 @@ class ReviewService:
         evidence_repo: EvidenceRepository,
         policy_service: PolicyService,
         embedding_service: "EmbeddingService | None" = None,
+        audit_service: Any = None,
     ) -> None:
         self._claim_repo = claim_repo
         self._audit_repo = audit_repo
@@ -129,6 +130,7 @@ class ReviewService:
         self._evidence_repo = evidence_repo
         self._policy_service = policy_service
         self._embedding_service = embedding_service
+        self._audit_service = audit_service
 
     async def _resolve_consent_for_claim(self, claim: KnowledgeClaim) -> ConsentDeed | None:
         """Resolve the governing consent deed for a knowledge claim.
@@ -399,15 +401,45 @@ class ReviewService:
         if commentary:
             audit_payload["commentary"] = commentary
 
-        await self._audit_repo.record_audit_event(
-            action_type=f"CLAIM_REVIEW_{action.value}",
-            resource_type="KNOWLEDGE_CLAIM",
-            resource_id=claim.id,
-            actor_id=security_context.user_id,
-            payload=audit_payload,
-            ip_address=ip_address,
-            correlation_id=correlation_id,
-        )
+        if self._audit_service is not None:
+            await self._audit_service.record_and_stream_audit_event(
+                action_type=f"CLAIM_REVIEW_{action.value}",
+                resource_type="KNOWLEDGE_CLAIM",
+                resource_id=claim.id,
+                actor_id=security_context.user_id,
+                payload=audit_payload,
+                ip_address=ip_address,
+                correlation_id=correlation_id,
+            )
+        else:
+            audit_log = await self._audit_repo.record_audit_event(
+                action_type=f"CLAIM_REVIEW_{action.value}",
+                resource_type="KNOWLEDGE_CLAIM",
+                resource_id=claim.id,
+                actor_id=security_context.user_id,
+                payload=audit_payload,
+                ip_address=ip_address,
+                correlation_id=correlation_id,
+            )
+            try:
+                from app.core.audit import (
+                    StreamedAuditEvent,
+                    audit_broadcaster,
+                    schedule_audit_broadcast_after_commit,
+                )
+
+                session = getattr(self._audit_repo, "_session", None)
+                schedule_audit_broadcast_after_commit(
+                    session=session,
+                    event=StreamedAuditEvent.from_domain(audit_log, correlation_id=correlation_id),
+                    broadcaster=audit_broadcaster,
+                )
+            except Exception as broadcast_err:
+                logger.warning(
+                    "Audit broadcast scheduling failed during review (non-fatal): %s",
+                    str(broadcast_err),
+                    extra={"correlation_id": correlation_id},
+                )
 
         logger.info(
             "Claim review completed: claim_id=%s, action=%s, new_status=%s, reviewer_id=%s, is_canonical=%s",

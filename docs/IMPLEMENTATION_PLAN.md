@@ -229,7 +229,7 @@ STAGE 24: Phase 8 Full Evaluation Harness, System Benchmark Runners & Promotion 
 STAGE 25: Phase 10 External Typed API Finalization, Consistency Audit & Contract Tests (/v1/*) [COMPLETE/LOCKED]
 STAGE 26: Next.js Presentation Application Shell & Typed API Client Boundary (Untrusted Client) [COMPLETE/LOCKED]
 STAGE 27: Learner & Artisan Presentation Experiences (Search, Player, Grounded Q&A, Studio UI, Accessibility) [COMPLETE/LOCKED]
-STAGE 28: Dual-Stream Observability, Correlation IDs & Audit Log Streaming
+STAGE 28: Dual-Stream Observability, Correlation IDs & Audit Log Streaming [COMPLETE/LOCKED]
 STAGE 29: End-to-End Vertical Slice Verification & Full CI Pipeline Hardening
 ```
 
@@ -1018,8 +1018,9 @@ The following capabilities are explicitly **DEFERRED** from the core build and m
 │       │                               │                      │ Search, media, studio,  │
 │       │                               │                      │ a11y, 33 tests pass.    │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
-│ **28**│ Dual-Stream Observability     │ `core/logging.py`    │ Correlation IDs traced; │
-│       │                               │                      │ audit logs streamed.    │
+│ **28**│ Dual-Stream Observability     │ `core/logging.py`,   │ [COMPLETE/LOCKED]       │
+│       │                               │ `core/audit.py`      │ Structured JSON & post- │
+│       │                               │                      │ commit audit streaming. │
 ├───────┼───────────────────────────────┼──────────────────────┼─────────────────────────┤
 │ **29**│ Vertical Slice & CI Hardening │ `tests/e2e/`, CI     │ Full golden path passes │
 │       │                               │ workflows            │ on fresh CI runners.    │
