@@ -51,20 +51,18 @@ jobs:
           --health-retries 5
 
       minio:
-        image: cgr.dev/chainguard/minio:latest-dev@sha256:b963236e6821c93316e1ba210183d908fc10a3edd7e1818ae9156723417afb95
+        image: bitnami/minio:latest
         env:
           MINIO_ROOT_USER: minioadmin
           MINIO_ROOT_PASSWORD: minioadmin
+          MINIO_DEFAULT_BUCKETS: kaivinai-media
         ports:
           - 9000:9000
         options: >-
-          --health-cmd "wget -q --spider http://localhost:9000/minio/health/live"
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 5
-        args:
-          - server
-          - /data
 
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/kaivinai_dev
