@@ -126,10 +126,15 @@ async def check_database_health(engine: AsyncEngine | None = None) -> bool:
             result = await conn.execute(text("SELECT 1;"))
             return result.scalar() == 1
     except Exception as err:
+        orig = getattr(err, "orig", None)
+        orig_err = orig if orig is not None else err
+        err_type = type(orig_err).__name__
+        err_msg = str(orig_err)[:500]
         logger.warning(
-            "Database health probe failed for %s: %s",
+            "Database health probe failed for %s: %s: %s",
             sanitize_database_url(str(target_engine.url)),
-            type(err).__name__,
+            err_type,
+            err_msg,
         )
         return False
 
