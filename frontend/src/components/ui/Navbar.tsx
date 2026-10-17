@@ -64,9 +64,10 @@ export function Navbar() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "0.85rem",
+            gap: "0.75rem",
             textDecoration: "none",
             color: "var(--text-primary)",
+            flexShrink: 0,
           }}
           aria-label="Kaivinai Home"
         >
@@ -83,45 +84,47 @@ export function Navbar() {
           >
             <WovenMark size={32} />
           </div>
-          <div>
-            <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem" }}>
-              <span
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.45rem",
-                  fontWeight: 600,
-                  letterSpacing: "0.01em",
-                  color: "var(--text-primary)",
-                  lineHeight: 1.1,
-                }}
-              >
-                Kaivinai
-              </span>
-              <span
-                style={{
-                  fontSize: "0.85rem",
-                  color: "var(--color-terracotta)",
-                  fontWeight: 500,
-                  fontFamily: "var(--font-serif)",
-                  letterSpacing: "0.02em",
-                }}
-              >
-                கைவினை
-              </span>
-            </div>
-            <p
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
+            <span
               style={{
-                fontSize: "0.72rem",
+                fontFamily: "var(--font-serif)",
+                fontSize: "1.35rem",
+                fontWeight: 600,
+                letterSpacing: "-0.01em",
+                color: "var(--text-primary)",
+                lineHeight: 1.05,
+              }}
+            >
+              Kaivinai
+            </span>
+            <span
+              style={{
+                fontFamily: "var(--font-serif)",
+                fontSize: "0.75rem",
+                color: "var(--color-terracotta)",
+                fontWeight: 500,
+                letterSpacing: "0.02em",
+                lineHeight: 1.2,
+                marginTop: "1px",
+              }}
+            >
+              கைவினை
+            </span>
+            <span
+              style={{
+                fontSize: "0.58rem",
                 color: "var(--text-muted)",
-                margin: 0,
-                letterSpacing: "0.04em",
+                letterSpacing: "0.05em",
                 textTransform: "uppercase",
                 fontFamily: "var(--font-sans)",
                 fontWeight: 500,
+                lineHeight: 1.15,
+                marginTop: "1px",
+                whiteSpace: "nowrap",
               }}
             >
-              Living Craft Knowledge Archive
-            </p>
+              A Living Craft Archive
+            </span>
           </div>
         </Link>
 
@@ -131,7 +134,7 @@ export function Navbar() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "1.75rem",
+            gap: "1.35rem",
           }}
           className="desktop-nav"
         >
@@ -142,7 +145,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 style={{
-                  fontSize: "0.925rem",
+                  fontSize: "0.875rem",
                   fontWeight: isActive ? 600 : 500,
                   color: link.isSpecial
                     ? "var(--color-terracotta)"
@@ -152,7 +155,8 @@ export function Navbar() {
                   textDecoration: "none",
                   letterSpacing: "0.01em",
                   position: "relative",
-                  padding: "0.4rem 0",
+                  padding: "0.35rem 0.15rem",
+                  whiteSpace: "nowrap",
                   transition: "color 0.15s ease",
                 }}
               >
@@ -313,7 +317,18 @@ export function Navbar() {
       )}
 
       <style jsx global>{`
-        @media (max-width: 820px) {
+        @media (max-width: 1120px) and (min-width: 961px) {
+          .desktop-nav {
+            gap: 0.85rem !important;
+          }
+          .desktop-nav a {
+            font-size: 0.825rem !important;
+          }
+          .desktop-status {
+            gap: 0.4rem !important;
+          }
+        }
+        @media (max-width: 960px) {
           .desktop-nav {
             display: none !important;
           }
