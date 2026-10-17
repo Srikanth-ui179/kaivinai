@@ -84,6 +84,10 @@ class S3StorageAdapter(StorageAdapter):
         from app.core.config import get_settings
 
         settings = get_settings()
+        if not settings.is_storage_configured:
+            raise StorageError("Object storage vault is not configured in this environment.")
+        assert settings.S3_ACCESS_KEY_ID is not None
+        assert settings.S3_SECRET_ACCESS_KEY is not None
         return cls(
             endpoint_url=settings.S3_ENDPOINT_URL,
             bucket_name=settings.S3_BUCKET_NAME,

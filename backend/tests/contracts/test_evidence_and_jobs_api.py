@@ -32,6 +32,7 @@ from app.api.deps import (
     get_security_context,
     get_storage_adapter,
 )
+from app.core.config import Settings
 from app.domain.consent import AccessScope, ConsentDeed, UsageRights
 from app.domain.evidence import MasterMediaAsset, MediaType
 from app.domain.identity import SecurityContext, User, UserRole
@@ -286,6 +287,95 @@ class TestEvidenceAndJobsAPIContracts:
         """POST /v1/ingest/evidence/resolve is unmounted and returns 404 (only /v1/media/evidence/resolve is canonical)."""
         resp = client.post("/v1/ingest/evidence/resolve", json={"evidence_ref": "ev_ref_123"})
         assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_resolve_evidence_stream_storage_unconfigured_fails_closed_503(
+        self,
+        client: TestClient,
+        mock_evidence_repo: MagicMock,
+        mock_consent_repo: MagicMock,
+        artisan_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """POST /v1/media/evidence/resolve returns HTTP 503 when storage is unconfigured."""
+        media = _make_sample_media(artisan_user.id)
+        consent = _make_sample_consent(artisan_user.id, media.id, allows_ai=True)
+        token = generate_evidence_token(master_media_id=media.id)
+
+        mock_evidence_repo.get_master_media.return_value = media
+        mock_consent_repo.list_deeds_for_media.return_value = [consent]
+
+        unconfigured_settings = Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="production-secure-random-token-32-chars-long",
+            DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+            REDIS_URL="rediss://default:token@host:6379",
+        )
+        monkeypatch.setattr("app.api.deps.get_settings", lambda: unconfigured_settings)
+
+        # Remove the fixture override for get_storage_adapter so real dependency runs
+        app.dependency_overrides.pop(get_storage_adapter, None)
+
+        payload = {"evidence_ref": token}
+        resp = client.post("/v1/media/evidence/resolve", json=payload)
+        assert resp.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+
+        err = resp.json()["error"]
+        assert err["code"] == "STORAGE_NOT_CONFIGURED"
+        assert err["category"] == "SERVICE_UNAVAILABLE"
+        assert err["http_status"] == 503
+        assert "Object storage vault is not configured" in err["message"]
+
+    def test_resolve_evidence_stream_unauthenticated_fails_with_401_first(
+        self,
+        client: TestClient,
+    ) -> None:
+        """POST /v1/media/evidence/resolve preserves auth boundary even without storage."""
+        # Remove auth overrides
+        app.dependency_overrides.pop(get_current_user, None)
+        app.dependency_overrides.pop(get_security_context, None)
+        app.dependency_overrides.pop(get_storage_adapter, None)
+
+        resp = client.post("/v1/media/evidence/resolve", json={"evidence_ref": "any_ref"})
+        assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+        assert resp.json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
+
+    def test_dispatch_ingestion_storage_unconfigured_fails_closed_503(
+        self,
+        client: TestClient,
+        mock_evidence_repo: MagicMock,
+        mock_consent_repo: MagicMock,
+        artisan_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """POST /v1/ingest/dispatch returns HTTP 503 when storage adapter is unconfigured."""
+        media = _make_sample_media(artisan_user.id)
+        consent = _make_sample_consent(artisan_user.id, media.id, allows_ai=True)
+        mock_evidence_repo.get_master_media.return_value = media
+        mock_consent_repo.list_deeds_for_media.return_value = [consent]
+
+        unconfigured_settings = Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="production-secure-random-token-32-chars-long",
+            DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+            REDIS_URL="rediss://default:token@host:6379",
+        )
+        monkeypatch.setattr("app.api.deps.get_settings", lambda: unconfigured_settings)
+
+        # Remove ingestion_service and storage_adapter overrides so real dependency chain runs
+        app.dependency_overrides.pop(get_ingestion_service, None)
+        app.dependency_overrides.pop(get_storage_adapter, None)
+
+        payload = {
+            "media_asset_id": str(media.id),
+            "pipeline_version": "pipe_v2.0",
+        }
+        resp = client.post("/v1/ingest/dispatch", json=payload)
+        assert resp.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+
+        err = resp.json()["error"]
+        assert err["code"] == "STORAGE_NOT_CONFIGURED"
+        assert err["category"] == "SERVICE_UNAVAILABLE"
+        assert err["http_status"] == 503
 
     def test_get_job_progress_success(
         self,

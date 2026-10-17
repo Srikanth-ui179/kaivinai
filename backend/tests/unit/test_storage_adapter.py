@@ -716,3 +716,73 @@ async def test_promote_staging_to_vault_enforces_vault_prefix(
             staging_key="staging/123/file.mp4",
             vault_key="derivatives/123/file.mp4",
         )
+
+
+def test_storage_not_configured_error_properties() -> None:
+    """Verify StorageNotConfiguredError inherits from StorageError and AppError with 503 status."""
+    from app.api.deps import StorageNotConfiguredError
+    from app.core.errors import AppError, ErrorCategory
+
+    err = StorageNotConfiguredError()
+    assert isinstance(err, StorageError)
+    assert isinstance(err, AppError)
+    assert err.http_status == 503
+    assert err.code == "STORAGE_NOT_CONFIGURED"
+    assert err.category == ErrorCategory.SERVICE_UNAVAILABLE
+    assert "Object storage vault is not configured" in err.message
+
+
+def test_get_storage_adapter_fail_closed_when_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify get_storage_adapter() raises StorageNotConfiguredError when S3 is unconfigured."""
+    from app.api.deps import StorageNotConfiguredError, get_storage_adapter
+    from app.core.config import Settings
+
+    unconfigured_settings = Settings(
+        ENVIRONMENT="production",
+        SECRET_KEY="production-secure-random-token-32-chars-long",
+        DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+        REDIS_URL="rediss://default:token@host:6379",
+    )
+    monkeypatch.setattr("app.api.deps.get_settings", lambda: unconfigured_settings)
+
+    with pytest.raises(StorageNotConfiguredError) as exc_info:
+        get_storage_adapter()
+    assert exc_info.value.http_status == 503
+    assert exc_info.value.code == "STORAGE_NOT_CONFIGURED"
+
+
+def test_get_storage_adapter_success_when_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify get_storage_adapter() returns S3StorageAdapter when S3 is configured."""
+    from app.api.deps import get_storage_adapter
+    from app.core.config import Settings
+
+    configured_settings = Settings(
+        ENVIRONMENT="production",
+        SECRET_KEY="production-secure-random-token-32-chars-long",
+        DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+        REDIS_URL="rediss://default:token@host:6379",
+        S3_ACCESS_KEY_ID="valid-access-key",
+        S3_SECRET_ACCESS_KEY="valid-secret-key",
+    )
+    monkeypatch.setattr("app.api.deps.get_settings", lambda: configured_settings)
+
+    adapter = get_storage_adapter()
+    assert isinstance(adapter, S3StorageAdapter)
+    assert adapter.access_key_id == "valid-access-key"
+
+
+def test_s3_storage_adapter_from_settings_raises_when_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify S3StorageAdapter.from_settings() raises StorageError when S3 is unconfigured."""
+    from app.core.config import Settings
+
+    unconfigured_settings = Settings(
+        ENVIRONMENT="production",
+        SECRET_KEY="production-secure-random-token-32-chars-long",
+        DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+        REDIS_URL="rediss://default:token@host:6379",
+    )
+    monkeypatch.setattr("app.core.config.get_settings", lambda: unconfigured_settings)
+
+    with pytest.raises(StorageError) as exc_info:
+        S3StorageAdapter.from_settings()
+    assert "Object storage vault is not configured" in str(exc_info.value)

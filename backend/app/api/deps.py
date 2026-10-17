@@ -6,19 +6,26 @@ and SecurityContext resolution conforming to Phase 10 and Phase 12 architecture.
 
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from typing import Annotated
+from typing import Annotated, Any
 
 import redis.asyncio as aioredis
-from fastapi import Depends, Header
+from fastapi import Depends, Header, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.generation import MockGroundedGenerationAdapter
 from app.adapters.storage import S3StorageAdapter, StorageAdapter
+from app.adapters.storage.base import StorageError
 from app.adapters.translation import MockTranslationAdapter
 from app.adapters.transliteration import MockTransliterationAdapter
 from app.adapters.validation import MockGroundingValidatorAdapter
-from app.core.errors import AuthenticationError, AuthorizationError
+from app.core.config import get_settings
+from app.core.errors import (
+    AppError,
+    AuthenticationError,
+    AuthorizationError,
+    ErrorCategory,
+)
 from app.core.redis import get_redis_client
 from app.db.session import get_async_session
 from app.domain.identity import SecurityContext, User, UserRole
@@ -95,9 +102,45 @@ async def get_audit_repository(
     return AuditRepository(session)
 
 
+class StorageNotConfiguredError(StorageError, AppError):
+    """Raised when object storage is unconfigured in the current environment."""
+
+    def __init__(
+        self,
+        message: str = "Object storage vault is not configured in this environment.",
+        code: str = "STORAGE_NOT_CONFIGURED",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        StorageError.__init__(self, message=message, details=details)
+        AppError.__init__(
+            self,
+            message=message,
+            code=code,
+            category=ErrorCategory.SERVICE_UNAVAILABLE,
+            http_status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            details=details,
+        )
+
+
 def get_storage_adapter() -> StorageAdapter:
-    """Provide S3StorageAdapter configured from current application settings."""
-    return S3StorageAdapter.from_settings()
+    """Provide S3StorageAdapter configured from current application settings.
+
+    Fails closed with structured HTTP 503 (STORAGE_NOT_CONFIGURED) if storage
+    credentials are not configured in this environment.
+    """
+    settings = get_settings()
+    if not settings.is_storage_configured:
+        raise StorageNotConfiguredError()
+    assert settings.S3_ACCESS_KEY_ID is not None
+    assert settings.S3_SECRET_ACCESS_KEY is not None
+    return S3StorageAdapter(
+        endpoint_url=settings.S3_ENDPOINT_URL,
+        bucket_name=settings.S3_BUCKET_NAME,
+        access_key_id=settings.S3_ACCESS_KEY_ID,
+        secret_access_key=settings.S3_SECRET_ACCESS_KEY,
+        region=settings.S3_REGION,
+        use_ssl=settings.S3_USE_SSL,
+    )
 
 
 async def get_policy_service(

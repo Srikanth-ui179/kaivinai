@@ -179,3 +179,52 @@ def test_managed_stack_production_configuration_validates() -> None:
     assert settings.CELERY_BROKER_URL == settings.REDIS_URL
     assert settings.S3_REGION == "auto"
     assert settings.S3_USE_SSL is True
+    assert settings.is_storage_configured is True
+
+
+def test_production_unconfigured_storage_validates() -> None:
+    """Verify production starts cleanly on free tier without external S3 credentials."""
+    settings = Settings(
+        ENVIRONMENT="production",
+        DEBUG=False,
+        SECRET_KEY="production-secure-random-token-32-chars-long",
+        DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+        REDIS_URL="rediss://default:upstash_token@redis.upstash.io:6379",
+    )
+    assert settings.ENVIRONMENT == "production"
+    assert settings.S3_ACCESS_KEY_ID is None
+    assert settings.S3_SECRET_ACCESS_KEY is None
+    assert settings.is_storage_configured is False
+
+
+def test_production_fail_fast_on_partial_storage_credentials() -> None:
+    """Verify production fails fast if only one of S3 access key / secret is provided."""
+    # Only access key provided
+    with pytest.raises(ValidationError) as exc_info1:
+        Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="production-secure-random-token-32-chars-long",
+            DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@db.internal:5432/kaivinai_prod",
+            S3_ACCESS_KEY_ID="only-access-key",
+            S3_SECRET_ACCESS_KEY=None,
+        )
+    assert "Both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be provided" in str(exc_info1.value)
+
+    # Only secret key provided
+    with pytest.raises(ValidationError) as exc_info2:
+        Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="production-secure-random-token-32-chars-long",
+            DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@db.internal:5432/kaivinai_prod",
+            S3_ACCESS_KEY_ID=None,
+            S3_SECRET_ACCESS_KEY="only-secret-key",
+        )
+    assert "Both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be provided" in str(exc_info2.value)
+
+
+def test_development_defaults_retain_minio_credentials() -> None:
+    """Verify development defaults retain minioadmin credentials for local docker-compose."""
+    settings = Settings(ENVIRONMENT="development")
+    assert settings.S3_ACCESS_KEY_ID == "minioadmin"
+    assert settings.S3_SECRET_ACCESS_KEY == "minioadmin"
+    assert settings.is_storage_configured is True

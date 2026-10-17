@@ -81,10 +81,15 @@ class Settings(BaseSettings):
     # S3-Compatible Object Storage (MinIO / AWS S3)
     S3_ENDPOINT_URL: str = "http://localhost:9000"
     S3_BUCKET_NAME: str = "kaivinai-media"
-    S3_ACCESS_KEY_ID: str = "minioadmin"
-    S3_SECRET_ACCESS_KEY: str = "minioadmin"
+    S3_ACCESS_KEY_ID: str | None = None
+    S3_SECRET_ACCESS_KEY: str | None = None
     S3_REGION: str = "us-east-1"
     S3_USE_SSL: bool = False
+
+    @property
+    def is_storage_configured(self) -> bool:
+        """Check whether S3-compatible object storage credentials are configured."""
+        return bool(self.S3_ACCESS_KEY_ID and self.S3_SECRET_ACCESS_KEY)
 
     # Observability & Logging
     LOG_LEVEL: LogLevelType = "INFO"
@@ -105,6 +110,13 @@ class Settings(BaseSettings):
         if self.CELERY_RESULT_BACKEND is None:
             self.CELERY_RESULT_BACKEND = self.REDIS_URL
 
+        # Fall back development S3 credentials to default MinIO credentials
+        if self.ENVIRONMENT == "development":
+            if self.S3_ACCESS_KEY_ID is None:
+                self.S3_ACCESS_KEY_ID = "minioadmin"
+            if self.S3_SECRET_ACCESS_KEY is None:
+                self.S3_SECRET_ACCESS_KEY = "minioadmin"
+
         # Strict fail-fast validations for Staging and Production
         if self.ENVIRONMENT in ("staging", "production"):
             if self.DEBUG:
@@ -115,9 +127,15 @@ class Settings(BaseSettings):
                     f"SECRET_KEY must be a secure random string of at least 32 characters in '{self.ENVIRONMENT}'"
                 )
 
+            # S3 credentials: if provided, reject default MinIO credentials and enforce complete pair
             if self.S3_ACCESS_KEY_ID == "minioadmin" or self.S3_SECRET_ACCESS_KEY == "minioadmin":
                 raise ValueError(
                     f"Default MinIO credentials are prohibited in '{self.ENVIRONMENT}'"
+                )
+
+            if bool(self.S3_ACCESS_KEY_ID) != bool(self.S3_SECRET_ACCESS_KEY):
+                raise ValueError(
+                    f"Both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be provided if object storage is configured in '{self.ENVIRONMENT}'"
                 )
 
             if "postgres:postgres" in self.DATABASE_URL:
