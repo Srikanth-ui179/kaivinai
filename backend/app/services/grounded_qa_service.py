@@ -18,11 +18,32 @@ import time
 import uuid
 from typing import Any
 
-from evaluation.runners.metrics import (
-    compute_citation_precision,
-    compute_faithfulness_ratio,
-    compute_unsupported_claim_rate,
-)
+try:
+    from evaluation.runners.metrics import (
+        compute_citation_precision,
+        compute_faithfulness_ratio,
+        compute_unsupported_claim_rate,
+    )
+except ImportError:
+    # Deterministic standalone fallbacks for production runtime when offline evaluation package is absent
+    def compute_faithfulness_ratio(entailed_count: int, total_count: int) -> float:
+        if total_count <= 0:
+            return 1.0
+        return float(max(0, min(total_count, entailed_count)) / total_count)
+
+    def compute_unsupported_claim_rate(unsupported_count: int, total_count: int) -> float:
+        if total_count <= 0:
+            return 0.0
+        return float(max(0, min(total_count, unsupported_count)) / total_count)
+
+    def compute_citation_precision(
+        cited_anchor_ids: list[Any], gold_anchor_ids: list[Any]
+    ) -> float:
+        if not cited_anchor_ids:
+            return 1.0 if not gold_anchor_ids else 0.0
+        gold_set = set(gold_anchor_ids)
+        hits = sum(1 for a in cited_anchor_ids if a in gold_set)
+        return float(hits / len(cited_anchor_ids))
 
 from app.adapters.interfaces import (
     GenerationDraft,
