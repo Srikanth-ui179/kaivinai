@@ -252,12 +252,36 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
                       fontSize: "0.9rem",
                       cursor: "pointer",
                       color: "var(--text-primary)",
+                      backgroundColor: "transparent",
                     }}
                     aria-required="true"
                   />
                   <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.5rem", display: "block" }}>
                     Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG (Max 500 MB).
                   </span>
+                  {file && (
+                    <div
+                      id="selected-file-badge"
+                      style={{
+                        marginTop: "0.75rem",
+                        padding: "0.5rem 0.85rem",
+                        backgroundColor: "var(--input-bg, #FFFFFF)",
+                        borderRadius: "var(--radius-sm)",
+                        border: "1px solid var(--color-forest)",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.5rem",
+                        fontSize: "0.85rem",
+                        color: "var(--text-primary)",
+                      }}
+                    >
+                      <span style={{ color: "var(--color-forest)", fontWeight: 600 }}>✓ Selected:</span>
+                      <strong style={{ wordBreak: "break-all" }}>{file.name}</strong>
+                      <span style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>
+                        ({(file.size / (1024 * 1024)).toFixed(2)} MB)
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

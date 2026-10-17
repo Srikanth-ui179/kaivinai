@@ -44,7 +44,13 @@ export default function StudioPage() {
       sessionManager.setSession(tokenRes, userProfile);
     } catch (err) {
       if (err instanceof KaivinaiAPIError) {
-        setAuthError(err.message);
+        if (err.status === 401 || err.status === 403) {
+          setAuthError(err.message || "Invalid username or password. Please verify your artisan credentials.");
+        } else if (err.code === "NETWORK_ERROR") {
+          setAuthError("Archive authentication gateway is currently offline or unreachable. Please try again later.");
+        } else {
+          setAuthError(err.message);
+        }
       } else if (err instanceof Error) {
         setAuthError(err.message);
       } else {

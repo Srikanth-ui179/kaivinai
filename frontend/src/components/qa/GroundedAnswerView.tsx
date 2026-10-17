@@ -35,7 +35,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
         <CardHeader>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
             <Badge variant="slate" size="md">
-              Archival Documentation Boundary
+              Authoritative Epistemic Abstention
             </Badge>
             <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
               Trace: {(answer.retrieval_trace_id || "").slice(0, 10)}...
@@ -72,7 +72,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
 
           {answer.abstention_detail && (
             <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1.5rem" }}>
-              <strong>Boundary Code:</strong> {String(answer.abstention_detail.reason || "INSUFFICIENT_EVIDENCE")}
+              <strong>Boundary Code:</strong> {String(answer.abstention_detail.reason_code || answer.abstention_detail.reason || "INSUFFICIENT_EVIDENCE")}
             </div>
           )}
 

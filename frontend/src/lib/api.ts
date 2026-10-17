@@ -74,14 +74,43 @@ export class KaivinaiAPIError extends Error {
 
 export class KaivinaiClient {
   private readonly baseUrl: string;
+  private readonly unconfiguredError: string | null = null;
   private tokenProvider: (() => string | null) | null = null;
 
   constructor(baseUrl?: string) {
-    this.baseUrl = (
-      baseUrl ||
-      (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_URL) ||
-      "http://localhost:8000"
-    ).replace(/\/+$/, "");
+    const envUrl = process.env.NEXT_PUBLIC_API_URL;
+    const hasRewriteProxy = process.env.NEXT_PUBLIC_HAS_BACKEND_REWRITE === "true";
+
+    if (baseUrl) {
+      // 1. Explicit baseUrl parameter (highest precedence, used in unit/contract tests)
+      this.baseUrl = baseUrl.replace(/\/+$/, "");
+    } else if (envUrl && (envUrl.startsWith("http://") || envUrl.startsWith("https://"))) {
+      // 2. Direct external backend URL specified via NEXT_PUBLIC_API_URL
+      this.baseUrl = envUrl.replace(/\/+$/, "");
+    } else if (hasRewriteProxy) {
+      // 3. Same-origin rewrite proxy configured via BACKEND_API_URL or NEXT_PUBLIC_API_URL at build time
+      this.baseUrl = "";
+    } else if (typeof window !== "undefined") {
+      // 4. Running in browser:
+      if (window.location.protocol === "https:" || process.env.NODE_ENV === "production") {
+        // In production HTTPS (e.g. Vercel), no backend URL and no rewrite proxy were configured.
+        // Do NOT silently fall back to relative paths or localhost.
+        this.baseUrl = "";
+        this.unconfiguredError =
+          "Kaivinai production API gateway is not configured. Neither NEXT_PUBLIC_API_URL nor BACKEND_API_URL was provided at build time. No production backend is deployed or reachable.";
+      } else {
+        // Local HTTP development default (e.g. http://localhost:3000 -> http://localhost:8000)
+        this.baseUrl = "http://localhost:8000";
+      }
+    } else if (process.env.NODE_ENV === "production") {
+      // 5. Node SSR production environment with no backend configured
+      this.baseUrl = "";
+      this.unconfiguredError =
+        "Kaivinai production API gateway is not configured. Neither NEXT_PUBLIC_API_URL nor BACKEND_API_URL was provided at build time. No production backend is deployed or reachable.";
+    } else {
+      // 6. Node local development / test default
+      this.baseUrl = "http://localhost:8000";
+    }
   }
 
   /**
@@ -95,7 +124,17 @@ export class KaivinaiClient {
    * Core request dispatcher with correlation propagation and safe error deserialization.
    */
   private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const url = new URL(`${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`);
+    const cleanPath = path.startsWith("/") ? path : `/${path}`;
+    const fullTarget = `${this.baseUrl}${cleanPath}`;
+    const url =
+      fullTarget.startsWith("http://") || fullTarget.startsWith("https://")
+        ? new URL(fullTarget)
+        : new URL(
+            fullTarget,
+            typeof window !== "undefined" && window.location.origin
+              ? window.location.origin
+              : "http://localhost:3000"
+          );
 
     if (options.params) {
       Object.entries(options.params).forEach(([key, val]) => {
@@ -122,6 +161,19 @@ export class KaivinaiClient {
     headers["X-Request-ID"] = correlationId;
     headers["X-Correlation-ID"] = correlationId;
 
+    // Fail-fast when production API gateway is not configured
+    if (this.unconfiguredError) {
+      throw new KaivinaiAPIError(0, {
+        code: "CONFIGURATION_ERROR",
+        message: this.unconfiguredError,
+        details: {
+          configured: false,
+          missingEnvVars: ["NEXT_PUBLIC_API_URL", "BACKEND_API_URL"],
+        },
+        correlation_id: correlationId,
+      });
+    }
+
     // Optional Idempotency key
     if (options.idempotencyKey) {
       headers["Idempotency-Key"] = options.idempotencyKey;
@@ -142,13 +194,23 @@ export class KaivinaiClient {
     try {
       response = await fetch(url.toString(), fetchOptions);
     } catch (networkErr) {
+      const origMsg =
+        networkErr instanceof Error
+          ? networkErr.message
+          : "Network connection to authoritative backend failed";
+      const isGenericFetchFailure =
+        origMsg === "Failed to fetch" ||
+        origMsg.includes("NetworkError") ||
+        origMsg.includes("network error") ||
+        origMsg.includes("Load failed");
+      const friendlyMsg = isGenericFetchFailure
+        ? "Unable to connect to the Kaivinai archive gateway. The backend service is currently offline or unreachable."
+        : origMsg;
+
       throw new KaivinaiAPIError(0, {
         code: "NETWORK_ERROR",
-        message:
-          networkErr instanceof Error
-            ? networkErr.message
-            : "Network connection to authoritative backend failed",
-        details: { url: url.toString() },
+        message: friendlyMsg,
+        details: { url: url.toString(), originalError: origMsg },
         correlation_id: correlationId,
       });
     }
@@ -170,9 +232,15 @@ export class KaivinaiClient {
       if (errEnvelope && errEnvelope.error) {
         throw new KaivinaiAPIError(response.status, errEnvelope.error);
       }
+
+      const isProxy404 = response.status === 404 && this.baseUrl === "";
+      const defaultMessage = isProxy404
+        ? "API route not found on gateway. Verify that the backend service is deployed and the rewrite destination is reachable."
+        : response.statusText || "Request failed";
+
       throw new KaivinaiAPIError(response.status, {
         code: `HTTP_${response.status}`,
-        message: response.statusText || "Request failed",
+        message: defaultMessage,
         details: typeof payload === "object" ? (payload as Record<string, unknown>) : null,
         correlation_id: correlationId,
       });

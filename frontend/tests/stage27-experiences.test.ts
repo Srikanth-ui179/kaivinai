@@ -29,6 +29,8 @@ import {
   resolveHealthStatus,
   resolveHealthTooltip,
 } from "../src/components/ui/StatusIndicator";
+import { Input } from "../src/components/ui/Input";
+import { Select } from "../src/components/ui/Select";
 import {
   EvidenceStreamResponse,
   GroundedAnswerResponse,
@@ -976,4 +978,143 @@ test("UI Utility: formatComponentHealth formats status values safely", () => {
   assert.equal(formatComponentHealth(undefined), "UNKNOWN");
   assert.equal(formatComponentHealth(null), "UNKNOWN");
   assert.equal(formatComponentHealth("custom_status"), "CUSTOM_STATUS");
+});
+
+// =============================================================================
+// 9. Accessible Form Controls & Theming Boundaries
+// =============================================================================
+
+test("UI Component: Input renders with accessible semantic classes, theme tokens, and error states without hardcoded white background", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(Input, {
+      label: "Search Craft Archive",
+      placeholder: "e.g., Kalamkari bamboo pen",
+      defaultValue: "mordant dye",
+      error: "Invalid query term",
+    })
+  );
+
+  // Verifies label association
+  assert.ok(html.includes("Search Craft Archive"));
+  assert.ok(html.includes("for=\"input-search-craft-archive\""));
+  assert.ok(html.includes("id=\"input-search-craft-archive\""));
+
+  // Verifies accessible error wiring
+  assert.ok(html.includes("aria-invalid=\"true\""));
+  assert.ok(html.includes("aria-describedby=\"input-search-craft-archive-error\""));
+  assert.ok(html.includes("id=\"input-search-craft-archive-error\""));
+  assert.ok(html.includes("Invalid query term"));
+
+  // Verifies semantic class and theme token usage (no hardcoded pure-white background)
+  assert.ok(html.includes("class=\"ui-input"));
+  assert.ok(html.includes("var(--input-bg"));
+  assert.ok(html.includes("var(--input-text"));
+  assert.ok(!html.includes("background-color:#FFFFFF"));
+});
+
+test("UI Component: Select renders with accessible semantic classes, theme tokens, and dark/light readable option styling", () => {
+  const options = [
+    { label: "All Craft Traditions", value: "ALL" },
+    { label: "Sikalnayakanpet Kalamkari", value: "trad_kalamkari_001" },
+  ];
+
+  const html = renderToStaticMarkup(
+    React.createElement(Select, {
+      label: "Craft Tradition",
+      options,
+      defaultValue: "ALL",
+    })
+  );
+
+  // Verifies label association
+  assert.ok(html.includes("Craft Tradition"));
+  assert.ok(html.includes("for=\"select-craft-tradition\""));
+  assert.ok(html.includes("id=\"select-craft-tradition\""));
+
+  // Verifies semantic class and theme token usage (no hardcoded pure-white background)
+  assert.ok(html.includes("class=\"ui-select"));
+  assert.ok(html.includes("var(--input-bg"));
+  assert.ok(html.includes("var(--input-text"));
+  assert.ok(!html.includes("background-color:#FFFFFF"));
+
+  // Verifies option styling carries theme-aware styling
+  assert.ok(html.includes("var(--input-option-bg"));
+  assert.ok(html.includes("Sikalnayakanpet Kalamkari"));
+});
+
+test("Production API Base URL: resolves to relative root when rewrite proxy is configured in production", () => {
+  const env = process.env as Record<string, string | undefined>;
+  const origNodeEnv = env.NODE_ENV;
+  const origApiUrl = env.NEXT_PUBLIC_API_URL;
+  const origRewrite = env.NEXT_PUBLIC_HAS_BACKEND_REWRITE;
+  try {
+    env.NODE_ENV = "production";
+    delete env.NEXT_PUBLIC_API_URL;
+    env.NEXT_PUBLIC_HAS_BACKEND_REWRITE = "true";
+
+    const prodClient = new KaivinaiClient();
+    // @ts-expect-error - inspecting private baseUrl for regression verification
+    assert.equal(prodClient.baseUrl, "");
+    // @ts-expect-error - inspecting private unconfiguredError
+    assert.equal(prodClient.unconfiguredError, null);
+  } finally {
+    env.NODE_ENV = origNodeEnv;
+    if (origApiUrl !== undefined) {
+      env.NEXT_PUBLIC_API_URL = origApiUrl;
+    }
+    if (origRewrite !== undefined) {
+      env.NEXT_PUBLIC_HAS_BACKEND_REWRITE = origRewrite;
+    } else {
+      delete env.NEXT_PUBLIC_HAS_BACKEND_REWRITE;
+    }
+  }
+});
+
+test("Production API Configuration: throws explicit CONFIGURATION_ERROR when neither NEXT_PUBLIC_API_URL nor rewrite proxy exists", async () => {
+  const env = process.env as Record<string, string | undefined>;
+  const origNodeEnv = env.NODE_ENV;
+  const origApiUrl = env.NEXT_PUBLIC_API_URL;
+  const origRewrite = env.NEXT_PUBLIC_HAS_BACKEND_REWRITE;
+  try {
+    env.NODE_ENV = "production";
+    delete env.NEXT_PUBLIC_API_URL;
+    delete env.NEXT_PUBLIC_HAS_BACKEND_REWRITE;
+
+    const prodClient = new KaivinaiClient();
+    try {
+      await prodClient.health.getReady();
+      assert.fail("Expected configuration error");
+    } catch (err) {
+      assert.ok(err instanceof KaivinaiAPIError);
+      assert.equal(err.code, "CONFIGURATION_ERROR");
+      assert.ok(err.message.includes("Neither NEXT_PUBLIC_API_URL nor BACKEND_API_URL was provided"));
+    }
+  } finally {
+    env.NODE_ENV = origNodeEnv;
+    if (origApiUrl !== undefined) {
+      env.NEXT_PUBLIC_API_URL = origApiUrl;
+    }
+    if (origRewrite !== undefined) {
+      env.NEXT_PUBLIC_HAS_BACKEND_REWRITE = origRewrite;
+    }
+  }
+});
+
+test("Network Error Message: returns explicit archive gateway offline message on fetch failure", async () => {
+  const client = new KaivinaiClient("http://mock-api");
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+
+  try {
+    await client.health.getReady();
+    assert.fail("Expected network failure");
+  } catch (err) {
+    assert.ok(err instanceof KaivinaiAPIError);
+    assert.equal(err.code, "NETWORK_ERROR");
+    assert.ok(err.message.includes("offline or unreachable"));
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

@@ -39,18 +39,25 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             fontSize: "0.95rem",
             fontFamily: "inherit",
             borderRadius: "var(--radius-sm)",
-            border: `1px solid ${hasError ? "var(--color-crimson)" : "var(--border-strong)"}`,
-            backgroundColor: "#FFFFFF",
-            color: "var(--text-primary)",
+            border: `1px solid ${hasError ? "var(--color-crimson)" : "var(--input-border, var(--border-strong))"}`,
+            backgroundColor: "var(--input-bg, #FFFFFF)",
+            color: "var(--input-text, var(--text-primary))",
             outline: "none",
-            transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+            transition: "border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease",
             ...style,
           }}
           className={`ui-select ${className}`}
           {...props}
         >
           {options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
+            <option
+              key={opt.value}
+              value={opt.value}
+              style={{
+                backgroundColor: "var(--input-option-bg, var(--input-bg, #FFFFFF))",
+                color: "var(--input-option-text, var(--input-text, var(--text-primary)))",
+              }}
+            >
               {opt.label}
             </option>
           ))}

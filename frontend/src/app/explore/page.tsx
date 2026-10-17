@@ -125,20 +125,38 @@ function ExploreContent() {
     }
   };
 
-  const loadGlossary = async () => {
+  const loadGlossary = async (force: boolean = false, overrideCraft?: string) => {
     setActiveTab("glossary");
-    if (terms.length > 0) return;
+    const activeCraft = overrideCraft !== undefined ? overrideCraft : craftScope;
+    if (!force && terms.length > 0 && activeCraft === craftScope) return;
     setLoadingTerms(true);
+    setError(null);
+    setCorrelationId(null);
     try {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeCraft);
+
+      // If a specific craft tradition slug is selected that is NOT Kalamkari (e.g. Thanjavur or Swamimalai),
+      // the archive currently holds no terms for that tradition.
+      // Do not make an unfiltered request that would misleadingly return Kalamkari terms under another tradition.
+      if (activeCraft && !isUuid && activeCraft !== "sikalnayakanpet_kalamkari") {
+        setTerms([]);
+        return;
+      }
+
       const result = await apiClient.terms.list({
-        tradition_id: craftScope || undefined,
+        tradition_id: isUuid ? activeCraft : undefined,
       });
       setTerms(result || []);
     } catch (err) {
       if (err instanceof KaivinaiAPIError) {
         setError(err.message);
         setCorrelationId(err.correlationId || null);
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Unable to load traditional craft glossary.");
       }
+      setTerms([]);
     } finally {
       setLoadingTerms(false);
     }
@@ -208,7 +226,9 @@ function ExploreContent() {
                   onChange={(e) => {
                     const val = e.target.value;
                     setCraftScope(val);
-                    if (!queryText.trim()) {
+                    if (activeTab === "glossary") {
+                      loadGlossary(true, val);
+                    } else if (!queryText.trim()) {
                       loadInitialClaims(val);
                     }
                   }}
@@ -258,16 +278,16 @@ function ExploreContent() {
           aria-selected={activeTab === "claims"}
           role="tab"
         >
-          Documented Techniques ({isLoading ? "..." : totalCount})
+          Documented Techniques ({isLoading ? "..." : (error && activeTab === "claims" ? "—" : totalCount)})
         </button>
 
         <button
-          onClick={loadGlossary}
+          onClick={() => loadGlossary()}
           className={`editorial-tab-btn ${activeTab === "glossary" ? "active" : ""}`}
           aria-selected={activeTab === "glossary"}
           role="tab"
         >
-          Traditional Glossary {terms.length > 0 ? `(${terms.length})` : ""}
+          Traditional Glossary {terms.length > 0 ? `(${terms.length})` : (error && activeTab === "glossary" ? "(—)" : "")}
         </button>
       </div>
 
@@ -284,7 +304,15 @@ function ExploreContent() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleSearch()}
+              onClick={() => {
+                if (activeTab === "glossary") {
+                  loadGlossary(true);
+                } else if (queryText.trim()) {
+                  handleSearch();
+                } else {
+                  loadInitialClaims(craftScope);
+                }
+              }}
             >
               Try again
             </Button>
@@ -324,7 +352,7 @@ function ExploreContent() {
       )}
 
       {/* Techniques Tab Content */}
-      {!isLoading && activeTab === "claims" && (
+      {!isLoading && !error && activeTab === "claims" && (
         <>
           {claims.length === 0 ? (
             <Card style={{ textAlign: "center", padding: "4rem 2rem", backgroundColor: "var(--bg-surface)" }}>
@@ -392,7 +420,7 @@ function ExploreContent() {
       )}
 
       {/* Glossary Tab Content */}
-      {!isLoading && activeTab === "glossary" && (
+      {!isLoading && !error && activeTab === "glossary" && (
         <div>
           {loadingTerms ? (
             <div style={{ textAlign: "center", padding: "4rem 2rem", color: "var(--text-secondary)" }}>
@@ -411,7 +439,7 @@ function ExploreContent() {
                 size="sm"
                 onClick={() => {
                   setCraftScope("");
-                  loadGlossary();
+                  loadGlossary(true, "");
                 }}
               >
                 Show all documented terms

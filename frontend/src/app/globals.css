@@ -69,10 +69,24 @@
   /* Typography Stacks with Noto Tamil fallback */
   --font-serif: "Newsreader", "Cormorant Garamond", Georgia, "Times New Roman", "Noto Serif Tamil", serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
+
+  color-scheme: light;
+
+  /* Form Input Tokens (Light) */
+  --input-bg: #FFFFFF;
+  --input-bg-focus: #FFFFFF;
+  --input-border: var(--border-strong);
+  --input-border-focus: var(--color-terracotta);
+  --input-text: var(--text-primary);
+  --input-placeholder: var(--text-muted);
+  --input-option-bg: #FFFFFF;
+  --input-option-text: var(--text-primary);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
+
     --bg-canvas: #171513;
     --bg-parchment: #23201C;
     --bg-surface: #1E1C1A;
@@ -98,6 +112,16 @@
     --color-ochre-light: rgba(192, 138, 62, 0.2);
     --color-crimson-light: rgba(168, 50, 32, 0.2);
     --color-slate-light: rgba(92, 88, 82, 0.25);
+
+    /* Form Input Tokens (Dark Editorial) */
+    --input-bg: #282522;
+    --input-bg-focus: #302C29;
+    --input-border: #4A443C;
+    --input-border-focus: #D4664C;
+    --input-text: #F7F2E8;
+    --input-placeholder: #A69E92;
+    --input-option-bg: #282522;
+    --input-option-text: #F7F2E8;
 
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.4);
@@ -522,24 +546,136 @@ em, .editorial-italic {
 /* Universal Text Inputs & Selects */
 .ui-input,
 .ui-select,
+.ui-textarea,
 textarea.ui-input {
   width: 100%;
   padding: 0.65rem 0.9rem;
   font-size: 0.95rem;
   font-family: inherit;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background-color: #FFFFFF;
-  color: var(--text-primary);
+  border: 1px solid var(--input-border, var(--border-strong));
+  background-color: var(--input-bg, #FFFFFF);
+  color: var(--input-text, var(--text-primary));
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.ui-input::placeholder,
+.ui-textarea::placeholder,
+textarea.ui-input::placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: var(--input-placeholder, var(--text-muted));
+  opacity: 1; /* Normalize Firefox */
 }
 
 .ui-input:focus,
 .ui-select:focus,
-textarea.ui-input:focus {
-  border-color: var(--color-terracotta);
-  box-shadow: 0 0 0 2px var(--color-terracotta-light);
+.ui-textarea:focus,
+textarea.ui-input:focus,
+.ui-input:focus-visible,
+.ui-select:focus-visible,
+.ui-textarea:focus-visible {
+  outline: none;
+  background-color: var(--input-bg-focus, var(--input-bg));
+  border-color: var(--input-border-focus, var(--color-terracotta)) !important;
+  box-shadow: 0 0 0 2px var(--color-terracotta-light, rgba(185, 78, 53, 0.25)) !important;
+}
+
+.ui-input:disabled,
+.ui-select:disabled,
+.ui-textarea:disabled,
+textarea.ui-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background-color: var(--bg-surface-subtle);
+}
+
+.ui-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23B94E35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 16px 16px;
+  padding-right: 2.5rem !important;
+  cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ui-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23D4664C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+
+.ui-select option,
+select option {
+  background-color: var(--input-option-bg, var(--input-bg));
+  color: var(--input-option-text, var(--input-text));
+}
+
+/* Accessible file upload input button */
+input[type="file"]::file-selector-button {
+  background-color: var(--input-bg, #FFFFFF);
+  color: var(--input-text, var(--text-primary));
+  border: 1px solid var(--input-border, var(--border-strong));
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  margin-right: 0.85rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background-color: var(--input-bg-focus, var(--input-bg));
+  border-color: var(--input-border-focus, var(--color-terracotta));
+}
+
+/* Checkboxes and Radios */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-terracotta);
+  cursor: pointer;
+}
+
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--color-terracotta);
+  outline-offset: 2px;
+}
+
+/* Error States */
+.ui-input[aria-invalid="true"],
+.ui-select[aria-invalid="true"],
+.ui-textarea[aria-invalid="true"] {
+  border-color: var(--color-crimson) !important;
+}
+
+.ui-input[aria-invalid="true"]:focus,
+.ui-select[aria-invalid="true"]:focus,
+.ui-textarea[aria-invalid="true"]:focus {
+  border-color: var(--color-crimson) !important;
+  box-shadow: 0 0 0 2px rgba(185, 40, 40, 0.25) !important;
+}
+
+/* Autofill consistency across themes */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--input-text, var(--text-primary)) !important;
+  -webkit-box-shadow: 0 0 0px 1000px var(--input-bg, #23201B) inset !important;
+  box-shadow: 0 0 0px 1000px var(--input-bg, #23201B) inset !important;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 /* Keyframe animations */

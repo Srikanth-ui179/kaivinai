@@ -388,15 +388,16 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
               rows={3}
               value={correctedText}
               onChange={(e) => setCorrectedText(e.target.value)}
-              className="ui-input"
+              className="ui-textarea ui-input"
               style={{
                 width: "100%",
                 padding: "0.65rem 0.85rem",
                 borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-strong)",
+                border: "1px solid var(--input-border, var(--border-strong))",
                 fontFamily: "inherit",
                 fontSize: "0.95rem",
-                backgroundColor: "#FFFFFF",
+                backgroundColor: "var(--input-bg, #FFFFFF)",
+                color: "var(--input-text, var(--text-primary))",
               }}
               aria-required="true"
             />

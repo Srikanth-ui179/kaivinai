@@ -35,11 +35,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             fontSize: "0.95rem",
             fontFamily: "inherit",
             borderRadius: "var(--radius-sm)",
-            border: `1px solid ${hasError ? "var(--color-crimson)" : "var(--border-strong)"}`,
-            backgroundColor: "#FFFFFF",
-            color: "var(--text-primary)",
+            border: `1px solid ${hasError ? "var(--color-crimson)" : "var(--input-border, var(--border-strong))"}`,
+            backgroundColor: "var(--input-bg, #FFFFFF)",
+            color: "var(--input-text, var(--text-primary))",
             outline: "none",
-            transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+            transition: "border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease",
             ...style,
           }}
           className={`ui-input ${className}`}
