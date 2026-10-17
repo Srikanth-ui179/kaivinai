@@ -16,7 +16,6 @@ export interface ClaimCardProps {
 export function ClaimCard({ claim }: ClaimCardProps) {
   const hasEvidence = claim.evidence_anchors && claim.evidence_anchors.length > 0;
   const primaryAnchor = hasEvidence ? claim.evidence_anchors[0] : null;
-  const primaryEvidenceRef = primaryAnchor ? primaryAnchor.evidence_ref : null;
   const playerHref = primaryAnchor
     ? `/player?evidence_ref=${encodeURIComponent(primaryAnchor.evidence_ref)}${
         primaryAnchor.transcript_excerpt ? `&excerpt=${encodeURIComponent(primaryAnchor.transcript_excerpt)}` : ""
@@ -29,38 +28,49 @@ export function ClaimCard({ claim }: ClaimCardProps) {
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        transition: "transform 0.15s ease, box-shadow 0.15s ease",
+        transition: "transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease",
+        borderRadius: "var(--radius-sm)",
       }}
+      hoverable
     >
-      <CardHeader style={{ paddingBottom: "0.75rem" }}>
+      <CardHeader style={{ paddingBottom: "0.85rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
             <EpistemicBadge status={claim.lifecycle_status} size="sm" />
             <Badge variant="default" size="sm">
               {claim.claim_type.replace(/_/g, " ")}
             </Badge>
             {claim.is_current_approved_version && (
               <Badge variant="emerald" size="sm">
-                Canonical v{claim.version}
+                Approved v{claim.version}
               </Badge>
             )}
           </div>
           <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            ID: {claim.claim_id.slice(0, 8)}...
+            ID: {claim.claim_id.slice(0, 8)}
           </span>
         </div>
 
-        <CardTitle style={{ marginTop: "0.75rem", fontSize: "1.15rem", lineHeight: 1.4 }}>
+        <CardTitle
+          style={{
+            marginTop: "0.85rem",
+            fontSize: "1.2rem",
+            lineHeight: 1.45,
+            fontFamily: "var(--font-serif)",
+            fontWeight: 600,
+          }}
+        >
           {claim.assertion_native}
         </CardTitle>
 
         {claim.assertion_normalized_en && (
           <p
             style={{
-              fontSize: "0.9rem",
+              fontSize: "0.925rem",
               color: "var(--text-secondary)",
-              marginTop: "0.35rem",
+              marginTop: "0.4rem",
               fontStyle: "italic",
+              lineHeight: 1.5,
             }}
           >
             &ldquo;{claim.assertion_normalized_en}&rdquo;
@@ -74,12 +84,13 @@ export function ClaimCard({ claim }: ClaimCardProps) {
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-            gap: "0.5rem",
-            padding: "0.75rem",
-            backgroundColor: "var(--bg-surface-subtle)",
+            gap: "0.6rem",
+            padding: "0.85rem",
+            backgroundColor: "var(--bg-canvas)",
             borderRadius: "var(--radius-sm)",
-            fontSize: "0.8rem",
+            fontSize: "0.825rem",
             marginBottom: "1rem",
+            border: "1px solid var(--border-subtle)",
           }}
         >
           <div>
@@ -95,7 +106,7 @@ export function ClaimCard({ claim }: ClaimCardProps) {
             </strong>
           </div>
           <div>
-            <span style={{ color: "var(--text-muted)", display: "block" }}>Evidence Anchors</span>
+            <span style={{ color: "var(--text-muted)", display: "block" }}>Demonstrations</span>
             <strong style={{ color: hasEvidence ? "var(--color-emerald-grounded)" : "var(--text-muted)" }}>
               {claim.evidence_anchors.length} Verified
             </strong>
@@ -104,9 +115,9 @@ export function ClaimCard({ claim }: ClaimCardProps) {
 
         {/* Evidence anchor preview badges */}
         {hasEvidence && (
-          <div style={{ marginBottom: "1rem" }}>
-            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.25rem" }}>
-              Anchor Modalities:
+          <div style={{ marginBottom: "1.25rem" }}>
+            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "0.3rem" }}>
+              Demonstration Recordings:
             </span>
             <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
               {claim.evidence_anchors.map((anchor, idx) => (
@@ -120,28 +131,28 @@ export function ClaimCard({ claim }: ClaimCardProps) {
         )}
 
         {/* Actions: View in Player & Inquire in Q&A */}
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "auto" }}>
+        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", marginTop: "auto" }}>
           {playerHref ? (
             <Link
               href={playerHref}
-              style={{ textDecoration: "none", flex: 1, minWidth: "120px" }}
+              style={{ textDecoration: "none", flex: 1, minWidth: "130px" }}
             >
               <Button variant="secondary" size="sm" style={{ width: "100%" }}>
-                ▶ Player Evidence
+                ▶ Watch Demonstration
               </Button>
             </Link>
           ) : (
-            <Button variant="ghost" size="sm" disabled style={{ flex: 1, minWidth: "120px" }}>
-              No Media Anchor
+            <Button variant="ghost" size="sm" disabled style={{ flex: 1, minWidth: "130px" }}>
+              No Media Linked
             </Button>
           )}
 
           <Link
             href={`/qa?q=${encodeURIComponent(claim.assertion_native)}`}
-            style={{ textDecoration: "none", flex: 1, minWidth: "120px" }}
+            style={{ textDecoration: "none", flex: 1, minWidth: "130px" }}
           >
             <Button variant="outline" size="sm" style={{ width: "100%" }}>
-              💬 Inquire in Q&A
+              💬 Ask Question
             </Button>
           </Link>
         </div>

@@ -198,13 +198,13 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
       <CardHeader>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <Badge variant="terracotta" size="md">
-            Master Recording Ingestion
+            Master Recording Contribution
           </Badge>
           <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-            Whole-File SHA-256 Vault Verification
+            Integrity-Verified Archive Storage
           </span>
         </div>
-        <CardTitle style={{ marginTop: "0.5rem", fontSize: "1.2rem" }}>
+        <CardTitle style={{ marginTop: "0.5rem", fontSize: "1.35rem", fontFamily: "var(--font-serif)" }}>
           Contribute Master Workshop Media
         </CardTitle>
       </CardHeader>
@@ -377,12 +377,12 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
 
             {/* Asynchronous Ingestion Pipeline Dispatch */}
             <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem" }}>
-              <h4 style={{ fontSize: "1rem", marginBottom: "0.35rem" }}>
-                Asynchronous Extraction Pipeline Dispatch
+              <h4 style={{ fontSize: "1.05rem", marginBottom: "0.35rem", fontFamily: "var(--font-serif)" }}>
+                Technique Extraction & Audio Processing
               </h4>
               <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1rem" }}>
-                Enqueue automated transcoding, audio separation, and candidate claim mining via Celery workers.
-                Extractions remain <code>CANDIDATE</code> status until your formal review and approval.
+                Process media to prepare draft technique descriptions and timestamps.
+                All draft techniques remain in <code>CANDIDATE</code> status until your formal review and approval.
               </p>
 
               {!dispatchedJob ? (

@@ -24,11 +24,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      fontWeight: 600,
-      borderRadius: "var(--radius-md)",
+      fontWeight: 500,
+      letterSpacing: "0.02em",
+      borderRadius: "var(--radius-sm)",
       cursor: disabled || isLoading ? "not-allowed" : "pointer",
       opacity: disabled || isLoading ? 0.65 : 1,
-      transition: "all 0.15s ease",
+      transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
       fontFamily: "inherit",
       border: "1px solid transparent",
       textDecoration: "none",
@@ -36,22 +37,22 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const sizeStyles: Record<string, React.CSSProperties> = {
-      sm: { padding: "0.4rem 0.8rem", fontSize: "0.85rem" },
-      md: { padding: "0.6rem 1.2rem", fontSize: "0.95rem" },
-      lg: { padding: "0.8rem 1.6rem", fontSize: "1.1rem" },
+      sm: { padding: "0.45rem 0.9rem", fontSize: "0.825rem", letterSpacing: "0.02em" },
+      md: { padding: "0.65rem 1.35rem", fontSize: "0.925rem" },
+      lg: { padding: "0.85rem 1.85rem", fontSize: "1.05rem" },
     };
 
     const variantStyles: Record<string, React.CSSProperties> = {
       primary: {
         backgroundColor: "var(--color-terracotta)",
-        color: "var(--text-on-primary)",
+        color: "#ffffff",
         borderColor: "var(--color-terracotta)",
-        boxShadow: "var(--shadow-sm)",
+        boxShadow: "0 2px 6px rgba(200, 90, 62, 0.2)",
       },
       secondary: {
-        backgroundColor: "var(--bg-surface-subtle)",
+        backgroundColor: "var(--bg-surface)",
         color: "var(--text-primary)",
-        borderColor: "var(--border-subtle)",
+        borderColor: "var(--border-strong)",
       },
       outline: {
         backgroundColor: "transparent",

@@ -14,3 +14,4 @@ export * from "./Navbar";
 export * from "./Select";
 export * from "./SkipToContent";
 export * from "./StatusIndicator";
+export * from "./WovenMark";

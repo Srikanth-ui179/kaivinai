@@ -2,13 +2,17 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { sessionManager, SessionState } from "../../lib/auth";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { StatusIndicator } from "./StatusIndicator";
+import { WovenMark } from "./WovenMark";
 
 export function Navbar() {
   const [session, setSession] = useState<SessionState>(sessionManager.getSession());
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     const unsubscribe = sessionManager.subscribe((newSession) => {
@@ -19,15 +23,31 @@ export function Navbar() {
     };
   }, []);
 
+  // Close mobile menu on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  const navLinks = [
+    { label: "Overview", href: "/" },
+    { label: "Explore Crafts", href: "/explore" },
+    { label: "Demonstrations", href: "/player" },
+    { label: "Ask a Question", href: "/qa" },
+    { label: "Artisan Studio", href: "/studio", isSpecial: true },
+  ];
+
   return (
     <header
       style={{
         height: "var(--header-height)",
-        backgroundColor: "var(--bg-surface)",
+        backgroundColor: "rgba(250, 248, 245, 0.92)",
+        backdropFilter: "blur(14px)",
+        WebkitBackdropFilter: "blur(14px)",
         borderBottom: "1px solid var(--border-subtle)",
         position: "sticky",
         top: 0,
         zIndex: 50,
+        transition: "all 0.2s ease",
       }}
     >
       <div
@@ -37,127 +57,149 @@ export function Navbar() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: "1.5rem",
         }}
       >
-        {/* Brand identity with vernacular Tamil and English title */}
+        {/* Brand identity: Vernacular Tamil seal and editorial typography */}
         <Link
           href="/"
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "0.75rem",
+            gap: "0.85rem",
             textDecoration: "none",
             color: "var(--text-primary)",
           }}
+          aria-label="Kaivinai Home"
         >
           <div
             style={{
-              width: "40px",
-              height: "40px",
-              borderRadius: "var(--radius-md)",
-              backgroundColor: "var(--color-terracotta)",
-              color: "#ffffff",
+              width: "36px",
+              height: "36px",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontFamily: "var(--font-serif)",
-              fontSize: "1.25rem",
-              fontWeight: 700,
+              flexShrink: 0,
             }}
             aria-hidden="true"
           >
-            கை
+            <WovenMark size={32} />
           </div>
           <div>
-            <div style={{ display: "flex", alignItems: "baseline", gap: "0.4rem" }}>
-              <span style={{ fontSize: "1.15rem", fontWeight: 700, letterSpacing: "-0.01em" }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem" }}>
+              <span
+                style={{
+                  fontFamily: "var(--font-serif)",
+                  fontSize: "1.45rem",
+                  fontWeight: 600,
+                  letterSpacing: "0.01em",
+                  color: "var(--text-primary)",
+                  lineHeight: 1.1,
+                }}
+              >
                 Kaivinai
               </span>
               <span
                 style={{
                   fontSize: "0.85rem",
                   color: "var(--color-terracotta)",
-                  fontWeight: 600,
+                  fontWeight: 500,
+                  fontFamily: "var(--font-serif)",
+                  letterSpacing: "0.02em",
                 }}
               >
                 கைவினை
               </span>
             </div>
-            <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", margin: 0 }}>
-              Traditional Craft Knowledge Platform
+            <p
+              style={{
+                fontSize: "0.72rem",
+                color: "var(--text-muted)",
+                margin: 0,
+                letterSpacing: "0.04em",
+                textTransform: "uppercase",
+                fontFamily: "var(--font-sans)",
+                fontWeight: 500,
+              }}
+            >
+              Living Craft Knowledge Archive
             </p>
           </div>
         </Link>
 
-        {/* Global Navigation links */}
-        <nav aria-label="Main Navigation" style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap" }}>
-          <Link
-            href="/"
-            style={{
-              fontSize: "0.95rem",
-              fontWeight: 500,
-              color: "var(--text-primary)",
-              textDecoration: "none",
-            }}
-          >
-            Overview
-          </Link>
-          <Link
-            href="/explore"
-            style={{
-              fontSize: "0.95rem",
-              fontWeight: 500,
-              color: "var(--text-primary)",
-              textDecoration: "none",
-            }}
-          >
-            Explore
-          </Link>
-          <Link
-            href="/player"
-            style={{
-              fontSize: "0.95rem",
-              fontWeight: 500,
-              color: "var(--text-primary)",
-              textDecoration: "none",
-            }}
-          >
-            Player
-          </Link>
-          <Link
-            href="/qa"
-            style={{
-              fontSize: "0.95rem",
-              fontWeight: 500,
-              color: "var(--text-primary)",
-              textDecoration: "none",
-            }}
-          >
-            Grounded Q&A
-          </Link>
-          <Link
-            href="/studio"
-            style={{
-              fontSize: "0.95rem",
-              fontWeight: 600,
-              color: "var(--color-terracotta)",
-              textDecoration: "none",
-            }}
-          >
-            Artisan Studio
-          </Link>
+        {/* Desktop Navigation Links */}
+        <nav
+          aria-label="Main Navigation"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "1.75rem",
+          }}
+          className="desktop-nav"
+        >
+          {navLinks.map((link) => {
+            const isActive = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                style={{
+                  fontSize: "0.9rem",
+                  fontWeight: isActive ? 600 : 500,
+                  color: link.isSpecial
+                    ? "var(--color-terracotta)"
+                    : isActive
+                    ? "var(--text-primary)"
+                    : "var(--text-secondary)",
+                  textDecoration: "none",
+                  letterSpacing: "0.01em",
+                  position: "relative",
+                  padding: "0.4rem 0",
+                  transition: "color 0.15s ease",
+                }}
+              >
+                {link.label}
+                {isActive && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      height: "2px",
+                      backgroundColor: "var(--color-terracotta)",
+                      borderRadius: "1px",
+                    }}
+                  />
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
-        {/* Right side controls: Health status + User session badge */}
+        {/* Right side controls: Health status + Session badge + Mobile hamburger */}
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-          <StatusIndicator />
+          <div className="desktop-status">
+            <StatusIndicator />
+          </div>
 
           {session.isAuthenticated && session.user ? (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
               <Badge variant="terracotta" size="sm">
-                {session.user.role}
+                {session.user.role === "ARTISAN" ? "Artisan" : session.user.role}
               </Badge>
-              <span style={{ fontSize: "0.85rem", fontWeight: 500 }}>
+              <span
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 500,
+                  color: "var(--text-primary)",
+                  display: "inline-block",
+                  maxWidth: "120px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
                 {session.user.username}
               </span>
               <Button
@@ -165,17 +207,128 @@ export function Navbar() {
                 size="sm"
                 onClick={() => sessionManager.clearSession()}
                 aria-label="Log out"
+                style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
               >
-                Logout
+                Sign out
               </Button>
             </div>
           ) : (
-            <Badge variant="default" size="sm">
-              Learner Mode
-            </Badge>
+            <div className="desktop-status">
+              <Badge variant="default" size="sm">
+                Learner Space
+              </Badge>
+            </div>
           )}
+
+          {/* Mobile Menu Toggle Button */}
+          <button
+            type="button"
+            className="mobile-nav-toggle"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileMenuOpen}
+            style={{
+              display: "none",
+              background: "none",
+              border: "1px solid var(--border-subtle)",
+              borderRadius: "var(--radius-sm)",
+              padding: "0.5rem",
+              cursor: "pointer",
+              color: "var(--text-primary)",
+            }}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              {mobileMenuOpen ? (
+                <>
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </>
+              ) : (
+                <>
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </>
+              )}
+            </svg>
+          </button>
         </div>
       </div>
+
+      {/* Mobile Drawer Menu */}
+      {mobileMenuOpen && (
+        <div
+          style={{
+            position: "absolute",
+            top: "var(--header-height)",
+            left: 0,
+            right: 0,
+            backgroundColor: "var(--bg-surface)",
+            borderBottom: "1px solid var(--border-subtle)",
+            boxShadow: "var(--shadow-md)",
+            padding: "1.25rem 1.5rem",
+            display: "flex",
+            flexDirection: "column",
+            gap: "1rem",
+            zIndex: 49,
+          }}
+          className="mobile-drawer"
+        >
+          <nav aria-label="Mobile Navigation" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                style={{
+                  fontSize: "1rem",
+                  fontWeight: pathname === link.href ? 600 : 500,
+                  color: link.isSpecial ? "var(--color-terracotta)" : "var(--text-primary)",
+                  textDecoration: "none",
+                  padding: "0.5rem 0",
+                  borderBottom: "1px solid var(--border-subtle)",
+                }}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div style={{ paddingTop: "0.5rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <StatusIndicator />
+            {!session.isAuthenticated && (
+              <Badge variant="default" size="sm">
+                Learner Space
+              </Badge>
+            )}
+          </div>
+        </div>
+      )}
+
+      <style jsx global>{`
+        @media (max-width: 820px) {
+          .desktop-nav {
+            display: none !important;
+          }
+          .desktop-status {
+            display: none !important;
+          }
+          .mobile-nav-toggle {
+            display: flex !important;
+            align-items: center;
+            justify-content: center;
+          }
+        }
+      `}</style>
     </header>
   );
 }

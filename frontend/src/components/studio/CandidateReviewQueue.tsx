@@ -176,7 +176,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
 
   return (
     <div>
-      {/* Epistemic Authority Invariant Banner */}
+      {/* Artisan Review Governance Banner */}
       <div
         style={{
           backgroundColor: "var(--color-terracotta-light)",
@@ -185,12 +185,12 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
           borderRadius: "0 var(--radius-sm) var(--radius-sm) 0",
           marginBottom: "1.5rem",
           fontSize: "0.875rem",
-          lineHeight: 1.5,
+          lineHeight: 1.6,
         }}
       >
-        <strong>🏛️ Epistemic Authority Invariant:</strong> AI-extracted claims remain{" "}
-        <code>CANDIDATE</code> status until authenticated human review. Approvals promote assertions to{" "}
-        <code>ARTISAN_APPROVED</code> canonical knowledge. Curators may flag or recommend, but artisan authority governs community craft traditions.
+        <strong>🏛️ Artisan Authority:</strong> Extracted technique descriptions remain in{" "}
+        <code>CANDIDATE</code> status until you review them. Your approval promotes a technique to{" "}
+        <code>ARTISAN_APPROVED</code> status in the public archive. You can approve, edit, or reject any statement at any time.
       </div>
 
       {/* Review Feedback Alerts */}
@@ -212,7 +212,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
       {error && (
         <Alert
           variant="error"
-          title="Review Action Error"
+          title="Review Notice"
           correlationId={correlationId || undefined}
           style={{ marginBottom: "1.25rem" }}
         >
@@ -223,15 +223,15 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
       {/* Loading State */}
       {isLoading ? (
         <div role="status" aria-live="polite" style={{ textAlign: "center", padding: "3rem" }}>
-          <p style={{ color: "var(--text-secondary)" }}>Loading candidate knowledge review queue...</p>
+          <p style={{ color: "var(--text-secondary)" }}>Loading technique review queue...</p>
         </div>
       ) : candidates.length === 0 ? (
         <Card style={{ textAlign: "center", padding: "3rem 1.5rem" }}>
           <CardTitle style={{ color: "var(--text-primary)", marginBottom: "0.5rem" }}>
-            No Pending Candidate Extractions
+            No Pending Techniques to Review
           </CardTitle>
           <p style={{ color: "var(--text-muted)", maxWidth: "500px", margin: "0 auto 1.5rem auto" }}>
-            All extractions for this tradition have been reviewed or no media extractions have been dispatched yet.
+            All extractions for this tradition have been reviewed, or no media recordings have been processed yet.
           </p>
           <Button variant="outline" size="sm" onClick={loadCandidates}>
             Refresh Queue
@@ -251,16 +251,16 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                   </div>
 
                   <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                    Candidate ID: <code>{cand.id.slice(0, 10)}...</code>
+                    ID: <code>{cand.id.slice(0, 10)}...</code>
                   </span>
                 </div>
 
-                <CardTitle style={{ marginTop: "0.75rem", fontSize: "1.15rem", lineHeight: 1.4 }}>
+                <CardTitle style={{ marginTop: "0.75rem", fontSize: "1.2rem", lineHeight: 1.45, fontFamily: "var(--font-serif)" }}>
                   {cand.assertion_original}
                 </CardTitle>
 
                 {cand.assertion_normalized_en && (
-                  <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", marginTop: "0.25rem", fontStyle: "italic" }}>
+                  <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", marginTop: "0.3rem", fontStyle: "italic", lineHeight: 1.5 }}>
                     &ldquo;{cand.assertion_normalized_en}&rdquo;
                   </p>
                 )}
@@ -268,10 +268,10 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
 
               <CardContent style={{ paddingTop: 0 }}>
                 {/* Tradition & Provenance Meta */}
-                <div style={{ display: "flex", gap: "1.5rem", fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "1rem" }}>
+                <div style={{ display: "flex", gap: "1.5rem", fontSize: "0.825rem", color: "var(--text-muted)", marginBottom: "1rem" }}>
                   <div>Tradition: <strong style={{ color: "var(--text-primary)" }}>{cand.tradition_id}</strong></div>
                   <div>Artisan: <strong style={{ color: "var(--text-primary)" }}>{cand.artisan_id.slice(0, 10)}</strong></div>
-                  <div>Extracted: {new Date(cand.created_at).toLocaleDateString()}</div>
+                  <div>Date: {new Date(cand.created_at).toLocaleDateString()}</div>
                 </div>
 
                 {/* Review Action Buttons */}
@@ -282,7 +282,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                     disabled={isSubmittingReview}
                     onClick={() => handleApprove(cand)}
                   >
-                    ✓ Canonical Approve
+                    ✓ Approve Technique
                   </Button>
 
                   <Button
@@ -295,7 +295,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                       setCorrectionComment("");
                     }}
                   >
-                    ✏️ Correct Assertion
+                    ✏️ Edit Description
                   </Button>
 
                   <Button
@@ -304,7 +304,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                     disabled={isSubmittingReview}
                     onClick={() => handleFlag(cand)}
                   >
-                    🚩 Flag for Attention
+                    🚩 Flag for Review
                   </Button>
 
                   <Button
@@ -314,7 +314,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                     onClick={() => handleReject(cand)}
                     style={{ color: "var(--color-crimson)" }}
                   >
-                    ✕ Reject Error
+                    ✕ Reject
                   </Button>
 
                   <Button

@@ -15,14 +15,14 @@ const EXAMPLE_QUERIES = [
 ];
 
 const TARGET_LANG_OPTIONS = [
-  { label: "English Synthesis (ஆங்கிலம்)", value: "eng" },
-  { label: "Tamil Synthesis (தமிழ்)", value: "tam" },
+  { label: "English Explanation (ஆங்கிலம்)", value: "eng" },
+  { label: "Tamil Explanation (தமிழ்)", value: "tam" },
 ];
 
 const CRAFT_SCOPE_OPTIONS = [
   { label: "All Craft Traditions", value: "" },
   { label: "Sikalnayakanpet Kalamkari", value: "sikalnayakanpet_kalamkari" },
-  { label: "Thanjavur Painting", value: "thanjavur_painting" },
+  { label: "Thanjavur Painting & Metalcraft", value: "thanjavur_painting" },
   { label: "Swamimalai Bronze Casting", value: "swamimalai_bronze" },
 ];
 
@@ -49,7 +49,7 @@ function QaContent() {
   const handleQuery = async (q: string = queryText) => {
     const trimmed = q.trim();
     if (!trimmed) {
-      setError("Please enter a craft question to inquire.");
+      setError("Please enter a question to ask.");
       return;
     }
 
@@ -73,7 +73,7 @@ function QaContent() {
       } else if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError("Failed to execute grounded question answering request.");
+        setError("Failed to look up answer from the craft archive.");
       }
     } finally {
       setIsLoading(false);
@@ -81,37 +81,47 @@ function QaContent() {
   };
 
   return (
-    <div className="app-container" style={{ padding: "2.5rem 1.5rem 5rem 1.5rem" }}>
+    <div className="app-container" style={{ padding: "3rem 1.5rem 6rem 1.5rem" }}>
       {/* Header */}
-      <div style={{ marginBottom: "2rem" }}>
-        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.5rem" }}>
-          <Badge variant="terracotta">Grounded Q&A</Badge>
-          <Badge variant="emerald">Zero Hallucination Firewall</Badge>
+      <div style={{ marginBottom: "2.5rem" }}>
+        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
+          <Badge variant="terracotta">Living Archive</Badge>
+          <Badge variant="emerald">Evidence-Grounded Answers</Badge>
         </div>
-        <h1 style={{ marginBottom: "0.5rem" }}>Evidence-Grounded Craft Inquiry</h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: "1.05rem", maxWidth: "800px" }}>
-          Ask natural-language questions about traditional Tamil craft practices.
-          Every answer claim is validated by the Phase 6 Grounding Firewall against authenticated artisan evidence,
-          with explicit abstention when unevidenced.
+        <h1
+          style={{
+            fontFamily: "var(--font-serif)",
+            fontSize: "2.5rem",
+            fontWeight: 600,
+            marginBottom: "0.75rem",
+            color: "var(--text-primary)",
+          }}
+        >
+          Ask About Traditional Crafts
+        </h1>
+        <p style={{ color: "var(--text-secondary)", fontSize: "1.1rem", maxWidth: "760px", lineHeight: 1.6 }}>
+          Ask questions about traditional Tamil craft practices, tools, and materials.
+          Every answer is grounded in authentic artisan recordings, and we acknowledge archival
+          limits openly when evidence is unavailable.
         </p>
       </div>
 
       {/* Inquiry Input Card */}
-      <Card style={{ marginBottom: "2rem", boxShadow: "var(--shadow-sm)" }}>
-        <CardContent style={{ padding: "1.5rem" }}>
+      <Card style={{ marginBottom: "2.5rem", boxShadow: "var(--shadow-sm)" }}>
+        <CardContent style={{ padding: "1.75rem" }}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleQuery();
             }}
             role="search"
-            aria-label="Grounded craft inquiry"
+            aria-label="Traditional craft inquiry"
           >
-            <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
               <Input
-                label="Craft Question"
+                label="Your question about traditional techniques"
                 id="qa-question-input"
-                placeholder="Ask about a tool, procedure, chemical reaction, or material preparation..."
+                placeholder="Ask about a tool, technique, natural reaction, or material preparation..."
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 style={{ width: "100%", fontSize: "1rem" }}
@@ -120,7 +130,7 @@ function QaContent() {
               <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "flex-end" }}>
                 <div style={{ minWidth: "220px" }}>
                   <Select
-                    label="Response Language"
+                    label="Answer Language"
                     id="qa-target-lang-select"
                     options={TARGET_LANG_OPTIONS}
                     value={targetLang}
@@ -139,18 +149,18 @@ function QaContent() {
                 </div>
 
                 <Button type="submit" variant="primary" disabled={isLoading} style={{ height: "42px", marginLeft: "auto" }}>
-                  {isLoading ? "Validating Evidence..." : "Ask Grounded Q&A"}
+                  {isLoading ? "Searching Evidence..." : "Ask Question"}
                 </Button>
               </div>
             </div>
           </form>
 
           {/* Curated Prompt Chips */}
-          <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid var(--border-subtle)" }}>
-            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", display: "block", marginBottom: "0.5rem" }}>
-              Suggested Inquiries from Authenticated Recordings:
+          <div style={{ marginTop: "1.5rem", paddingTop: "1.25rem", borderTop: "1px solid var(--border-subtle)" }}>
+            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", display: "block", marginBottom: "0.6rem" }}>
+              Common Questions from Workshop Recordings:
             </span>
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
               {EXAMPLE_QUERIES.map((ex, idx) => (
                 <button
                   key={idx}
@@ -160,14 +170,15 @@ function QaContent() {
                     handleQuery(ex);
                   }}
                   style={{
-                    backgroundColor: "var(--bg-surface-subtle)",
+                    backgroundColor: "var(--bg-canvas)",
                     border: "1px solid var(--border-subtle)",
                     borderRadius: "var(--radius-full)",
-                    padding: "0.35rem 0.85rem",
-                    fontSize: "0.8rem",
+                    padding: "0.4rem 0.9rem",
+                    fontSize: "0.825rem",
                     color: "var(--text-secondary)",
                     cursor: "pointer",
                     textAlign: "left",
+                    transition: "all 0.15s ease",
                   }}
                 >
                   &ldquo;{ex}&rdquo;
@@ -182,9 +193,9 @@ function QaContent() {
       {error && (
         <Alert
           variant="error"
-          title="Inquiry Gateway Error"
+          title="Inquiry Notice"
           correlationId={correlationId || undefined}
-          style={{ marginBottom: "1.75rem" }}
+          style={{ marginBottom: "2rem" }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span>{error}</span>
@@ -194,7 +205,7 @@ function QaContent() {
               onClick={() => handleQuery()}
               style={{ marginLeft: "1rem" }}
             >
-              Retry
+              Try again
             </Button>
           </div>
         </Alert>
@@ -209,7 +220,7 @@ function QaContent() {
             textAlign: "center",
             padding: "4rem 2rem",
             backgroundColor: "var(--bg-surface)",
-            borderRadius: "var(--radius-md)",
+            borderRadius: "var(--radius-sm)",
             border: "1px solid var(--border-subtle)",
           }}
         >
@@ -226,10 +237,10 @@ function QaContent() {
             }}
           />
           <p style={{ color: "var(--text-secondary)", fontWeight: 500, marginBottom: "0.25rem" }}>
-            Synthesizing response and validating proposition entailment against artisan anchors...
+            Checking verified artisan recordings and preparing grounded answer...
           </p>
-          <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-            Phase 6 Grounding Firewall Invariant: Zero unevidenced claims permitted.
+          <span style={{ fontSize: "0.825rem", color: "var(--text-muted)" }}>
+            Every answer is tied to recorded demonstrations.
           </span>
         </div>
       )}
@@ -244,7 +255,7 @@ function QaContent() {
 
 export default function QaPage() {
   return (
-    <Suspense fallback={<div style={{ padding: "4rem", textAlign: "center" }}>Loading grounded Q&A...</div>}>
+    <Suspense fallback={<div style={{ padding: "4rem", textAlign: "center" }}>Loading craft Q&A...</div>}>
       <QaContent />
     </Suspense>
   );

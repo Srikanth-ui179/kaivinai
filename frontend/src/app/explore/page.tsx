@@ -15,10 +15,10 @@ const CRAFT_OPTIONS = [
 ];
 
 const LANGUAGE_OPTIONS = [
-  { label: "All Query Languages", value: "" },
+  { label: "All Languages", value: "" },
   { label: "Tamil (தமிழ்)", value: "tam" },
   { label: "English", value: "eng" },
-  { label: "Tanglish (தமிழ் கலப்பு)", value: "tanglish" },
+  { label: "Tamil / English Mix", value: "tanglish" },
 ];
 
 function ExploreContent() {
@@ -67,7 +67,7 @@ function ExploreContent() {
       } else if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError("Unable to load knowledge claims from the authoritative gateway.");
+        setError("Unable to load craft records from the archive.");
       }
       setClaims([]);
     } finally {
@@ -134,22 +134,32 @@ function ExploreContent() {
   };
 
   return (
-    <div className="app-container" style={{ padding: "2.5rem 1.5rem 5rem 1.5rem" }}>
+    <div className="app-container" style={{ padding: "3rem 1.5rem 6rem 1.5rem" }}>
       {/* Page Header */}
-      <div style={{ marginBottom: "2rem" }}>
-        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.5rem" }}>
-          <Badge variant="terracotta">Learner Experience</Badge>
-          <Badge variant="ochre">Approved Canonical Craft Knowledge</Badge>
+      <div style={{ marginBottom: "2.5rem" }}>
+        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
+          <Badge variant="terracotta">Living Archive</Badge>
+          <Badge variant="ochre">Artisan-Approved Techniques</Badge>
         </div>
-        <h1 style={{ marginBottom: "0.5rem" }}>Craft Discovery & Knowledge Search</h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: "1.05rem", maxWidth: "800px" }}>
-          Explore validated traditional techniques, motor procedures, and material formulations
-          anchored directly in authenticated Tamil Nadu artisan master recordings.
+        <h1
+          style={{
+            fontFamily: "var(--font-serif)",
+            fontSize: "2.5rem",
+            fontWeight: 600,
+            marginBottom: "0.75rem",
+            color: "var(--text-primary)",
+          }}
+        >
+          Explore Traditional Crafts
+        </h1>
+        <p style={{ color: "var(--text-secondary)", fontSize: "1.1rem", maxWidth: "760px", lineHeight: 1.6 }}>
+          Discover traditional techniques, material preparations, and tools documented directly
+          through artisans&apos; workshop demonstrations across Tamil Nadu.
         </p>
       </div>
 
       {/* Search & Filter Form */}
-      <Card style={{ marginBottom: "2rem", boxShadow: "var(--shadow-sm)" }}>
+      <Card style={{ marginBottom: "2.5rem", boxShadow: "var(--shadow-sm)" }}>
         <CardContent style={{ padding: "1.5rem" }}>
           <form
             onSubmit={(e) => {
@@ -157,28 +167,29 @@ function ExploreContent() {
               handleSearch();
             }}
             role="search"
-            aria-label="Craft knowledge search"
+            aria-label="Traditional craft search"
           >
             <div
               style={{
                 display: "grid",
                 gridTemplateColumns: "1fr auto auto auto",
-                gap: "0.75rem",
+                gap: "1rem",
                 alignItems: "flex-end",
               }}
+              className="explore-search-grid"
             >
               <Input
-                label="Search Technique, Tool, or Material"
+                label="Search technique, tool, or material"
                 id="craft-search-input"
-                placeholder="e.g., கருப்பு மை, iron dye, kalam, mordant..."
+                placeholder="e.g., கருப்பு மை, iron dye, kalam, lost-wax, mordant..."
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 style={{ width: "100%" }}
               />
 
-              <div style={{ minWidth: "200px" }}>
+              <div style={{ minWidth: "210px" }}>
                 <Select
-                  label="Tradition Filter"
+                  label="Tradition"
                   id="craft-scope-select"
                   options={CRAFT_OPTIONS}
                   value={craftScope}
@@ -192,7 +203,7 @@ function ExploreContent() {
 
               <div style={{ minWidth: "160px" }}>
                 <Select
-                  label="Query Language"
+                  label="Language"
                   id="query-language-select"
                   options={LANGUAGE_OPTIONS}
                   value={queryLanguage}
@@ -212,13 +223,13 @@ function ExploreContent() {
         </CardContent>
       </Card>
 
-      {/* View Switcher Tabs: Knowledge Claims vs. Vernacular Glossary */}
+      {/* View Switcher Tabs */}
       <div
         style={{
           display: "flex",
-          gap: "1rem",
+          gap: "1.5rem",
           borderBottom: "1px solid var(--border-subtle)",
-          marginBottom: "1.75rem",
+          marginBottom: "2rem",
         }}
       >
         <button
@@ -226,17 +237,18 @@ function ExploreContent() {
           style={{
             background: "none",
             border: "none",
-            padding: "0.6rem 0.5rem",
+            padding: "0.75rem 0.25rem",
             fontSize: "1rem",
-            fontWeight: 600,
+            fontWeight: activeTab === "claims" ? 600 : 500,
             cursor: "pointer",
             color: activeTab === "claims" ? "var(--color-terracotta)" : "var(--text-secondary)",
             borderBottom: activeTab === "claims" ? "2px solid var(--color-terracotta)" : "2px solid transparent",
+            fontFamily: "inherit",
           }}
           aria-selected={activeTab === "claims"}
           role="tab"
         >
-          Knowledge Claims ({isLoading ? "..." : totalCount})
+          Documented Techniques ({isLoading ? "..." : totalCount})
         </button>
 
         <button
@@ -244,17 +256,18 @@ function ExploreContent() {
           style={{
             background: "none",
             border: "none",
-            padding: "0.6rem 0.5rem",
+            padding: "0.75rem 0.25rem",
             fontSize: "1rem",
-            fontWeight: 600,
+            fontWeight: activeTab === "glossary" ? 600 : 500,
             cursor: "pointer",
             color: activeTab === "glossary" ? "var(--color-terracotta)" : "var(--text-secondary)",
             borderBottom: activeTab === "glossary" ? "2px solid var(--color-terracotta)" : "2px solid transparent",
+            fontFamily: "inherit",
           }}
           aria-selected={activeTab === "glossary"}
           role="tab"
         >
-          Vernacular Glossary {terms.length > 0 ? `(${terms.length})` : ""}
+          Traditional Glossary {terms.length > 0 ? `(${terms.length})` : ""}
         </button>
       </div>
 
@@ -262,9 +275,9 @@ function ExploreContent() {
       {error && (
         <Alert
           variant="error"
-          title="Search Boundary Error"
+          title="Search Notice"
           correlationId={correlationId || undefined}
-          style={{ marginBottom: "1.5rem" }}
+          style={{ marginBottom: "1.75rem" }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span>{error}</span>
@@ -274,7 +287,7 @@ function ExploreContent() {
               onClick={() => handleSearch()}
               style={{ marginLeft: "1rem" }}
             >
-              Retry Search
+              Try again
             </Button>
           </div>
         </Alert>
@@ -289,7 +302,7 @@ function ExploreContent() {
             textAlign: "center",
             padding: "4rem 2rem",
             backgroundColor: "var(--bg-surface)",
-            borderRadius: "var(--radius-md)",
+            borderRadius: "var(--radius-sm)",
             border: "1px solid var(--border-subtle)",
           }}
         >
@@ -305,24 +318,24 @@ function ExploreContent() {
               marginBottom: "1rem",
             }}
           />
-          <p style={{ color: "var(--text-secondary)", fontWeight: 500 }}>
-            Querying authoritative craft archive and resolving evidence anchors...
+          <p style={{ color: "var(--text-secondary)", fontWeight: 500, margin: 0 }}>
+            Searching traditional craft records and demonstrations...
           </p>
         </div>
       )}
 
-      {/* Claims Tab Content */}
+      {/* Techniques Tab Content */}
       {!isLoading && activeTab === "claims" && (
         <>
           {claims.length === 0 ? (
-            <Card style={{ textAlign: "center", padding: "3rem 1.5rem" }}>
-              <CardTitle style={{ marginBottom: "0.5rem", color: "var(--text-primary)" }}>
-                No Documented Craft Records Found
-              </CardTitle>
-              <p style={{ color: "var(--text-muted)", maxWidth: "540px", margin: "0 auto 1.5rem auto" }}>
+            <Card style={{ textAlign: "center", padding: "4rem 2rem" }}>
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.45rem", marginBottom: "0.5rem", color: "var(--text-primary)" }}>
+                No Recorded Techniques Found
+              </h3>
+              <p style={{ color: "var(--text-muted)", maxWidth: "520px", margin: "0 auto 1.75rem auto", lineHeight: 1.6 }}>
                 {queryText
-                  ? `The archive currently has no approved claims matching "${queryText}". You can try broadening your search terms or inquiring in Grounded Q&A.`
-                  : "No approved claims available for the selected tradition filter."}
+                  ? `The archive does not currently have approved recordings matching "${queryText}". You can broaden your search terms or ask a question directly.`
+                  : "No approved techniques found for this selection."}
               </p>
               <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
                 <Button
@@ -333,16 +346,16 @@ function ExploreContent() {
                     loadInitialClaims();
                   }}
                 >
-                  Reset Filters
+                  Reset filters
                 </Button>
                 {queryText && (
                   <Button
-                    variant="secondary"
+                    variant="primary"
                     onClick={() => {
                       window.location.href = `/qa?q=${encodeURIComponent(queryText)}`;
                     }}
                   >
-                    Ask Grounded Q&A
+                    Ask about this craft
                   </Button>
                 )}
               </div>
@@ -352,7 +365,7 @@ function ExploreContent() {
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
-                gap: "1.5rem",
+                gap: "1.75rem",
               }}
             >
               {claims.map((claim) => (
@@ -367,12 +380,16 @@ function ExploreContent() {
       {!isLoading && activeTab === "glossary" && (
         <div>
           {loadingTerms ? (
-            <p style={{ textAlign: "center", padding: "2rem" }}>Loading vernacular terms...</p>
+            <p style={{ textAlign: "center", padding: "3rem", color: "var(--text-muted)" }}>
+              Loading traditional terminology...
+            </p>
           ) : terms.length === 0 ? (
-            <Card style={{ textAlign: "center", padding: "3rem 1.5rem" }}>
-              <CardTitle>Glossary Empty</CardTitle>
-              <p style={{ color: "var(--text-muted)", marginTop: "0.5rem" }}>
-                No glossary terms found for the selected scope.
+            <Card style={{ textAlign: "center", padding: "4rem 2rem" }}>
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.35rem", marginBottom: "0.5rem" }}>
+                Glossary Empty
+              </h3>
+              <p style={{ color: "var(--text-muted)", margin: 0 }}>
+                No terms found for the selected craft.
               </p>
             </Card>
           ) : (
@@ -380,7 +397,7 @@ function ExploreContent() {
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
-                gap: "1rem",
+                gap: "1.25rem",
               }}
             >
               {terms.map((term) => (
@@ -392,7 +409,13 @@ function ExploreContent() {
                       </Badge>
                       <EpistemicBadge status={term.status} size="sm" />
                     </div>
-                    <CardTitle style={{ marginTop: "0.5rem", fontSize: "1.2rem" }}>
+                    <CardTitle
+                      style={{
+                        marginTop: "0.6rem",
+                        fontSize: "1.35rem",
+                        fontFamily: "var(--font-serif)",
+                      }}
+                    >
                       {term.term_original}
                     </CardTitle>
                     <span style={{ fontSize: "0.85rem", color: "var(--color-terracotta)", fontWeight: 500 }}>
@@ -400,12 +423,12 @@ function ExploreContent() {
                     </span>
                   </CardHeader>
                   <CardContent>
-                    <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", marginBottom: "0.5rem" }}>
-                      <strong>Gloss:</strong> {term.gloss_english || "Documented traditional gloss"}
+                    <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", marginBottom: "0.5rem", lineHeight: 1.5 }}>
+                      <strong>Meaning:</strong> {term.gloss_english || "Documented traditional definition"}
                     </p>
                     {term.validated_aliases && term.validated_aliases.length > 0 && (
-                      <div style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap", marginTop: "0.5rem" }}>
-                        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Aliases:</span>
+                      <div style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap", marginTop: "0.6rem" }}>
+                        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Also known as:</span>
                         {term.validated_aliases.map((al: string, idx: number) => (
                           <Badge key={idx} variant="default" size="sm">
                             {al}
@@ -420,6 +443,14 @@ function ExploreContent() {
           )}
         </div>
       )}
+
+      <style jsx global>{`
+        @media (max-width: 768px) {
+          .explore-search-grid {
+            grid-template-columns: 1fr !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

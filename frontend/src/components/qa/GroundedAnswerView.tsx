@@ -32,7 +32,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
         <CardHeader>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
             <Badge variant="slate" size="md">
-              Authoritative Epistemic Abstention
+              Archival Documentation Boundary
             </Badge>
             <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
               Trace: {(answer.retrieval_trace_id || "").slice(0, 10)}...
@@ -121,30 +121,29 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
               {isFullyGrounded && (
                 <Badge variant="emerald" size="md">
-                  ✓ Fully Grounded in Artisan Evidence
+                  ✓ Grounded in Artisan Evidence
                 </Badge>
               )}
               {isPartiallyGrounded && (
                 <Badge variant="ochre" size="md">
-                  ⚠️ Partially Grounded (Noted Archive Limits)
+                  ⚠️ Partially Grounded (Archive Limits Noted)
                 </Badge>
               )}
               <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                {answer.propositions.length} Proposition Anchors
+                {answer.propositions.length} Verified Points
               </span>
             </div>
 
             <div style={{ display: "flex", gap: "0.5rem", fontSize: "0.75rem", color: "var(--text-muted)" }}>
-              <span>Retrieval: <code>{(answer.retrieval_trace_id || "").slice(0, 8)}</code></span>
-              <span>Generation: <code>{(answer.generation_trace_id || "").slice(0, 8)}</code></span>
+              <span>Archive Ref: <code>{(answer.retrieval_trace_id || "").slice(0, 8)}</code></span>
             </div>
           </div>
 
           <div style={{ marginTop: "1rem" }}>
-            <span style={{ fontSize: "0.85rem", color: "var(--color-terracotta)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.03em" }}>
+            <span style={{ fontSize: "0.8rem", color: "var(--color-terracotta)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
               Documented Craft Recordings Show:
             </span>
-            <CardTitle style={{ marginTop: "0.35rem", fontSize: "1.2rem", fontWeight: 500, lineHeight: 1.6 }}>
+            <CardTitle style={{ marginTop: "0.4rem", fontSize: "1.35rem", fontWeight: 500, lineHeight: 1.6, fontFamily: "var(--font-serif)" }}>
               {answer.answer_text}
             </CardTitle>
           </div>
@@ -177,10 +176,12 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
 
       {/* Evidentiary Citations Dock */}
       <div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem", marginBottom: "0.75rem" }}>
-          <h3 style={{ fontSize: "1.15rem" }}>Evidentiary Citation Dock</h3>
+        <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
+          <h3 style={{ fontSize: "1.25rem", fontFamily: "var(--font-serif)", fontWeight: 600, margin: 0 }}>
+            Documented Evidence & Demonstrations
+          </h3>
           <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-            Proposition-level entailment verified by Phase 6 grounding firewall
+            Each statement is verified against recorded artisan demonstrations
           </span>
         </div>
 
@@ -238,7 +239,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
                       style={{ textDecoration: "none" }}
                     >
                       <Button variant="secondary" size="sm">
-                        ▶ Open in Player
+                        ▶ Watch Demonstration
                       </Button>
                     </Link>
                   </div>

@@ -1,85 +1,85 @@
 /* ==========================================================================
-   KAIVINAI DESIGN SYSTEM — VANILLA CSS TOKENS & UTILITIES
-   Authoritative Presentation Tier for Traditional Craft Knowledge Preservation
+   KAIVINAI DESIGN SYSTEM: EDITORIAL VANILLA CSS TOKENS & UTILITIES
+   Inspired by Contemporary Heritage Craft & Editorial Aesthetic
    ========================================================================== */
 
 :root {
-  /* Heritage Craft Color Palette (Kalamkari & Thanjavur Primaries) */
-  --color-terracotta: #b84a39;
-  --color-terracotta-hover: #9c3c2e;
-  --color-terracotta-light: #fbeee8;
-  --color-ochre: #d49b28;
-  --color-ochre-hover: #b8831e;
-  --color-ochre-light: #fef8eb;
+  /* Heritage Craft Palette: Terracotta, Ochre, Indigo & Kasim Earth */
+  --color-terracotta: #c85a3e;
+  --color-terracotta-hover: #af4a30;
+  --color-terracotta-light: #f9ece8;
+  --color-ochre: #c09249;
+  --color-ochre-hover: #a67b38;
+  --color-ochre-light: #faf4eb;
   --color-indigo: #1e293b;
-  --color-kasim-black: #111827;
+  --color-kasim-black: #1a1918;
   --color-emerald-grounded: #2e7d5b;
   --color-emerald-light: #edf7f2;
   --color-crimson: #c0392b;
   --color-crimson-light: #fdf2f2;
-  --color-slate-abstained: #52616b;
-  --color-slate-light: #f0f3f5;
+  --color-slate-abstained: #5c5852;
+  --color-slate-light: #f3efea;
 
-  /* Theme Surfaces (Light mode default, responsive to dark preference) */
-  --bg-canvas: #faf7f2;
+  /* Editorial Surfaces: Warm Ivory & Stone Neutral Canvas */
+  --bg-canvas: #faf8f5;
   --bg-surface: #ffffff;
-  --bg-surface-elevated: #ffffff;
-  --bg-surface-subtle: #f5efe6;
-  --border-subtle: #e8ded2;
-  --border-strong: #c8b8a6;
-  --text-primary: #1c1917;
-  --text-secondary: #57534e;
-  --text-muted: #78716c;
+  --bg-surface-elevated: #fdfbf7;
+  --bg-surface-subtle: #f3efea;
+  --border-subtle: #e8e2d8;
+  --border-strong: #d5ccbe;
+  --text-primary: #1a1918;
+  --text-secondary: #5c5852;
+  --text-muted: #8a857b;
   --text-on-primary: #ffffff;
 
-  /* Focus and Accessible Outlines */
-  --focus-ring: 2px solid #b84a39;
+  /* Focus and Outlines */
+  --focus-ring: 2px solid #c85a3e;
   --focus-offset: 3px;
 
   /* Shadows and Elevations */
-  --shadow-sm: 0 1px 2px 0 rgba(28, 25, 23, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(28, 25, 23, 0.08), 0 2px 4px -2px rgba(28, 25, 23, 0.05);
-  --shadow-lg: 0 10px 15px -3px rgba(28, 25, 23, 0.1), 0 4px 6px -4px rgba(28, 25, 23, 0.06);
-  --shadow-xl: 0 20px 25px -5px rgba(28, 25, 23, 0.12), 0 8px 10px -6px rgba(28, 25, 23, 0.06);
+  --shadow-sm: 0 1px 3px rgba(26, 25, 24, 0.04);
+  --shadow-md: 0 6px 16px -2px rgba(26, 25, 24, 0.06);
+  --shadow-lg: 0 16px 32px -4px rgba(26, 25, 24, 0.08);
+  --shadow-editorial: 0 20px 40px -15px rgba(26, 25, 24, 0.07);
 
   /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
   --radius-full: 9999px;
 
   /* Layout Spacing */
-  --container-max: 1200px;
-  --header-height: 72px;
+  --container-max: 1240px;
+  --header-height: 68px;
 
-  /* Font Families */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
-  --font-serif: "Georgia", "Times New Roman", "Noto Serif Tamil", serif;
+  /* Typography */
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", "Noto Serif Tamil", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg-canvas: #0c0f14;
-    --bg-surface: #141922;
-    --bg-surface-elevated: #1c2330;
-    --bg-surface-subtle: #19202c;
-    --border-subtle: #273142;
-    --border-strong: #3b495e;
-    --text-primary: #f8fafc;
-    --text-secondary: #cbd5e1;
-    --text-muted: #94a3b8;
+    --bg-canvas: #141312;
+    --bg-surface: #1c1b1a;
+    --bg-surface-elevated: #242220;
+    --bg-surface-subtle: #22201e;
+    --border-subtle: #2e2b27;
+    --border-strong: #45413b;
+    --text-primary: #f5f2eb;
+    --text-secondary: #c9c3b8;
+    --text-muted: #969085;
     --text-on-primary: #ffffff;
 
-    --color-terracotta-light: rgba(184, 74, 57, 0.15);
-    --color-ochre-light: rgba(212, 155, 40, 0.15);
+    --color-terracotta-light: rgba(200, 90, 62, 0.15);
+    --color-ochre-light: rgba(192, 146, 73, 0.15);
     --color-emerald-light: rgba(46, 125, 91, 0.15);
     --color-crimson-light: rgba(192, 57, 43, 0.15);
-    --color-slate-light: rgba(82, 97, 107, 0.2);
+    --color-slate-light: rgba(92, 88, 82, 0.2);
 
-    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 6px 16px -2px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 16px 32px -4px rgba(0, 0, 0, 0.5);
+    --shadow-editorial: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -94,15 +94,32 @@ html {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  line-height: 1.6;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+  overflow-x: hidden;
 }
 
 body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background-color: var(--bg-canvas);
+  overflow-x: hidden;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-terracotta);
+  border-radius: 3px;
 }
 
 /* Accessible Focus Outlines */
@@ -111,7 +128,7 @@ body {
   outline-offset: var(--focus-offset);
 }
 
-/* Skip link for screen reader & keyboard navigation */
+/* Skip to content link */
 .skip-to-content-link {
   position: absolute;
   top: -100px;
@@ -130,41 +147,53 @@ body {
   top: 1rem;
 }
 
-/* Typography Presets */
-h1, h2, h3, h4 {
+/* Editorial Typography */
+h1, h2, h3, h4, h5 {
   font-family: var(--font-serif);
   color: var(--text-primary);
-  line-height: 1.25;
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
 }
 
 h1 {
-  font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  font-weight: 400;
+  letter-spacing: -0.025em;
 }
 
 h2 {
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
-  font-weight: 600;
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
 h3 {
-  font-size: 1.35rem;
-  font-weight: 600;
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 500;
 }
 
 p {
   color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1.65;
 }
 
 a {
   color: var(--color-terracotta);
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, opacity 0.15s ease;
 }
 
 a:hover {
   text-decoration: underline;
+}
+
+em, .editorial-italic {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--color-terracotta);
 }
 
 /* Layout Utilities */
@@ -177,10 +206,97 @@ a:hover {
   padding-right: 1.5rem;
 }
 
+@media (min-width: 768px) {
+  .app-container {
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+  }
+}
+
 .main-content {
   flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+/* Image Zoom and Editorial Containers */
+.image-zoom-container {
+  overflow: hidden;
+  position: relative;
+  background-color: var(--bg-surface-subtle);
+}
+
+.image-zoom-container img {
+  transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-zoom-container:hover img {
+  transform: scale(1.04);
+}
+
+/* Glass Navigation */
+.glass-nav {
+  background: rgba(250, 248, 245, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .glass-nav {
+    background: rgba(20, 19, 18, 0.92);
+  }
+}
+
+/* Micro-tracking badge labels */
+.editorial-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 600;
+  font-family: var(--font-sans);
+}
+
+/* Keyframe animations */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulseSlow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.95); }
+}
+
+/* Responsive Navigation and Grid Breakpoints */
+@media (max-width: 820px) {
+  .desktop-nav {
+    display: none !important;
+  }
+  .desktop-status {
+    display: none !important;
+  }
+  .mobile-nav-toggle {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .explore-search-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Universal text and overflow wrapping */
+pre, code {
+  max-width: 100%;
+  overflow-x: auto;
+  word-break: break-word;
 }
 
 /* Respect Reduced Motion */
@@ -190,5 +306,9 @@ a:hover {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .image-zoom-container img {
+    transition: none !important;
+    transform: none !important;
   }
 }

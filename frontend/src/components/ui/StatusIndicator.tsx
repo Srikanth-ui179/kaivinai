@@ -28,10 +28,10 @@ export function StatusIndicator() {
   }, []);
 
   const config = {
-    checking: { color: "var(--text-muted)", label: "Checking system...", dot: "#94a3b8" },
-    ready: { color: "var(--color-emerald-grounded)", label: "Backend System Ready", dot: "var(--color-emerald-grounded)" },
-    degraded: { color: "var(--color-ochre)", label: "System Degraded", dot: "var(--color-ochre)" },
-    offline: { color: "var(--color-slate-abstained)", label: "Backend Disconnected", dot: "var(--color-slate-abstained)" },
+    checking: { color: "var(--text-muted)", label: "Checking archive...", dot: "#94a3b8" },
+    ready: { color: "var(--color-emerald-grounded)", label: "Archive Online", dot: "var(--color-emerald-grounded)" },
+    degraded: { color: "var(--color-ochre)", label: "Archive Degraded", dot: "var(--color-ochre)" },
+    offline: { color: "var(--color-slate-abstained)", label: "Archive Offline", dot: "var(--color-slate-abstained)" },
   }[status];
 
   return (

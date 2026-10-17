@@ -15,11 +15,11 @@ export function Card({
     <div
       style={{
         backgroundColor: "var(--bg-surface)",
-        borderRadius: "var(--radius-lg)",
+        borderRadius: "var(--radius-md)",
         border: "1px solid var(--border-subtle)",
         boxShadow: "var(--shadow-sm)",
         overflow: "hidden",
-        transition: hoverable ? "transform 0.2s ease, box-shadow 0.2s ease" : undefined,
+        transition: hoverable ? "transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease" : undefined,
         ...style,
       }}
       className={`ui-card ${hoverable ? "ui-card-hoverable" : ""} ${className}`}

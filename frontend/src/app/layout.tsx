@@ -5,17 +5,21 @@ import { Navbar } from "../components/ui/Navbar";
 import { Footer } from "../components/ui/Footer";
 
 export const metadata = {
-  title: "Kaivinai (கைவினை) — Traditional Craft Knowledge Platform",
+  title: "Kaivinai (கைவினை): Living Archive of Traditional Indian Crafts",
   description:
-    "AI-first preservation platform for Sikalnayakanpet Kalamkari, Thanjavur art, and Tamil Nadu craft traditions anchored in physical evidence and artisan intellectual sovereignty.",
+    "A living digital archive preserving traditional crafts through artisans' demonstrations. Explore techniques, watch master practitioners, and understand generations of craft knowledge.",
+  icons: {
+    icon: "/favicon.svg",
+  },
   keywords: [
     "Kaivinai",
     "Tamil Nadu craft",
     "Kalamkari",
     "Thanjavur art",
-    "cultural preservation",
-    "artisan tacit knowledge",
-    "evidence grounding",
+    "Swamimalai bronze",
+    "traditional craft preservation",
+    "artisan techniques",
+    "living heritage",
   ],
 };
 
