@@ -328,3 +328,56 @@ class TestClaimsAPIContracts:
         resp = client.post("/v1/claims/search", json={"query_text": ""})
         assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
         assert resp.json()["error"]["category"] == "VALIDATION_ERROR"
+
+    def test_search_claims_unauthenticated_public_success(
+        self,
+        client: TestClient,
+        mock_retrieval_service: MagicMock,
+        mock_claim_repo: MagicMock,
+        mock_evidence_repo: MagicMock,
+        sample_security_context: SecurityContext,
+    ) -> None:
+        """POST /v1/claims/search succeeds without auth credentials for public visitors."""
+        app.dependency_overrides.pop(get_security_context, None)
+        try:
+            claim = _make_sample_claim()
+            candidate = ScoredClaimCandidate(
+                claim_id=claim.id,
+                lineage_id=claim.lineage_id,
+                artisan_id=claim.artisan_id,
+                tradition_id=claim.tradition_id,
+                assertion_original=claim.assertion_original,
+                assertion_normalized_en=claim.assertion_normalized_en,
+                language_code="tam",
+                fused_score=0.90,
+                final_rank=1,
+            )
+            mock_retrieval_service.retrieve_candidates.return_value = RetrievalResult(
+                query_text="natural dyes",
+                candidates=[candidate],
+                total_candidates=1,
+                fusion_strategy=FusionStrategy.RRF,
+                trace_id="unauth_trace_123",
+            )
+            mock_claim_repo.get_claim.return_value = claim
+            mock_evidence_repo.list_anchors_for_claim.return_value = []
+
+            resp = client.post("/v1/claims/search", json={"query_text": "natural dyes"})
+            assert resp.status_code == status.HTTP_200_OK
+            assert resp.json()["retrieval_trace_id"] == "unauth_trace_123"
+        finally:
+            app.dependency_overrides[get_security_context] = lambda: sample_security_context
+
+    def test_get_claim_history_unauthenticated_fails_closed(
+        self,
+        client: TestClient,
+        sample_security_context: SecurityContext,
+    ) -> None:
+        """GET /v1/claims/{id}/history requires authentication and fails closed with 401."""
+        app.dependency_overrides.pop(get_security_context, None)
+        try:
+            resp = client.get(f"/v1/claims/{uuid.uuid4()}/history")
+            assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+            assert resp.json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
+        finally:
+            app.dependency_overrides[get_security_context] = lambda: sample_security_context

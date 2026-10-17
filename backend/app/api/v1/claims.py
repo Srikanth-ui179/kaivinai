@@ -21,6 +21,7 @@ from app.adapters.storage.evidence_token import generate_evidence_token
 from app.api.deps import (
     get_claim_repository,
     get_evidence_repository,
+    get_optional_security_context,
     get_retrieval_service,
     get_security_context,
 )
@@ -372,7 +373,9 @@ async def search_claims(
     retrieval_service: Annotated[RetrievalService, Depends(get_retrieval_service)],
     claim_repo: Annotated[ClaimRepository, Depends(get_claim_repository)],
     evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
-    security_context: Annotated[SecurityContext | None, Depends(get_security_context)] = None,
+    security_context: Annotated[
+        SecurityContext | None, Depends(get_optional_security_context)
+    ] = None,
 ) -> RetrievalResponse:
     tradition_uuid: uuid.UUID | None = None
     if request.craft_scope:

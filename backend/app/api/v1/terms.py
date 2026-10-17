@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import (
     get_multilingual_service,
+    get_optional_security_context,
     get_security_context,
     get_vernacular_glossary_store,
 )
@@ -198,10 +199,12 @@ class TanglishAnalysisRequest(BaseModel):
     summary="List registered vernacular craft terms",
 )
 async def list_terms(
-    security_context: Annotated[SecurityContext, Depends(get_security_context)],
     glossary_store: Annotated[
         VernacularGlossaryPrimaryStore, Depends(get_vernacular_glossary_store)
     ],
+    security_context: Annotated[
+        SecurityContext | None, Depends(get_optional_security_context)
+    ] = None,
     tradition_id: Annotated[
         uuid.UUID | None, Query(description="Filter by craft tradition UUID")
     ] = None,
@@ -221,7 +224,10 @@ async def list_terms(
     for term in raw_terms:
         # Protect culturally restricted terms from unauthorized discovery
         if term.cultural_restrictions:
-            if security_context.role in (UserRole.LEARNER, UserRole.ADMIN):
+            if security_context is None or security_context.role in (
+                UserRole.LEARNER,
+                UserRole.ADMIN,
+            ):
                 continue
         results.append(
             TermResponse(
@@ -261,10 +267,12 @@ async def list_terms(
 )
 async def get_term_detail(
     term_id: uuid.UUID,
-    security_context: Annotated[SecurityContext, Depends(get_security_context)],
     glossary_store: Annotated[
         VernacularGlossaryPrimaryStore, Depends(get_vernacular_glossary_store)
     ],
+    security_context: Annotated[
+        SecurityContext | None, Depends(get_optional_security_context)
+    ] = None,
 ) -> TermResponse:
     """Fetch term details enforcing fail-closed cultural restriction access evaluation."""
     try:

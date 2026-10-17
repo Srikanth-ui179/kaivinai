@@ -287,3 +287,64 @@ class TestTermsAPIContracts:
         assert data["raw_query"] == "kalam epdi seivathu"
         assert len(data["mapped_vernacular_terms"]) == 1
         assert data["mapped_vernacular_terms"][0]["canonical_term"] == "கலம்"
+
+    def test_list_terms_unauthenticated_public_omits_restricted_terms(
+        self,
+        client: TestClient,
+        mock_glossary_store: MagicMock,
+    ) -> None:
+        """GET /v1/terms succeeds without credentials and omits culturally restricted terms."""
+        app.dependency_overrides.pop(get_security_context, None)
+        try:
+            public_term = _make_sample_term(term_original="கலம்", cultural_restrictions=[])
+            restricted_term = _make_sample_term(
+                term_original="இரகசியக் கலம்", cultural_restrictions=["COMMUNITY_SACRED_RESTRICTION"]
+            )
+            mock_glossary_store.list_terms.return_value = [public_term, restricted_term]
+
+            resp = client.get("/v1/terms")
+            assert resp.status_code == status.HTTP_200_OK
+
+            data = resp.json()
+            assert len(data) == 1
+            assert data[0]["term_original"] == "கலம்"
+        finally:
+            app.dependency_overrides[get_security_context] = lambda: artisan_context
+
+    def test_get_term_detail_unauthenticated_public_success(
+        self,
+        client: TestClient,
+        mock_glossary_store: MagicMock,
+    ) -> None:
+        """GET /v1/terms/{id} succeeds without credentials for unrestricted terms."""
+        app.dependency_overrides.pop(get_security_context, None)
+        try:
+            term = _make_sample_term(term_original="கலம்", cultural_restrictions=[])
+            mock_glossary_store.get_term.return_value = term
+
+            resp = client.get(f"/v1/terms/{term.id}")
+            assert resp.status_code == status.HTTP_200_OK
+            assert resp.json()["term_original"] == "கலம்"
+        finally:
+            app.dependency_overrides[get_security_context] = lambda: artisan_context
+
+    def test_create_term_unauthenticated_fails_closed(
+        self,
+        client: TestClient,
+        mock_glossary_store: MagicMock,
+    ) -> None:
+        """POST /v1/terms fails closed with 401 when unauthenticated."""
+        app.dependency_overrides.pop(get_security_context, None)
+        try:
+            payload = {
+                "term_original": "கலம்",
+                "language_code": "tam",
+                "script_code": "Taml",
+                "gloss_english": "pen",
+                "category": "TOOL",
+            }
+            resp = client.post("/v1/terms", json=payload)
+            assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+            assert resp.json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
+        finally:
+            app.dependency_overrides[get_security_context] = lambda: artisan_context

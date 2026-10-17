@@ -19,8 +19,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import (
     get_evidence_service,
     get_grounded_qa_service,
+    get_optional_security_context,
     get_retrieval_service,
-    get_security_context,
 )
 from app.domain.identity import SecurityContext
 from app.domain.retrieval import FusionStrategy, RetrievalQuery
@@ -94,7 +94,9 @@ async def synthesize_grounded_answer(
     retrieval_service: Annotated[RetrievalService, Depends(get_retrieval_service)],
     evidence_service: Annotated[EvidenceService, Depends(get_evidence_service)],
     grounded_qa_service: Annotated[GroundedQAService, Depends(get_grounded_qa_service)],
-    security_context: Annotated[SecurityContext | None, Depends(get_security_context)] = None,
+    security_context: Annotated[
+        SecurityContext | None, Depends(get_optional_security_context)
+    ] = None,
 ) -> GroundedAnswerResponse:
     # 1. Candidate Discovery via Phase 5 Retrieval Engine
     tradition_uuid: uuid.UUID | None = None
