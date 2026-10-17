@@ -23,9 +23,9 @@ export function Alert({
       icon: "ℹ",
     },
     success: {
-      bg: "var(--color-emerald-light)",
-      border: "var(--color-emerald-grounded)",
-      text: "var(--color-emerald-grounded)",
+      bg: "var(--color-forest-light)",
+      border: "var(--color-forest)",
+      text: "var(--color-forest)",
       icon: "✓",
     },
     warning: {
@@ -49,7 +49,7 @@ export function Alert({
       role="alert"
       style={{
         padding: "1rem 1.25rem",
-        borderRadius: "var(--radius-md)",
+        borderRadius: "var(--radius-sm)",
         backgroundColor: v.bg,
         border: `1px solid ${v.border}`,
         display: "flex",

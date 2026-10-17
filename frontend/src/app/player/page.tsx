@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { apiClient, KaivinaiAPIError } from "../../lib/api";
 import { EvidenceStreamResponse } from "../../lib/types";
 import { Alert, Badge, Button, Card, CardContent, Input } from "../../components/ui";
@@ -60,33 +61,33 @@ function PlayerContent() {
   };
 
   return (
-    <div className="app-container" style={{ padding: "3rem 1.5rem 6rem 1.5rem" }}>
+    <div className="app-container" style={{ padding: "3.5rem 1.5rem 4rem 1.5rem" }}>
       {/* Header */}
       <div style={{ marginBottom: "2.5rem" }}>
-        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
+        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
           <Badge variant="terracotta">Primary Recordings</Badge>
-          <Badge variant="emerald">Artisan Demonstrations</Badge>
+          <Badge variant="forest">Artisan Demonstrations</Badge>
         </div>
         <h1
           style={{
             fontFamily: "var(--font-serif)",
-            fontSize: "2.5rem",
-            fontWeight: 600,
+            fontSize: "clamp(2rem, 3.8vw, 2.75rem)",
+            fontWeight: 500,
             marginBottom: "0.75rem",
             color: "var(--text-primary)",
           }}
         >
           Craft Demonstrations
         </h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: "1.1rem", maxWidth: "760px", lineHeight: 1.6 }}>
+        <p style={{ color: "var(--text-secondary)", fontSize: "1.05rem", maxWidth: "760px", lineHeight: 1.65 }}>
           Watch authentic artisan demonstrations, listen to spoken explanations, and observe close-up
-          techniques documented in traditional workshops.
+          techniques documented directly in traditional workshops.
         </p>
       </div>
 
-      {/* Reference Lookup Form */}
-      <Card style={{ marginBottom: "2.5rem", boxShadow: "var(--shadow-sm)" }}>
-        <CardContent style={{ padding: "1.5rem" }}>
+      {/* Reference Lookup Form (Parchment Box) */}
+      <Card style={{ marginBottom: "2.5rem", backgroundColor: "var(--bg-parchment)", border: "1px solid var(--border-subtle)" }}>
+        <CardContent style={{ padding: "1.75rem" }}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -98,7 +99,7 @@ function PlayerContent() {
             <div style={{ display: "flex", gap: "1rem", alignItems: "flex-end", flexWrap: "wrap" }}>
               <div style={{ flex: 1, minWidth: "280px" }}>
                 <Input
-                  label="Demonstration Reference (Evidence Reference)"
+                  label="Demonstration Reference (Evidence Token)"
                   id="evidence-token-input"
                   placeholder="e.g., ev_ref_... or select a demonstration from Explore Crafts"
                   value={evidenceRef}
@@ -106,8 +107,8 @@ function PlayerContent() {
                   style={{ width: "100%" }}
                 />
               </div>
-              <Button type="submit" variant="primary" disabled={isLoading} style={{ height: "42px" }}>
-                {isLoading ? "Loading Demonstration..." : "Watch Demonstration"}
+              <Button type="submit" variant="primary" disabled={isLoading} style={{ height: "42px", minWidth: "160px" }}>
+                {isLoading ? "Loading..." : "Watch Demonstration"}
               </Button>
             </div>
           </form>
@@ -120,15 +121,14 @@ function PlayerContent() {
           variant="error"
           title="Demonstration Notice"
           correlationId={correlationId || undefined}
-          style={{ marginBottom: "1.75rem" }}
+          style={{ marginBottom: "2rem" }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
             <span>{error}</span>
             <Button
               variant="outline"
               size="sm"
               onClick={() => resolveToken(evidenceRef)}
-              style={{ marginLeft: "1rem" }}
             >
               Try again
             </Button>
@@ -161,8 +161,8 @@ function PlayerContent() {
               marginBottom: "1rem",
             }}
           />
-          <p style={{ color: "var(--text-secondary)", fontWeight: 500 }}>
-            Verifying permissions and loading recording from the archive...
+          <p style={{ color: "var(--text-secondary)", fontWeight: 500, margin: 0 }}>
+            Verifying permissions and streaming recording from the archive vault...
           </p>
         </div>
       )}
@@ -177,48 +177,126 @@ function PlayerContent() {
         />
       )}
 
-      {/* Unresolved / Empty State */}
+      {/* Rich Unresolved / Empty State (Museum Guide) */}
       {!isLoading && !resolvedStream && !error && (
-        <Card style={{ textAlign: "center", padding: "4rem 2rem" }}>
+        <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)", padding: "3rem 2rem" }}>
+          <div style={{ textAlign: "center", maxWidth: "640px", margin: "0 auto 2.5rem auto" }}>
+            <div
+              style={{
+                width: "56px",
+                height: "56px",
+                borderRadius: "50%",
+                backgroundColor: "var(--bg-parchment)",
+                color: "var(--color-terracotta)",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "1.5rem",
+                marginBottom: "1rem",
+              }}
+            >
+              ▶
+            </div>
+            <h3
+              style={{
+                fontFamily: "var(--font-serif)",
+                fontSize: "1.65rem",
+                fontWeight: 600,
+                marginBottom: "0.6rem",
+                color: "var(--text-primary)",
+              }}
+            >
+              No Demonstration Selected
+            </h3>
+            <p style={{ color: "var(--text-secondary)", lineHeight: 1.65, margin: 0 }}>
+              Enter an evidence reference token above, or explore documented techniques in the
+              craft catalogue to watch timestamped artisan demonstrations.
+            </p>
+          </div>
+
+          {/* Quick-Explore Suggestion Cards */}
           <div
             style={{
-              width: "64px",
-              height: "64px",
-              borderRadius: "50%",
-              backgroundColor: "var(--color-terracotta-light)",
-              color: "var(--color-terracotta)",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "1.75rem",
-              marginBottom: "1.25rem",
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+              gap: "1.25rem",
+              marginBottom: "2rem",
             }}
           >
-            ▶
+            <div
+              style={{
+                padding: "1.25rem",
+                backgroundColor: "var(--bg-parchment)",
+                borderRadius: "var(--radius-sm)",
+                border: "1px solid var(--border-subtle)",
+              }}
+            >
+              <Badge variant="terracotta" size="sm" style={{ marginBottom: "0.5rem" }}>
+                Kalamkari
+              </Badge>
+              <h4 style={{ fontSize: "1.05rem", marginBottom: "0.35rem", color: "var(--text-primary)" }}>
+                Natural Dye Fermentation
+              </h4>
+              <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5, marginBottom: "0.85rem" }}>
+                Iron scrap fermented with palm jaggery for 21 days to yield rich black outline mai.
+              </p>
+              <Link href="/explore?craft=sikalnayakanpet_kalamkari" style={{ fontSize: "0.85rem", color: "var(--color-terracotta)", fontWeight: 500 }}>
+                Find Kalamkari demonstrations →
+              </Link>
+            </div>
+
+            <div
+              style={{
+                padding: "1.25rem",
+                backgroundColor: "var(--bg-parchment)",
+                borderRadius: "var(--radius-sm)",
+                border: "1px solid var(--border-subtle)",
+              }}
+            >
+              <Badge variant="forest" size="sm" style={{ marginBottom: "0.5rem" }}>
+                Bronze Casting
+              </Badge>
+              <h4 style={{ fontSize: "1.05rem", marginBottom: "0.35rem", color: "var(--text-primary)" }}>
+                Lost-Wax Modeling
+              </h4>
+              <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5, marginBottom: "0.85rem" }}>
+                Precision beeswax sculpting and alluvial Kaveri loam mold building in Swamimalai.
+              </p>
+              <Link href="/explore?craft=swamimalai_bronze" style={{ fontSize: "0.85rem", color: "var(--color-forest)", fontWeight: 500 }}>
+                Find Bronze demonstrations →
+              </Link>
+            </div>
+
+            <div
+              style={{
+                padding: "1.25rem",
+                backgroundColor: "var(--bg-parchment)",
+                borderRadius: "var(--radius-sm)",
+                border: "1px solid var(--border-subtle)",
+              }}
+            >
+              <Badge variant="ochre" size="sm" style={{ marginBottom: "0.5rem" }}>
+                Thanjavur Sacred Art
+              </Badge>
+              <h4 style={{ fontSize: "1.05rem", marginBottom: "0.35rem", color: "var(--text-primary)" }}>
+                Gesso Relief Embossing
+              </h4>
+              <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5, marginBottom: "0.85rem" }}>
+                Unrefined chalk paste and Arabic gum embossed relief work with 22ct gold leaf.
+              </p>
+              <Link href="/explore?craft=thanjavur_painting" style={{ fontSize: "0.85rem", color: "var(--color-ochre)", fontWeight: 500 }}>
+                Find Thanjavur demonstrations →
+              </Link>
+            </div>
           </div>
-          <h3
-            style={{
-              fontFamily: "var(--font-serif)",
-              fontSize: "1.5rem",
-              fontWeight: 600,
-              marginBottom: "0.5rem",
-              color: "var(--text-primary)",
-            }}
-          >
-            No Demonstration Selected
-          </h3>
-          <p style={{ color: "var(--text-muted)", maxWidth: "520px", margin: "0 auto 1.75rem auto", lineHeight: 1.6 }}>
-            Enter an evidence reference above, or explore documented techniques in{" "}
-            <strong>Explore Crafts</strong> to watch timestamped artisan demonstrations.
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              window.location.href = "/explore";
-            }}
-          >
-            Browse craft demonstrations
-          </Button>
+
+          <div style={{ textAlign: "center" }}>
+            <Link href="/explore" style={{ textDecoration: "none" }}>
+              <Button variant="primary">
+                Browse all documented craft techniques →
+              </Button>
+            </Link>
+          </div>
         </Card>
       )}
     </div>

@@ -10,7 +10,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "../components/ui";
@@ -52,58 +51,41 @@ export default function HomePage() {
   };
 
   return (
-    <div style={{ paddingBottom: "5rem" }}>
-      {/* Editorial Hero Section */}
-      <section
-        style={{
-          padding: "5rem 0 4.5rem 0",
-          borderBottom: "1px solid var(--border-subtle)",
-          background: "linear-gradient(180deg, #FDFCF9 0%, var(--bg-canvas) 100%)",
-        }}
-      >
+    <div>
+      {/* 1. EDITORIAL HERO SECTION */}
+      <section className="section-ivory" style={{ padding: "4.5rem 0 4rem 0" }}>
         <div className="app-container">
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
-              gap: "4rem",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 460px), 1fr))",
+              gap: "3.5rem",
               alignItems: "center",
             }}
           >
-            {/* Left Column: Editorial Headline & Narrative */}
+            {/* Left Column: Narrative & Primary CTAs */}
             <div>
               <div
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: "0.6rem",
-                  marginBottom: "1.5rem",
+                  gap: "0.65rem",
+                  marginBottom: "1.25rem",
                 }}
               >
-                <Badge variant="terracotta">Living Cultural Heritage</Badge>
-                <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>•</span>
-                <span
-                  style={{
-                    fontSize: "0.825rem",
-                    fontWeight: 600,
-                    letterSpacing: "0.06em",
-                    textTransform: "uppercase",
-                    color: "var(--color-terracotta)",
-                  }}
-                >
-                  Tamil Nadu Craft Traditions
-                </span>
+                <Badge variant="terracotta">Living Cultural Archive</Badge>
+                <span style={{ fontSize: "0.85rem", color: "var(--border-strong)" }}>•</span>
+                <span className="editorial-kicker">Tamil Nadu Traditions</span>
               </div>
 
               <h1
                 style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "clamp(2.5rem, 5vw, 3.75rem)",
-                  lineHeight: 1.12,
-                  letterSpacing: "-0.01em",
-                  marginBottom: "1.5rem",
+                  fontSize: "clamp(2.4rem, 4.8vw, 3.6rem)",
+                  lineHeight: 1.14,
+                  letterSpacing: "-0.02em",
+                  marginBottom: "1.35rem",
                   color: "var(--text-primary)",
-                  fontWeight: 600,
+                  fontWeight: 500,
                 }}
               >
                 Every craft has a story.
@@ -115,10 +97,10 @@ export default function HomePage() {
 
               <p
                 style={{
-                  fontSize: "1.15rem",
+                  fontSize: "1.1rem",
                   lineHeight: 1.7,
                   color: "var(--text-secondary)",
-                  marginBottom: "2.25rem",
+                  marginBottom: "2rem",
                   maxWidth: "540px",
                 }}
               >
@@ -126,14 +108,14 @@ export default function HomePage() {
                 Explore demonstrations, understand techniques, and keep generations of knowledge alive.
               </p>
 
-              {/* Action Buttons */}
+              {/* Action Controls */}
               <div
                 style={{
                   display: "flex",
-                  gap: "1rem",
+                  gap: "0.85rem",
                   flexWrap: "wrap",
                   alignItems: "center",
-                  marginBottom: "2.5rem",
+                  marginBottom: "2.25rem",
                 }}
               >
                 <Link href="/explore" style={{ textDecoration: "none" }}>
@@ -147,13 +129,13 @@ export default function HomePage() {
                   </Button>
                 </Link>
                 <Link href="/qa" style={{ textDecoration: "none" }}>
-                  <Button variant="ghost" size="lg" style={{ color: "var(--color-terracotta)" }}>
+                  <Button variant="outline" size="lg">
                     Ask a question →
                   </Button>
                 </Link>
               </div>
 
-              {/* The Core Epistemic Rule Pill */}
+              {/* Epistemic Authority Pill */}
               <div
                 style={{
                   display: "inline-flex",
@@ -161,11 +143,12 @@ export default function HomePage() {
                   gap: "0.75rem",
                   padding: "0.6rem 1.15rem",
                   borderRadius: "var(--radius-full)",
-                  backgroundColor: "var(--bg-surface)",
-                  border: "1px solid var(--border-strong)",
+                  backgroundColor: "var(--bg-parchment)",
+                  border: "1px solid var(--border-subtle)",
                   fontSize: "0.825rem",
                   color: "var(--text-secondary)",
                   boxShadow: "var(--shadow-sm)",
+                  flexWrap: "wrap",
                 }}
               >
                 <span style={{ color: "var(--color-terracotta)", fontWeight: 600 }}>
@@ -178,311 +161,166 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Right Column: Craft Illustration Showcase */}
-            <div style={{ position: "relative" }}>
-              <div
-                style={{
-                  position: "relative",
-                  borderRadius: "var(--radius-md)",
-                  overflow: "hidden",
-                  boxShadow: "0 20px 40px -15px rgba(26, 25, 24, 0.15)",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--color-sand)",
-                  aspectRatio: "4/3",
-                }}
-              >
-                <Image
-                  src="/images/hero_kalamkari.jpg"
-                  alt="Illustration depicting traditional Kalamkari freehand drawing technique using a bamboo kalam pen"
-                  fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  priority
-                  style={{
-                    objectFit: "cover",
-                  }}
-                />
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    background:
-                      "linear-gradient(180deg, rgba(26, 25, 24, 0) 60%, rgba(26, 25, 24, 0.75) 100%)",
-                  }}
-                />
-                <div
-                  style={{
-                    position: "absolute",
-                    bottom: "1.25rem",
-                    left: "1.5rem",
-                    right: "1.5rem",
-                    color: "#ffffff",
-                  }}
-                >
+            {/* Right Column: Framed Archival Image Plate with Structured Non-Overlapping Caption */}
+            <div>
+              <div className="editorial-framed-plate">
+                <div className="editorial-framed-image">
+                  <Image
+                    src="/images/hero_kalamkari.jpg"
+                    alt="Illustration depicting traditional Kalamkari freehand drawing technique using a carved bamboo pen"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    priority
+                    style={{ objectFit: "cover" }}
+                  />
+                </div>
+                {/* Dedicated Editorial Caption Plaque - Clean, Framed, Zero Overlap */}
+                <div className="editorial-caption-band">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
+                    <h3
+                      style={{
+                        fontFamily: "var(--font-serif)",
+                        fontSize: "1.15rem",
+                        fontWeight: 600,
+                        color: "var(--text-primary)",
+                        margin: 0,
+                      }}
+                    >
+                      Sikalnayakanpet Kalamkari
+                    </h3>
+                    <Badge variant="terracotta" size="sm">
+                      Craft Illustration
+                    </Badge>
+                  </div>
                   <p
                     style={{
-                      fontFamily: "var(--font-serif)",
-                      fontSize: "1.1rem",
-                      fontWeight: 500,
+                      fontSize: "0.85rem",
+                      color: "var(--text-secondary)",
+                      lineHeight: 1.55,
                       margin: 0,
-                      textShadow: "0 2px 4px rgba(0,0,0,0.5)",
                     }}
                   >
-                    Sikalnayakanpet Kalamkari
-                  </p>
-                  <p
-                    style={{
-                      fontSize: "0.8rem",
-                      color: "rgba(255, 255, 255, 0.85)",
-                      margin: "0.2rem 0 0 0",
-                    }}
-                  >
-                    Illustration of traditional freehand drawing using a carved bamboo kalam and natural mordant
+                    Illustration of traditional freehand drawing using a carved bamboo kalam and natural mordant.
+                    Generated for visual context; not a historical photograph.
                   </p>
                 </div>
-              </div>
-
-              {/* Floating Architectural Badge */}
-              <div
-                style={{
-                  position: "absolute",
-                  top: "-1rem",
-                  right: "-1rem",
-                  backgroundColor: "var(--bg-surface)",
-                  border: "1px solid var(--border-subtle)",
-                  borderRadius: "var(--radius-sm)",
-                  padding: "0.75rem 1rem",
-                  boxShadow: "var(--shadow-md)",
-                  maxWidth: "220px",
-                }}
-                className="desktop-status"
-              >
-                <span
-                  style={{
-                    fontSize: "0.7rem",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                    color: "var(--color-terracotta)",
-                    fontWeight: 600,
-                    display: "block",
-                  }}
-                >
-                  Digital Archive
-                </span>
-                <p style={{ fontSize: "0.8rem", margin: "0.25rem 0 0 0", color: "var(--text-primary)", fontWeight: 500 }}>
-                  Preserving tacit motor memory, natural recipes, and living traditions.
-                </p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4 Guiding Principles / Ethos Section */}
-      <section
-        style={{
-          padding: "5rem 0",
-          backgroundColor: "var(--bg-surface)",
-          borderBottom: "1px solid var(--border-subtle)",
-        }}
-      >
+      {/* 2. PHILOSOPHY & EPISTEMIC FOUNDATION SECTION */}
+      <section className="section-parchment" style={{ padding: "4.5rem 0" }}>
         <div className="app-container">
-          <div style={{ textAlign: "center", maxWidth: "680px", margin: "0 auto 3.5rem auto" }}>
-            <span
-              style={{
-                fontSize: "0.825rem",
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                color: "var(--color-terracotta)",
-                fontWeight: 600,
-                display: "block",
-                marginBottom: "0.5rem",
-              }}
-            >
-              How Kaivinai Works
+          <div style={{ maxWidth: "760px", marginBottom: "3rem" }}>
+            <span className="editorial-kicker" style={{ marginBottom: "0.5rem" }}>
+              Archive Philosophy
             </span>
             <h2
               style={{
-                fontFamily: "var(--font-serif)",
-                fontSize: "2.35rem",
-                fontWeight: 600,
-                marginBottom: "1rem",
+                fontSize: "clamp(1.8rem, 3.2vw, 2.4rem)",
+                fontWeight: 500,
                 color: "var(--text-primary)",
+                marginBottom: "1rem",
               }}
             >
-              Rooted in practice. Governed by artisans.
+              Living Knowledge Grounded in Artisan Authority
             </h2>
-            <p style={{ fontSize: "1.05rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              A respectful learning space built around firsthand workshop demonstrations, authentic vernacular terminology, and honest evidence limits.
+            <p style={{ fontSize: "1.05rem", lineHeight: 1.7, color: "var(--text-secondary)" }}>
+              Traditional craft knowledge is neither generic folklore nor speculative description.
+              It is an exacting, empirical body of wisdom practiced daily by master craftspeople.
+              Kaivinai preserves that knowledge through three unbending principles:
             </p>
           </div>
 
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
               gap: "2rem",
             }}
           >
             {/* Pillar 1 */}
-            <div
-              style={{
-                padding: "2rem 1.75rem",
-                backgroundColor: "var(--bg-canvas)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-                transition: "border-color 0.2s ease, transform 0.2s ease",
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.5rem",
-                  color: "var(--color-terracotta)",
-                  fontWeight: 600,
-                  marginBottom: "0.75rem",
-                }}
-              >
-                01
-              </div>
-              <h3
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.35rem",
-                  fontWeight: 600,
-                  marginBottom: "0.75rem",
-                  color: "var(--text-primary)",
-                }}
-              >
-                Generations of Knowledge
-              </h3>
-              <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.65, margin: 0 }}>
-                Traditional crafts carry knowledge passed down through generations, embodying tacit rhythm, touch, and intuition that words alone cannot capture.
-              </p>
-            </div>
+            <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
+              <CardContent style={{ padding: "2rem" }}>
+                <span
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    fontSize: "2rem",
+                    color: "var(--color-terracotta)",
+                    fontWeight: 600,
+                    display: "block",
+                    marginBottom: "0.75rem",
+                  }}
+                >
+                  01
+                </span>
+                <h3 style={{ fontSize: "1.25rem", marginBottom: "0.6rem", color: "var(--text-primary)" }}>
+                  Artisan Authority
+                </h3>
+                <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.65, margin: 0 }}>
+                  Master practitioners remain the ultimate judges of how their methods are described.
+                  No technique enters the permanent public catalogue without verified artisan review and approval.
+                </p>
+              </CardContent>
+            </Card>
 
             {/* Pillar 2 */}
-            <div
-              style={{
-                padding: "2rem 1.75rem",
-                backgroundColor: "var(--bg-canvas)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-                transition: "border-color 0.2s ease, transform 0.2s ease",
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.5rem",
-                  color: "var(--color-terracotta)",
-                  fontWeight: 600,
-                  marginBottom: "0.75rem",
-                }}
-              >
-                02
-              </div>
-              <h3
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.35rem",
-                  fontWeight: 600,
-                  marginBottom: "0.75rem",
-                  color: "var(--text-primary)",
-                }}
-              >
-                Artisans as the Authority
-              </h3>
-              <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.65, margin: 0 }}>
-                Practicing craftspeople remain the sole authority on their lineage. No technique is published or claimed without verified artisan approval.
-              </p>
-            </div>
+            <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
+              <CardContent style={{ padding: "2rem" }}>
+                <span
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    fontSize: "2rem",
+                    color: "var(--color-forest)",
+                    fontWeight: 600,
+                    display: "block",
+                    marginBottom: "0.75rem",
+                  }}
+                >
+                  02
+                </span>
+                <h3 style={{ fontSize: "1.25rem", marginBottom: "0.6rem", color: "var(--text-primary)" }}>
+                  Primary Evidence
+                </h3>
+                <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.65, margin: 0 }}>
+                  Every claim is tied directly to primary audiovisual recordings and workshop timecodes.
+                  When recordings lack evidence on a question, the archive abstains honestly rather than inventing answers.
+                </p>
+              </CardContent>
+            </Card>
 
             {/* Pillar 3 */}
-            <div
-              style={{
-                padding: "2rem 1.75rem",
-                backgroundColor: "var(--bg-canvas)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-                transition: "border-color 0.2s ease, transform 0.2s ease",
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.5rem",
-                  color: "var(--color-terracotta)",
-                  fontWeight: 600,
-                  marginBottom: "0.75rem",
-                }}
-              >
-                03
-              </div>
-              <h3
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.35rem",
-                  fontWeight: 600,
-                  marginBottom: "0.75rem",
-                  color: "var(--text-primary)",
-                }}
-              >
-                Real Demonstrations
-              </h3>
-              <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.65, margin: 0 }}>
-                Learners explore step-by-step techniques documented at the workbench. See how natural dyes are fermented, clays are kneaded, and metals are poured.
-              </p>
-            </div>
-
-            {/* Pillar 4 */}
-            <div
-              style={{
-                padding: "2rem 1.75rem",
-                backgroundColor: "var(--bg-canvas)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-                transition: "border-color 0.2s ease, transform 0.2s ease",
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.5rem",
-                  color: "var(--color-terracotta)",
-                  fontWeight: 600,
-                  marginBottom: "0.75rem",
-                }}
-              >
-                04
-              </div>
-              <h3
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.35rem",
-                  fontWeight: 600,
-                  marginBottom: "0.75rem",
-                  color: "var(--text-primary)",
-                }}
-              >
-                Honest Answers
-              </h3>
-              <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.65, margin: 0 }}>
-                When you ask questions, answers must not claim more than the available evidence supports. If evidence is missing, we acknowledge the limit openly.
-              </p>
-            </div>
+            <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
+              <CardContent style={{ padding: "2rem" }}>
+                <span
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    fontSize: "2rem",
+                    color: "var(--color-ochre)",
+                    fontWeight: 600,
+                    display: "block",
+                    marginBottom: "0.75rem",
+                  }}
+                >
+                  03
+                </span>
+                <h3 style={{ fontSize: "1.25rem", marginBottom: "0.6rem", color: "var(--text-primary)" }}>
+                  Vernacular Fidelity
+                </h3>
+                <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.65, margin: 0 }}>
+                  Workshop idioms, colloquial Tamil terminology, and generational formulas are preserved
+                  in their native script and pronunciation, connecting contemporary learners to genuine heritage.
+                </p>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </section>
 
-      {/* Featured Craft Traditions Showcase */}
-      <section
-        id="traditions"
-        style={{
-          padding: "5rem 0",
-          backgroundColor: "var(--bg-canvas)",
-          borderBottom: "1px solid var(--border-subtle)",
-        }}
-      >
+      {/* 3. VISUALLY RICH CRAFT COLLECTION */}
+      <section className="section-ivory" style={{ padding: "4.5rem 0" }}>
         <div className="app-container">
           <div
             style={{
@@ -495,34 +333,23 @@ export default function HomePage() {
             }}
           >
             <div>
-              <span
-                style={{
-                  fontSize: "0.825rem",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.08em",
-                  color: "var(--color-terracotta)",
-                  fontWeight: 600,
-                  display: "block",
-                  marginBottom: "0.5rem",
-                }}
-              >
-                Digital Heritage Archive
+              <span className="editorial-kicker" style={{ marginBottom: "0.5rem" }}>
+                Living Traditions
               </span>
               <h2
                 style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "2.35rem",
-                  fontWeight: 600,
+                  fontSize: "clamp(1.8rem, 3.2vw, 2.4rem)",
+                  fontWeight: 500,
                   color: "var(--text-primary)",
                   margin: 0,
                 }}
               >
-                Living Craft Traditions
+                Documented Craft Lineages
               </h2>
             </div>
             <Link href="/explore" style={{ textDecoration: "none" }}>
-              <Button variant="outline" size="sm">
-                View all documented traditions →
+              <Button variant="outline" size="md">
+                View all techniques in catalog →
               </Button>
             </Link>
           </div>
@@ -530,474 +357,230 @@ export default function HomePage() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-              gap: "2.5rem",
+              gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+              gap: "2.25rem",
             }}
           >
-            {/* Tradition 1: Sikalnayakanpet Kalamkari */}
-            <div
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "column",
-                boxShadow: "var(--shadow-sm)",
-              }}
-            >
-              <div style={{ position: "relative", width: "100%", height: "240px", backgroundColor: "var(--color-sand)" }}>
+            {/* Craft Card 1: Kalamkari */}
+            <Card hoverable style={{ backgroundColor: "var(--bg-surface)", display: "flex", flexDirection: "column" }}>
+              <div className="editorial-framed-image" style={{ aspectRatio: "16/10" }}>
                 <Image
-                  src="/images/hero_kalamkari.jpg"
-                  alt="Illustration depicting traditional Kalamkari freehand drawing with a bamboo kalam"
+                  src="/images/natural_dyes.jpg"
+                  alt="Illustration showing natural dye preparation with myrobalan and iron mordants"
                   fill
                   sizes="(max-width: 768px) 100vw, 33vw"
                   style={{ objectFit: "cover" }}
                 />
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "1rem",
-                    left: "1rem",
-                    display: "flex",
-                    gap: "0.4rem",
-                  }}
-                >
-                  <Badge variant="terracotta" size="sm">
-                    Thanjavur District
-                  </Badge>
-                  <Badge variant="default" size="sm">
-                    GI Registered
-                  </Badge>
-                </div>
               </div>
-              <div style={{ padding: "1.75rem", display: "flex", flexDirection: "column", flex: 1 }}>
-                <div style={{ marginBottom: "0.5rem" }}>
-                  <h3
-                    style={{
-                      fontFamily: "var(--font-serif)",
-                      fontSize: "1.45rem",
-                      fontWeight: 600,
-                      color: "var(--text-primary)",
-                      margin: "0 0 0.25rem 0",
-                    }}
-                  >
-                    Sikalnayakanpet Kalamkari
-                  </h3>
-                  <span
-                    style={{
-                      fontSize: "0.875rem",
-                      color: "var(--color-terracotta)",
-                      fontFamily: "var(--font-serif)",
-                    }}
-                  >
-                    சிக்கல்நாயக்கன்பேட்டை கலம்சாரி மரபு
-                  </span>
+              <CardContent style={{ padding: "1.5rem", flex: 1, display: "flex", flexDirection: "column" }}>
+                <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.6rem" }}>
+                  <Badge variant="terracotta" size="sm">Textiles & Dyes</Badge>
+                  <Badge variant="default" size="sm">Thanjavur District</Badge>
                 </div>
-                <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: "1.25rem" }}>
-                  Distinctive freehand cloth drawing using hand-carved bamboo pens (<em>kalam</em>), fermented iron mordants (<em>kasim</em>), myrobalan nut tannins, and river mineral washes.
+                <h3 style={{ fontSize: "1.35rem", marginBottom: "0.25rem", color: "var(--text-primary)" }}>
+                  Sikalnayakanpet Kalamkari
+                </h3>
+                <span style={{ fontSize: "0.9rem", color: "var(--color-terracotta)", fontWeight: 500, fontFamily: "var(--font-serif)", marginBottom: "0.75rem" }}>
+                  சீகநாயக்கன்பேட்டை கலம்சாரி
+                </span>
+                <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: "1.25rem", flex: 1 }}>
+                  Freehand drawing on river-washed cotton using carved bamboo kalam pens, natural myrobalan fruit mordants,
+                  and 21-day fermented iron jaggery black dye.
                 </p>
-                <div
-                  style={{
-                    marginTop: "auto",
-                    paddingTop: "1rem",
-                    borderTop: "1px solid var(--border-subtle)",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: "0.75rem",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.06em",
-                      color: "var(--text-muted)",
-                      display: "block",
-                      marginBottom: "0.5rem",
-                    }}
-                  >
-                    Traditional Vocabulary
-                  </span>
-                  <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: "1.25rem" }}>
-                    <Badge variant="default" size="sm">கலம் (kalam)</Badge>
-                    <Badge variant="default" size="sm">காசிம் (kasim)</Badge>
-                    <Badge variant="default" size="sm">கரிசல் (karisal)</Badge>
-                  </div>
-                  <Link
-                    href="/explore?craft=sikalnayakanpet_kalamkari"
-                    style={{ textDecoration: "none" }}
-                  >
+                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem" }}>
+                  <Link href="/explore?craft=sikalnayakanpet_kalamkari" style={{ textDecoration: "none" }}>
                     <Button variant="secondary" size="sm" style={{ width: "100%" }}>
-                      Explore Kalamkari records →
+                      Explore Kalamkari Archive
                     </Button>
                   </Link>
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
-            {/* Tradition 2: Swamimalai Bronze Casting */}
-            <div
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "column",
-                boxShadow: "var(--shadow-sm)",
-              }}
-            >
-              <div style={{ position: "relative", width: "100%", height: "240px", backgroundColor: "var(--color-sand)" }}>
+            {/* Craft Card 2: Swamimalai Bronze */}
+            <Card hoverable style={{ backgroundColor: "var(--bg-surface)", display: "flex", flexDirection: "column" }}>
+              <div className="editorial-framed-image" style={{ aspectRatio: "16/10" }}>
                 <Image
                   src="/images/swamimalai_bronze.jpg"
-                  alt="Illustration depicting classical lost-wax bronze casting technique"
+                  alt="Illustration showing lost-wax bronze casting with Kaveri loam clay mold"
                   fill
                   sizes="(max-width: 768px) 100vw, 33vw"
                   style={{ objectFit: "cover" }}
                 />
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "1rem",
-                    left: "1rem",
-                    display: "flex",
-                    gap: "0.4rem",
-                  }}
-                >
-                  <Badge variant="ochre" size="sm">
-                    Kaveri Basin
-                  </Badge>
-                  <Badge variant="default" size="sm">
-                    Chola Lineage
-                  </Badge>
-                </div>
               </div>
-              <div style={{ padding: "1.75rem", display: "flex", flexDirection: "column", flex: 1 }}>
-                <div style={{ marginBottom: "0.5rem" }}>
-                  <h3
-                    style={{
-                      fontFamily: "var(--font-serif)",
-                      fontSize: "1.45rem",
-                      fontWeight: 600,
-                      color: "var(--text-primary)",
-                      margin: "0 0 0.25rem 0",
-                    }}
-                  >
-                    Swamimalai Bronze Casting
-                  </h3>
-                  <span
-                    style={{
-                      fontSize: "0.875rem",
-                      color: "var(--color-terracotta)",
-                      fontFamily: "var(--font-serif)",
-                    }}
-                  >
-                    சுவாமிமலை வெண்கலச் சிற்பக்கலை
-                  </span>
+              <CardContent style={{ padding: "1.5rem", flex: 1, display: "flex", flexDirection: "column" }}>
+                <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.6rem" }}>
+                  <Badge variant="emerald" size="sm">Metal Casting</Badge>
+                  <Badge variant="default" size="sm">Kumbakonam Region</Badge>
                 </div>
-                <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: "1.25rem" }}>
-                  Centuries-old lost-wax bronze casting (<em>madhuchishtavidhana</em>) utilizing alluvial Kaveri loam, natural beeswax modeling, and millennia-old metallurgical proportions.
+                <h3 style={{ fontSize: "1.35rem", marginBottom: "0.25rem", color: "var(--text-primary)" }}>
+                  Swamimalai Bronze Casting
+                </h3>
+                <span style={{ fontSize: "0.9rem", color: "var(--color-forest)", fontWeight: 500, fontFamily: "var(--font-serif)", marginBottom: "0.75rem" }}>
+                  சுவாமிமலை வெண்கலச் சிற்பங்கள்
+                </span>
+                <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: "1.25rem", flex: 1 }}>
+                  Centuries-old lost-wax process (Madhuchehishtavidhana) utilizing handmade beeswax models,
+                  fine alluvial Kaveri river loam, and traditional crucible alloy melting.
                 </p>
-                <div
-                  style={{
-                    marginTop: "auto",
-                    paddingTop: "1rem",
-                    borderTop: "1px solid var(--border-subtle)",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: "0.75rem",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.06em",
-                      color: "var(--text-muted)",
-                      display: "block",
-                      marginBottom: "0.5rem",
-                    }}
-                  >
-                    Traditional Vocabulary
-                  </span>
-                  <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: "1.25rem" }}>
-                    <Badge variant="default" size="sm">மெழுகு (melugu)</Badge>
-                    <Badge variant="default" size="sm">வண்டல் மண் (vandal mann)</Badge>
-                    <Badge variant="default" size="sm">கருவண்டு (karuvandu)</Badge>
-                  </div>
-                  <Link
-                    href="/explore?craft=swamimalai_bronze"
-                    style={{ textDecoration: "none" }}
-                  >
+                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem" }}>
+                  <Link href="/explore?craft=swamimalai_bronze" style={{ textDecoration: "none" }}>
                     <Button variant="secondary" size="sm" style={{ width: "100%" }}>
-                      Explore Bronze records →
+                      Explore Bronze Archive
                     </Button>
                   </Link>
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
-            {/* Tradition 3: Thanjavur Sacred Art */}
-            <div
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "column",
-                boxShadow: "var(--shadow-sm)",
-              }}
-            >
-              <div style={{ position: "relative", width: "100%", height: "240px", backgroundColor: "var(--color-sand)" }}>
+            {/* Craft Card 3: Thanjavur Art */}
+            <Card hoverable style={{ backgroundColor: "var(--bg-surface)", display: "flex", flexDirection: "column" }}>
+              <div className="editorial-framed-image" style={{ aspectRatio: "16/10" }}>
                 <Image
                   src="/images/thanjavur_gold.jpg"
-                  alt="Illustration depicting traditional gold foil relief work in Thanjavur art"
+                  alt="Illustration showing embossed 22-carat gold leaf relief work on sacred art plate"
                   fill
                   sizes="(max-width: 768px) 100vw, 33vw"
                   style={{ objectFit: "cover" }}
                 />
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "1rem",
-                    left: "1rem",
-                    display: "flex",
-                    gap: "0.4rem",
-                  }}
-                >
-                  <Badge variant="ochre" size="sm">
-                    Thanjavur Royal Court
-                  </Badge>
-                  <Badge variant="default" size="sm">
-                    GI Registered
-                  </Badge>
-                </div>
               </div>
-              <div style={{ padding: "1.75rem", display: "flex", flexDirection: "column", flex: 1 }}>
-                <div style={{ marginBottom: "0.5rem" }}>
-                  <h3
-                    style={{
-                      fontFamily: "var(--font-serif)",
-                      fontSize: "1.45rem",
-                      fontWeight: 600,
-                      color: "var(--text-primary)",
-                      margin: "0 0 0.25rem 0",
-                    }}
-                  >
-                    Thanjavur Sacred Art
-                  </h3>
-                  <span
-                    style={{
-                      fontSize: "0.875rem",
-                      color: "var(--color-terracotta)",
-                      fontFamily: "var(--font-serif)",
-                    }}
-                  >
-                    தஞ்சாவூர் கலைத்தட்டு & ஓவியம்
-                  </span>
+              <CardContent style={{ padding: "1.5rem", flex: 1, display: "flex", flexDirection: "column" }}>
+                <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.6rem" }}>
+                  <Badge variant="ochre" size="sm">Gesso & Gold</Badge>
+                  <Badge variant="default" size="sm">Thanjavur Enclave</Badge>
                 </div>
-                <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: "1.25rem" }}>
-                  Intricate gesso relief layered with pure 22-carat gold foil, precious stone settings, and traditional art plates crafted with brass, silver, and copper repoussé work.
+                <h3 style={{ fontSize: "1.35rem", marginBottom: "0.25rem", color: "var(--text-primary)" }}>
+                  Thanjavur Sacred Art
+                </h3>
+                <span style={{ fontSize: "0.9rem", color: "var(--color-ochre)", fontWeight: 500, fontFamily: "var(--font-serif)", marginBottom: "0.75rem" }}>
+                  தஞ்சாவூர் கலைத்தட்டு & ஓவியம்
+                </span>
+                <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: "1.25rem", flex: 1 }}>
+                  Embossed sukkan chunnam gesso work, precious gemstone setting, and 22-carat gold foil overlay
+                  applied to seasoned jackwood and brass art plates.
                 </p>
-                <div
-                  style={{
-                    marginTop: "auto",
-                    paddingTop: "1rem",
-                    borderTop: "1px solid var(--border-subtle)",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: "0.75rem",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.06em",
-                      color: "var(--text-muted)",
-                      display: "block",
-                      marginBottom: "0.5rem",
-                    }}
-                  >
-                    Traditional Vocabulary
-                  </span>
-                  <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: "1.25rem" }}>
-                    <Badge variant="default" size="sm">தங்கத் தகடு (gold foil)</Badge>
-                    <Badge variant="default" size="sm">சுண்ணாம்பு பூச்சு (gesso)</Badge>
-                    <Badge variant="default" size="sm">கலைத்தட்டு (art plate)</Badge>
-                  </div>
-                  <Link
-                    href="/explore?craft=thanjavur_painting"
-                    style={{ textDecoration: "none" }}
-                  >
+                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem" }}>
+                  <Link href="/explore?craft=thanjavur_painting" style={{ textDecoration: "none" }}>
                     <Button variant="secondary" size="sm" style={{ width: "100%" }}>
-                      Explore Thanjavur records →
+                      Explore Thanjavur Archive
                     </Button>
                   </Link>
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </section>
 
-      {/* Editorial Feature: Workbench Material Preparation */}
-      <section
-        style={{
-          padding: "5rem 0",
-          backgroundColor: "var(--bg-canvas)",
-          borderBottom: "1px solid var(--border-subtle)",
-        }}
-      >
+      {/* 4. CONTRASTING DEMONSTRATION DISCOVERY SECTION */}
+      <section className="section-forest" style={{ padding: "5rem 0" }}>
         <div className="app-container">
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 460px), 1fr))",
               gap: "3.5rem",
               alignItems: "center",
             }}
           >
-            <div style={{ position: "relative" }}>
-              <div
-                style={{
-                  position: "relative",
-                  borderRadius: "var(--radius-sm)",
-                  overflow: "hidden",
-                  boxShadow: "var(--shadow-editorial)",
-                  border: "1px solid var(--border-subtle)",
-                  aspectRatio: "4/3",
-                  backgroundColor: "var(--color-sand)",
-                }}
-              >
-                <Image
-                  src="/images/natural_dyes.jpg"
-                  alt="Illustration depicting traditional extraction and boiling of botanical dyes"
-                  fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  style={{ objectFit: "cover" }}
-                />
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    background:
-                      "linear-gradient(180deg, rgba(26, 25, 24, 0) 60%, rgba(26, 25, 24, 0.75) 100%)",
-                  }}
-                />
-                <div
-                  style={{
-                    position: "absolute",
-                    bottom: "1.25rem",
-                    left: "1.5rem",
-                    right: "1.5rem",
-                    color: "#ffffff",
-                  }}
-                >
-                  <p
-                    style={{
-                      fontFamily: "var(--font-serif)",
-                      fontSize: "1.05rem",
-                      fontWeight: 500,
-                      margin: 0,
-                      textShadow: "0 2px 4px rgba(0,0,0,0.5)",
-                    }}
-                  >
-                    Botanical Formulations & Mordant Boiling
-                  </p>
-                  <p
-                    style={{
-                      fontSize: "0.8rem",
-                      color: "rgba(255, 255, 255, 0.85)",
-                      margin: "0.2rem 0 0 0",
-                    }}
-                  >
-                    Illustration depicting traditional boiling of natural plant matter and mineral mordants
-                  </p>
-                </div>
-              </div>
-            </div>
-
             <div>
               <span
                 style={{
-                  fontSize: "0.825rem",
+                  fontSize: "0.78rem",
+                  letterSpacing: "0.14em",
                   textTransform: "uppercase",
-                  letterSpacing: "0.08em",
-                  color: "var(--color-terracotta)",
                   fontWeight: 600,
+                  color: "var(--bg-canvas)",
+                  opacity: 0.9,
                   display: "block",
-                  marginBottom: "0.5rem",
-                }}
-              >
-                Workshop Chemistry
-              </span>
-              <h2
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "2.35rem",
-                  fontWeight: 600,
-                  color: "var(--text-primary)",
                   marginBottom: "0.75rem",
                 }}
               >
-                Material Preparation & Natural Fermentation
-              </h2>
-              <span
-                style={{
-                  fontSize: "0.95rem",
-                  color: "var(--color-terracotta)",
-                  fontFamily: "var(--font-serif)",
-                  display: "block",
-                  marginBottom: "1.25rem",
-                }}
-              >
-                இயற்கை சாய தயாரிப்பு மற்றும் நொதித்தல் முறை
+                Tactile Primary Evidence
               </span>
-              <p
+              <h2
                 style={{
-                  fontSize: "0.975rem",
-                  color: "var(--text-secondary)",
-                  lineHeight: 1.7,
+                  fontSize: "clamp(2rem, 3.8vw, 2.75rem)",
+                  lineHeight: 1.18,
                   marginBottom: "1.25rem",
+                  color: "#FFFFFF",
                 }}
               >
-                Traditional craft mastery begins well before drawing or casting. Artisans cultivate fermented jaggery and rusty iron scrap in earthen jars to yield deep black mordant, boil powdered madder roots in copper vats for crimson tones, and treat unbleached cotton with buffalo milk and myrobalan nut tannins.
-              </p>
+                Watch demonstrations that reveal what words alone cannot convey.
+              </h2>
               <p
                 style={{
-                  fontSize: "0.925rem",
-                  color: "var(--text-muted)",
-                  lineHeight: 1.65,
+                  fontSize: "1.05rem",
+                  lineHeight: 1.7,
+                  color: "rgba(247, 242, 232, 0.9)",
                   marginBottom: "2rem",
                 }}
               >
-                The digital archive records these chemical formulations, boiling temperatures, and resting intervals directly from artisan demonstrations, preserving essential technical steps alongside finished works.
+                How much pressure should be applied to a bamboo pen? How does clay sound when the mold is properly dried?
+                Our video archive captures the micro-decisions and tactile nuances recorded directly in master workshops.
               </p>
               <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-                <Link href="/explore?q=dye" style={{ textDecoration: "none" }}>
-                  <Button variant="primary" size="sm">
-                    Explore dye preparation records →
+                <Link href="/player" style={{ textDecoration: "none" }}>
+                  <Button variant="primary" size="lg">
+                    Watch demonstrations
                   </Button>
                 </Link>
-                <Link href="/qa?q=How+is+the+black+outline+dye+prepared" style={{ textDecoration: "none" }}>
-                  <Button variant="outline" size="sm">
-                    Inquire about natural mordants
+                <Link href="/qa" style={{ textDecoration: "none" }}>
+                  <Button variant="secondary" size="lg">
+                    Inquire in Q&A space
                   </Button>
                 </Link>
               </div>
+            </div>
+
+            <div
+              style={{
+                backgroundColor: "rgba(247, 242, 232, 0.08)",
+                border: "1px solid rgba(247, 242, 232, 0.2)",
+                padding: "2rem",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              <h3 style={{ color: "#FFFFFF", fontSize: "1.25rem", marginBottom: "1rem" }}>
+                Grounded In Every Detail
+              </h3>
+              <ul
+                style={{
+                  listStyle: "none",
+                  padding: 0,
+                  margin: 0,
+                  display: "grid",
+                  gap: "1.25rem",
+                  fontSize: "0.95rem",
+                  color: "rgba(247, 242, 232, 0.88)",
+                }}
+              >
+                <li style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
+                  <span style={{ color: "var(--color-terracotta)", fontWeight: "bold" }}>✦</span>
+                  <span><strong>Timestamped evidence segments:</strong> Jump directly to the relevant technique in each video.</span>
+                </li>
+                <li style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
+                  <span style={{ color: "var(--color-terracotta)", fontWeight: "bold" }}>✦</span>
+                  <span><strong>Vernacular spoken audio:</strong> Hear masters describe formulations in their workshop dialect.</span>
+                </li>
+                <li style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
+                  <span style={{ color: "var(--color-terracotta)", fontWeight: "bold" }}>✦</span>
+                  <span><strong>Strict abstention boundaries:</strong> If a method is unverified or sacred, the archive openly states so.</span>
+                </li>
+              </ul>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Two Learning Spaces: For Learners & For Artisans */}
-      <section
-        style={{
-          padding: "5rem 0",
-          backgroundColor: "var(--bg-surface)",
-          borderBottom: "1px solid var(--border-subtle)",
-        }}
-      >
+      {/* 5. ARTISAN INVITATION SECTION */}
+      <section className="section-parchment" style={{ padding: "4.5rem 0" }}>
         <div className="app-container">
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-              gap: "3rem",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))",
+              gap: "2.5rem",
             }}
           >
             {/* Box 1: For Learners */}
@@ -1005,26 +588,25 @@ export default function HomePage() {
               style={{
                 padding: "2.5rem",
                 borderRadius: "var(--radius-sm)",
-                backgroundColor: "var(--bg-canvas)",
+                backgroundColor: "var(--bg-surface)",
                 border: "1px solid var(--border-subtle)",
               }}
             >
-              <Badge variant="terracotta" style={{ marginBottom: "1rem" }}>
+              <Badge variant="forest" style={{ marginBottom: "1rem" }}>
                 For Learners & Researchers
               </Badge>
               <h3
                 style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.75rem",
+                  fontSize: "1.65rem",
                   fontWeight: 600,
                   marginBottom: "1rem",
                   color: "var(--text-primary)",
                 }}
               >
-                Learn directly from the source.
+                Study living traditions with authentic nuance.
               </h3>
               <p style={{ fontSize: "0.95rem", color: "var(--text-secondary)", lineHeight: 1.65, marginBottom: "1.5rem" }}>
-                Explore traditional techniques, watch timestamped recordings from workshops, and ask questions about tools, steps, and natural recipes.
+                Move past textbook summaries. Study verified craft lineages directly through the words, hand motions, and explanations of practicing artisans.
               </p>
               <ul style={{ paddingLeft: "1.2rem", fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: 1.8, marginBottom: "2rem" }}>
                 <li>Watch demonstrations with close-up tactile camera angles.</li>
@@ -1046,17 +628,16 @@ export default function HomePage() {
               style={{
                 padding: "2.5rem",
                 borderRadius: "var(--radius-sm)",
-                backgroundColor: "var(--bg-canvas)",
+                backgroundColor: "var(--bg-surface)",
                 border: "1px solid var(--border-subtle)",
               }}
             >
-              <Badge variant="ochre" style={{ marginBottom: "1rem" }}>
+              <Badge variant="terracotta" style={{ marginBottom: "1rem" }}>
                 For Master Artisans & Workshops
               </Badge>
               <h3
                 style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "1.75rem",
+                  fontSize: "1.65rem",
                   fontWeight: 600,
                   marginBottom: "1rem",
                   color: "var(--text-primary)",
@@ -1085,12 +666,15 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Discrete Archive Gateway Status Section (Preserves Verification Probe) */}
-      <section style={{ padding: "3rem 0" }}>
+      {/* 6. DISCRETE ARCHIVE GATEWAY VERIFICATION SECTION */}
+      <section className="section-ivory" style={{ padding: "3rem 0" }}>
         <div className="app-container" style={{ maxWidth: "700px", textAlign: "center" }}>
-          <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", display: "block", marginBottom: "0.75rem" }}>
-            Archive System Verification
+          <span className="editorial-kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
+            Archive Verification Gate
           </span>
+          <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "1rem" }}>
+            Verify real-time authoritative connectivity to the Kaivinai FastAPI archive gateway.
+          </p>
           <div style={{ display: "flex", justifyContent: "center", gap: "1rem", alignItems: "center" }}>
             <Button
               variant="outline"

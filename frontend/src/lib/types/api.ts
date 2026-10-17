@@ -15,21 +15,23 @@ export interface APIErrorResponse {
 }
 
 export interface HealthLiveResponse {
-  status: "live";
-  service: string;
-  timestamp: string;
+  status: "alive" | "live" | string;
+  service?: string;
+  timestamp?: string;
 }
 
 export interface HealthReadyChecks {
-  database: boolean;
-  redis: boolean;
+  database?: boolean | "connected" | "disconnected" | string;
+  redis?: boolean | "connected" | "disconnected" | string;
 }
 
 export interface HealthReadyResponse {
-  status: "ready" | "degraded";
-  service: string;
-  checks: HealthReadyChecks;
-  timestamp: string;
+  status: "ready" | "not_ready" | "degraded" | string;
+  database?: "connected" | "disconnected" | string;
+  redis?: "connected" | "disconnected" | string;
+  service?: string;
+  checks?: HealthReadyChecks;
+  timestamp?: string;
 }
 
 export interface PaginationParams {

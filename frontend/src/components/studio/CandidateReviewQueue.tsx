@@ -116,9 +116,9 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
     try {
       await apiClient.review.reviewClaim(candidate.id, {
         action: "FLAG_FOR_ATTENTION",
-        commentary: "Flagged for curatorial review and dialect verification.",
+        commentary: "Flagged for further workshop review or expert lineage consultation.",
       });
-      setReviewSuccessMessage(`Claim '${candidate.id.slice(0, 8)}...' flagged for attention.`);
+      setReviewSuccessMessage(`Claim '${candidate.id.slice(0, 8)}...' flagged for review.`);
       loadCandidates();
       if (onReviewCompleted) onReviewCompleted();
     } catch (err) {
@@ -135,18 +135,18 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
 
   const submitCorrection = async () => {
     if (!correctingCandidateId || !correctedText.trim()) return;
+
     setIsSubmittingReview(true);
     setError(null);
+    setCorrelationId(null);
     try {
       await apiClient.review.reviewClaim(correctingCandidateId, {
         action: "CORRECT",
         corrected_assertion: correctedText.trim(),
-        commentary: correctionComment.trim() || "Artisan assertion correction",
+        commentary: correctionComment.trim() || "Artisan formulation and procedure correction.",
       });
-      setReviewSuccessMessage("Assertion corrected and promoted to revised canonical candidate.");
+      setReviewSuccessMessage(`Claim '${correctingCandidateId.slice(0, 8)}...' corrected and updated.`);
       setCorrectingCandidateId(null);
-      setCorrectedText("");
-      setCorrectionComment("");
       loadCandidates();
       if (onReviewCompleted) onReviewCompleted();
     } catch (err) {
@@ -154,7 +154,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
         setError(err.message);
         setCorrelationId(err.correlationId || null);
       } else {
-        setError("Failed to submit corrected assertion.");
+        setError("Failed to submit correction.");
       }
     } finally {
       setIsSubmittingReview(false);
@@ -165,10 +165,14 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
     setHistoryClaimId(claimId);
     setLoadingHistory(true);
     try {
-      const events = await apiClient.review.getHistory(claimId);
-      setHistoryEvents(events || []);
-    } catch {
-      setHistoryEvents([]);
+      const response = await apiClient.review.getHistory(claimId);
+      setHistoryEvents(Array.isArray(response) ? response : []);
+    } catch (err) {
+      if (err instanceof KaivinaiAPIError) {
+        setError(err.message);
+      } else {
+        setError("Failed to fetch review history.");
+      }
     } finally {
       setLoadingHistory(false);
     }
@@ -176,31 +180,30 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
 
   return (
     <div>
-      {/* Artisan Review Governance Banner */}
-      <div
-        style={{
-          backgroundColor: "var(--color-terracotta-light)",
-          borderLeft: "4px solid var(--color-terracotta)",
-          padding: "1rem 1.25rem",
-          borderRadius: "0 var(--radius-sm) var(--radius-sm) 0",
-          marginBottom: "1.5rem",
-          fontSize: "0.875rem",
-          lineHeight: 1.6,
-        }}
-      >
-        <strong>🏛️ Artisan Authority:</strong> Extracted technique descriptions remain in{" "}
-        <code>CANDIDATE</code> status until you review them. Your approval promotes a technique to{" "}
-        <code>ARTISAN_APPROVED</code> status in the public archive. You can approve, edit, or reject any statement at any time.
+      {/* Review Queue Sub-Header */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h3 style={{ fontSize: "1.35rem", fontFamily: "var(--font-serif)", color: "var(--text-primary)", margin: 0 }}>
+            Candidate Technique Review Queue
+          </h3>
+          <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)", margin: "0.2rem 0 0 0" }}>
+            Review, correct, approve, or reject draft craft descriptions before they enter the public catalogue.
+          </p>
+        </div>
+
+        <Button variant="outline" size="sm" onClick={loadCandidates} disabled={isLoading}>
+          {isLoading ? "Refreshing..." : "↻ Refresh Queue"}
+        </Button>
       </div>
 
-      {/* Review Feedback Alerts */}
+      {/* Success Notification */}
       {reviewSuccessMessage && (
         <Alert
           variant="success"
           title="Review Recorded"
-          style={{ marginBottom: "1.25rem" }}
+          style={{ marginBottom: "1.5rem" }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
             <span>{reviewSuccessMessage}</span>
             <Button variant="ghost" size="sm" onClick={() => setReviewSuccessMessage(null)}>
               Dismiss
@@ -214,7 +217,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
           variant="error"
           title="Review Notice"
           correlationId={correlationId || undefined}
-          style={{ marginBottom: "1.25rem" }}
+          style={{ marginBottom: "1.5rem" }}
         >
           {error}
         </Alert>
@@ -222,25 +225,41 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
 
       {/* Loading State */}
       {isLoading ? (
-        <div role="status" aria-live="polite" style={{ textAlign: "center", padding: "3rem" }}>
-          <p style={{ color: "var(--text-secondary)" }}>Loading technique review queue...</p>
+        <div role="status" aria-live="polite" style={{ textAlign: "center", padding: "4rem 2rem", backgroundColor: "var(--bg-surface)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
+          <p style={{ color: "var(--text-secondary)", margin: 0 }}>Loading technique review queue...</p>
         </div>
       ) : candidates.length === 0 ? (
-        <Card style={{ textAlign: "center", padding: "3rem 1.5rem" }}>
+        <Card style={{ textAlign: "center", padding: "3.5rem 1.5rem", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
+          <div
+            style={{
+              width: "56px",
+              height: "56px",
+              borderRadius: "50%",
+              backgroundColor: "var(--bg-parchment)",
+              color: "var(--color-forest)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: "1.5rem",
+              marginBottom: "1rem",
+            }}
+          >
+            ✓
+          </div>
           <CardTitle style={{ color: "var(--text-primary)", marginBottom: "0.5rem" }}>
             No Pending Techniques to Review
           </CardTitle>
-          <p style={{ color: "var(--text-muted)", maxWidth: "500px", margin: "0 auto 1.5rem auto" }}>
+          <p style={{ color: "var(--text-secondary)", maxWidth: "520px", margin: "0 auto 1.5rem auto", lineHeight: 1.6 }}>
             All extractions for this tradition have been reviewed, or no media recordings have been processed yet.
           </p>
-          <Button variant="outline" size="sm" onClick={loadCandidates}>
+          <Button variant="secondary" size="sm" onClick={loadCandidates}>
             Refresh Queue
           </Button>
         </Card>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.25rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.5rem" }}>
           {candidates.map((cand) => (
-            <Card key={cand.id} style={{ boxShadow: "var(--shadow-sm)" }}>
+            <Card key={cand.id} style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)", boxShadow: "var(--shadow-sm)" }}>
               <CardHeader style={{ paddingBottom: "0.75rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
                   <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
@@ -250,17 +269,17 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                     </Badge>
                   </div>
 
-                  <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                  <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
                     ID: <code>{cand.id.slice(0, 10)}...</code>
                   </span>
                 </div>
 
-                <CardTitle style={{ marginTop: "0.75rem", fontSize: "1.2rem", lineHeight: 1.45, fontFamily: "var(--font-serif)" }}>
+                <CardTitle style={{ marginTop: "0.85rem", fontSize: "1.25rem", lineHeight: 1.5, fontFamily: "var(--font-serif)", color: "var(--text-primary)" }}>
                   {cand.assertion_original}
                 </CardTitle>
 
                 {cand.assertion_normalized_en && (
-                  <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", marginTop: "0.3rem", fontStyle: "italic", lineHeight: 1.5 }}>
+                  <p style={{ fontSize: "0.925rem", color: "var(--text-secondary)", marginTop: "0.4rem", fontStyle: "italic", lineHeight: 1.55 }}>
                     &ldquo;{cand.assertion_normalized_en}&rdquo;
                   </p>
                 )}
@@ -268,14 +287,27 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
 
               <CardContent style={{ paddingTop: 0 }}>
                 {/* Tradition & Provenance Meta */}
-                <div style={{ display: "flex", gap: "1.5rem", fontSize: "0.825rem", color: "var(--text-muted)", marginBottom: "1rem" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "1.5rem",
+                    fontSize: "0.825rem",
+                    color: "var(--text-secondary)",
+                    marginBottom: "1rem",
+                    padding: "0.75rem 1rem",
+                    backgroundColor: "var(--bg-parchment)",
+                    borderRadius: "var(--radius-sm)",
+                    border: "1px solid var(--border-subtle)",
+                    flexWrap: "wrap",
+                  }}
+                >
                   <div>Tradition: <strong style={{ color: "var(--text-primary)" }}>{cand.tradition_id}</strong></div>
                   <div>Artisan: <strong style={{ color: "var(--text-primary)" }}>{cand.artisan_id.slice(0, 10)}</strong></div>
                   <div>Date: {new Date(cand.created_at).toLocaleDateString()}</div>
                 </div>
 
                 {/* Review Action Buttons */}
-                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center", borderTop: "1px solid var(--border-subtle)", paddingTop: "0.75rem" }}>
+                <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center", borderTop: "1px solid var(--border-subtle)", paddingTop: "0.85rem" }}>
                   <Button
                     variant="primary"
                     size="sm"
@@ -299,7 +331,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                   </Button>
 
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     disabled={isSubmittingReview}
                     onClick={() => handleFlag(cand)}
@@ -338,8 +370,8 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
         onClose={() => setCorrectingCandidateId(null)}
         title="Artisan Assertion Correction"
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+          <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
             Edit the AI-extracted candidate assertion to accurately reflect authentic motor procedures,
             chemical quantities, or traditional formulation:
           </p>
@@ -347,7 +379,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
           <div>
             <label
               htmlFor="corrected-text-input"
-              style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.3rem" }}
+              style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.35rem", color: "var(--text-primary)" }}
             >
               Corrected Assertion (Native Tamil Script)
             </label>
@@ -356,13 +388,15 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
               rows={3}
               value={correctedText}
               onChange={(e) => setCorrectedText(e.target.value)}
+              className="ui-input"
               style={{
                 width: "100%",
-                padding: "0.6rem 0.85rem",
+                padding: "0.65rem 0.85rem",
                 borderRadius: "var(--radius-sm)",
                 border: "1px solid var(--border-strong)",
                 fontFamily: "inherit",
                 fontSize: "0.95rem",
+                backgroundColor: "#FFFFFF",
               }}
               aria-required="true"
             />
@@ -399,7 +433,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
       >
         <div>
           {loadingHistory ? (
-            <p style={{ textAlign: "center", padding: "1.5rem" }}>Loading review events...</p>
+            <p style={{ textAlign: "center", padding: "1.5rem", color: "var(--text-secondary)" }}>Loading review events...</p>
           ) : historyEvents.length === 0 ? (
             <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
               No review events recorded yet for this claim.
@@ -410,13 +444,14 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                 <div
                   key={evt.id}
                   style={{
-                    padding: "0.75rem",
+                    padding: "0.85rem",
                     borderRadius: "var(--radius-sm)",
-                    backgroundColor: "var(--bg-surface-subtle)",
+                    backgroundColor: "var(--bg-parchment)",
                     fontSize: "0.85rem",
+                    border: "1px solid var(--border-subtle)",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.25rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.35rem" }}>
                     <Badge variant="terracotta" size="sm">
                       {evt.action}
                     </Badge>
@@ -428,7 +463,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
                     Reviewer: <strong>{evt.reviewer_id.slice(0, 10)}</strong> ({evt.reviewer_role})
                   </div>
                   {evt.commentary && (
-                    <p style={{ marginTop: "0.3rem", fontStyle: "italic", color: "var(--text-primary)" }}>
+                    <p style={{ marginTop: "0.35rem", fontStyle: "italic", color: "var(--text-primary)", margin: 0 }}>
                       &ldquo;{evt.commentary}&rdquo;
                     </p>
                   )}
@@ -437,7 +472,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
             </div>
           )}
 
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1rem" }}>
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.25rem" }}>
             <Button variant="outline" size="sm" onClick={() => setHistoryClaimId(null)}>
               Close
             </Button>

@@ -34,12 +34,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             padding: "0.6rem 0.85rem",
             fontSize: "0.95rem",
             fontFamily: "inherit",
-            borderRadius: "var(--radius-md)",
+            borderRadius: "var(--radius-sm)",
             border: `1px solid ${hasError ? "var(--color-crimson)" : "var(--border-strong)"}`,
-            backgroundColor: "var(--bg-surface)",
+            backgroundColor: "#FFFFFF",
             color: "var(--text-primary)",
             outline: "none",
-            transition: "border-color 0.15s ease",
+            transition: "border-color 0.15s ease, box-shadow 0.15s ease",
             ...style,
           }}
           className={`ui-input ${className}`}

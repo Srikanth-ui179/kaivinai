@@ -15,11 +15,11 @@ export function Card({
     <div
       style={{
         backgroundColor: "var(--bg-surface)",
-        borderRadius: "var(--radius-md)",
+        borderRadius: "var(--radius-sm)",
         border: "1px solid var(--border-subtle)",
         boxShadow: "var(--shadow-sm)",
         overflow: "hidden",
-        transition: hoverable ? "transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease" : undefined,
+        transition: hoverable ? "transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease" : undefined,
         ...style,
       }}
       className={`ui-card ${hoverable ? "ui-card-hoverable" : ""} ${className}`}
@@ -64,6 +64,7 @@ export function CardTitle({
         fontWeight: 600,
         color: "var(--text-primary)",
         margin: 0,
+        fontFamily: "var(--font-serif)",
         ...style,
       }}
       className={`ui-card-title ${className}`}
@@ -87,6 +88,7 @@ export function CardDescription({
         color: "var(--text-secondary)",
         marginTop: "0.25rem",
         marginBottom: 0,
+        lineHeight: 1.6,
         ...style,
       }}
       className={`ui-card-description ${className}`}
@@ -127,7 +129,7 @@ export function CardFooter({
     <div
       style={{
         padding: "1rem 1.5rem",
-        backgroundColor: "var(--bg-surface-subtle)",
+        backgroundColor: "var(--bg-parchment)",
         borderTop: "1px solid var(--border-subtle)",
         display: "flex",
         alignItems: "center",

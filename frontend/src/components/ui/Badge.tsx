@@ -1,7 +1,7 @@
 import React from "react";
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  variant?: "default" | "terracotta" | "ochre" | "emerald" | "slate" | "crimson";
+  variant?: "default" | "terracotta" | "ochre" | "emerald" | "slate" | "crimson" | "forest";
   size?: "sm" | "md";
 }
 
@@ -18,46 +18,51 @@ export function Badge({
     alignItems: "center",
     fontWeight: 500,
     borderRadius: "var(--radius-full)",
-    lineHeight: 1.2,
-    letterSpacing: "0.03em",
+    lineHeight: 1.25,
+    letterSpacing: "0.02em",
     ...style,
   };
 
   const sizeStyles: Record<string, React.CSSProperties> = {
-    sm: { padding: "0.2rem 0.6rem", fontSize: "0.725rem" },
-    md: { padding: "0.3rem 0.85rem", fontSize: "0.8rem" },
+    sm: { padding: "0.2rem 0.6rem", fontSize: "0.75rem" },
+    md: { padding: "0.3rem 0.85rem", fontSize: "0.825rem" },
   };
 
   const variantStyles: Record<string, React.CSSProperties> = {
     default: {
-      backgroundColor: "var(--bg-surface-subtle)",
-      color: "var(--text-secondary)",
+      backgroundColor: "var(--bg-parchment)",
+      color: "var(--text-primary)",
       border: "1px solid var(--border-subtle)",
     },
     terracotta: {
       backgroundColor: "var(--color-terracotta-light)",
       color: "var(--color-terracotta)",
-      border: "1px solid rgba(200, 90, 62, 0.25)",
+      border: "1px solid rgba(185, 78, 53, 0.25)",
     },
     ochre: {
       backgroundColor: "var(--color-ochre-light)",
       color: "var(--color-ochre)",
-      border: "1px solid rgba(192, 146, 73, 0.25)",
+      border: "1px solid rgba(192, 138, 62, 0.25)",
     },
     emerald: {
-      backgroundColor: "var(--color-emerald-light)",
-      color: "var(--color-emerald-grounded)",
-      border: "1px solid rgba(46, 125, 90, 0.25)",
+      backgroundColor: "var(--color-forest-light)",
+      color: "var(--color-forest)",
+      border: "1px solid rgba(38, 63, 53, 0.25)",
+    },
+    forest: {
+      backgroundColor: "var(--color-forest-light)",
+      color: "var(--color-forest)",
+      border: "1px solid rgba(38, 63, 53, 0.25)",
     },
     slate: {
       backgroundColor: "var(--color-slate-light)",
       color: "var(--color-slate-abstained)",
-      border: "1px solid rgba(120, 116, 110, 0.25)",
+      border: "1px solid var(--border-subtle)",
     },
     crimson: {
       backgroundColor: "var(--color-crimson-light)",
       color: "var(--color-crimson)",
-      border: "1px solid rgba(190, 40, 40, 0.25)",
+      border: "1px solid rgba(168, 50, 32, 0.25)",
     },
   };
 

@@ -22,7 +22,7 @@ const TARGET_LANG_OPTIONS = [
 const CRAFT_SCOPE_OPTIONS = [
   { label: "All Craft Traditions", value: "" },
   { label: "Sikalnayakanpet Kalamkari", value: "sikalnayakanpet_kalamkari" },
-  { label: "Thanjavur Painting & Metalcraft", value: "thanjavur_painting" },
+  { label: "Thanjavur Sacred Art & Metalcraft", value: "thanjavur_painting" },
   { label: "Swamimalai Bronze Casting", value: "swamimalai_bronze" },
 ];
 
@@ -81,33 +81,33 @@ function QaContent() {
   };
 
   return (
-    <div className="app-container" style={{ padding: "3rem 1.5rem 6rem 1.5rem" }}>
+    <div className="app-container" style={{ padding: "3.5rem 1.5rem 4rem 1.5rem" }}>
       {/* Header */}
       <div style={{ marginBottom: "2.5rem" }}>
-        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
+        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
           <Badge variant="terracotta">Living Archive</Badge>
-          <Badge variant="emerald">Evidence-Grounded Answers</Badge>
+          <Badge variant="forest">Evidence-Grounded Answers</Badge>
         </div>
         <h1
           style={{
             fontFamily: "var(--font-serif)",
-            fontSize: "2.5rem",
-            fontWeight: 600,
+            fontSize: "clamp(2rem, 3.8vw, 2.75rem)",
+            fontWeight: 500,
             marginBottom: "0.75rem",
             color: "var(--text-primary)",
           }}
         >
           Ask About Traditional Crafts
         </h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: "1.1rem", maxWidth: "760px", lineHeight: 1.6 }}>
+        <p style={{ color: "var(--text-secondary)", fontSize: "1.05rem", maxWidth: "760px", lineHeight: 1.65 }}>
           Ask questions about traditional Tamil craft practices, tools, and materials.
           Every answer is grounded in authentic artisan recordings, and we acknowledge archival
           limits openly when evidence is unavailable.
         </p>
       </div>
 
-      {/* Inquiry Input Card */}
-      <Card style={{ marginBottom: "2.5rem", boxShadow: "var(--shadow-sm)" }}>
+      {/* Inquiry Input Card (Parchment Box) */}
+      <Card style={{ marginBottom: "2.5rem", backgroundColor: "var(--bg-parchment)", border: "1px solid var(--border-subtle)" }}>
         <CardContent style={{ padding: "1.75rem" }}>
           <form
             onSubmit={(e) => {
@@ -128,7 +128,7 @@ function QaContent() {
               />
 
               <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "flex-end" }}>
-                <div style={{ minWidth: "220px" }}>
+                <div style={{ minWidth: "220px", flex: 1 }}>
                   <Select
                     label="Answer Language"
                     id="qa-target-lang-select"
@@ -138,7 +138,7 @@ function QaContent() {
                   />
                 </div>
 
-                <div style={{ minWidth: "220px" }}>
+                <div style={{ minWidth: "220px", flex: 1 }}>
                   <Select
                     label="Tradition Filter"
                     id="qa-craft-scope-select"
@@ -148,7 +148,12 @@ function QaContent() {
                   />
                 </div>
 
-                <Button type="submit" variant="primary" disabled={isLoading} style={{ height: "42px", marginLeft: "auto" }}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={isLoading}
+                  style={{ height: "42px", minWidth: "160px" }}
+                >
                   {isLoading ? "Searching Evidence..." : "Ask Question"}
                 </Button>
               </div>
@@ -156,9 +161,9 @@ function QaContent() {
           </form>
 
           {/* Curated Prompt Chips */}
-          <div style={{ marginTop: "1.5rem", paddingTop: "1.25rem", borderTop: "1px solid var(--border-subtle)" }}>
-            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", display: "block", marginBottom: "0.6rem" }}>
-              Common Questions from Workshop Recordings:
+          <div style={{ marginTop: "1.75rem", paddingTop: "1.25rem", borderTop: "1px solid var(--border-subtle)" }}>
+            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", display: "block", marginBottom: "0.75rem", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>
+              Curated Workshop Inquiries:
             </span>
             <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
               {EXAMPLE_QUERIES.map((ex, idx) => (
@@ -169,17 +174,7 @@ function QaContent() {
                     setQueryText(ex);
                     handleQuery(ex);
                   }}
-                  style={{
-                    backgroundColor: "var(--bg-canvas)",
-                    border: "1px solid var(--border-subtle)",
-                    borderRadius: "var(--radius-full)",
-                    padding: "0.4rem 0.9rem",
-                    fontSize: "0.825rem",
-                    color: "var(--text-secondary)",
-                    cursor: "pointer",
-                    textAlign: "left",
-                    transition: "all 0.15s ease",
-                  }}
+                  className="editorial-prompt-chip"
                 >
                   &ldquo;{ex}&rdquo;
                 </button>
@@ -197,13 +192,12 @@ function QaContent() {
           correlationId={correlationId || undefined}
           style={{ marginBottom: "2rem" }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
             <span>{error}</span>
             <Button
               variant="outline"
               size="sm"
               onClick={() => handleQuery()}
-              style={{ marginLeft: "1rem" }}
             >
               Try again
             </Button>

@@ -6,9 +6,9 @@ export function Footer() {
   return (
     <footer
       style={{
-        backgroundColor: "var(--bg-surface)",
+        backgroundColor: "var(--bg-parchment)",
         borderTop: "1px solid var(--border-subtle)",
-        padding: "4.5rem 0 2.5rem 0",
+        padding: "3.5rem 0 2rem 0",
         marginTop: "auto",
       }}
     >
@@ -18,13 +18,13 @@ export function Footer() {
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
             gap: "3rem",
-            marginBottom: "3.5rem",
+            marginBottom: "3rem",
           }}
         >
           {/* Column 1: Archival Purpose */}
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.75rem" }}>
-              <WovenMark size={26} />
+              <WovenMark size={28} />
               <div style={{ display: "flex", alignItems: "baseline", gap: "0.45rem" }}>
                 <span
                   style={{
@@ -54,7 +54,7 @@ export function Footer() {
                 fontSize: "0.925rem",
                 lineHeight: 1.65,
                 color: "var(--text-secondary)",
-                marginBottom: "1.5rem",
+                marginBottom: "1.25rem",
                 maxWidth: "380px",
               }}
             >
@@ -65,7 +65,7 @@ export function Footer() {
               style={{
                 padding: "1rem 1.25rem",
                 borderRadius: "var(--radius-sm)",
-                backgroundColor: "var(--bg-surface-subtle)",
+                backgroundColor: "var(--bg-canvas)",
                 border: "1px solid var(--border-subtle)",
                 fontSize: "0.85rem",
                 color: "var(--text-secondary)",
@@ -170,7 +170,7 @@ export function Footer() {
                 • <strong>Grounded Demonstrations:</strong> Explanations cite verified workshop recordings.
               </li>
               <li style={{ marginBottom: "0.5rem" }}>
-                • <strong>Honest Limits:</strong> When recordings lack evidence, we say so openly.
+                • <strong>Honest Limits:</strong> When recordings lack evidence, we state so openly.
               </li>
               <li style={{ marginBottom: "0.5rem" }}>
                 • <strong>Vernacular Fidelity:</strong> Preserving Tamil terms in native script and dialect.
@@ -183,7 +183,7 @@ export function Footer() {
         <div
           style={{
             borderTop: "1px solid var(--border-subtle)",
-            paddingTop: "2rem",
+            paddingTop: "1.75rem",
             display: "flex",
             flexWrap: "wrap",
             justifyContent: "space-between",

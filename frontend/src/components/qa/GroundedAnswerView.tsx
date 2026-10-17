@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { GroundedAnswerResponse, PropositionBinding } from "../../lib/types";
+import { GroundedAnswerResponse } from "../../lib/types";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/Card";
@@ -27,6 +27,9 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
           borderLeft: "4px solid var(--color-slate-abstained)",
           backgroundColor: "var(--bg-surface)",
           boxShadow: "var(--shadow-md)",
+          borderTop: "1px solid var(--border-subtle)",
+          borderRight: "1px solid var(--border-subtle)",
+          borderBottom: "1px solid var(--border-subtle)",
         }}
       >
         <CardHeader>
@@ -34,12 +37,12 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
             <Badge variant="slate" size="md">
               Archival Documentation Boundary
             </Badge>
-            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
               Trace: {(answer.retrieval_trace_id || "").slice(0, 10)}...
             </span>
           </div>
 
-          <CardTitle style={{ marginTop: "0.75rem", fontSize: "1.25rem", color: "var(--text-primary)" }}>
+          <CardTitle style={{ marginTop: "0.75rem", fontSize: "1.35rem", color: "var(--text-primary)", fontFamily: "var(--font-serif)" }}>
             Archival Documentation Boundary
           </CardTitle>
         </CardHeader>
@@ -47,21 +50,22 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
         <CardContent>
           <div
             style={{
-              padding: "1rem",
-              backgroundColor: "var(--color-slate-light)",
+              padding: "1.25rem",
+              backgroundColor: "var(--bg-parchment)",
               borderRadius: "var(--radius-sm)",
               marginBottom: "1.25rem",
               color: "var(--text-primary)",
-              lineHeight: 1.6,
+              lineHeight: 1.65,
+              border: "1px solid var(--border-subtle)",
             }}
           >
-            <p style={{ fontWeight: 600, marginBottom: "0.5rem" }}>
+            <p style={{ fontWeight: 600, marginBottom: "0.5rem", color: "var(--text-primary)" }}>
               The authoritative craft recordings do not currently contain verified artisan evidence to substantiate this inquiry:
             </p>
-            <p style={{ fontStyle: "italic", color: "var(--text-secondary)", marginBottom: "0.75rem" }}>
+            <p style={{ fontStyle: "italic", color: "var(--color-terracotta)", marginBottom: "0.75rem", fontSize: "1.05rem" }}>
               &ldquo;{query}&rdquo;
             </p>
-            <p style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>
+            <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", margin: 0 }}>
               தமிழ் விளக்கம்: சரிபார்க்கப்பட்ட மூலப் பதிவுகளில் இந்த நுட்பம் குறித்த சான்றுகள் இதுவரை ஆவணப்படுத்தப்படவில்லை.
             </p>
           </div>
@@ -77,14 +81,14 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-              gap: "1rem",
-              paddingTop: "1rem",
+              gap: "1.25rem",
+              paddingTop: "1.25rem",
               borderTop: "1px solid var(--border-subtle)",
             }}
           >
-            <div>
-              <h4 style={{ fontSize: "0.95rem", marginBottom: "0.35rem" }}>Explore Documented Knowledge</h4>
-              <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "0.75rem" }}>
+            <div style={{ padding: "1rem", backgroundColor: "var(--bg-parchment)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
+              <h4 style={{ fontSize: "0.95rem", marginBottom: "0.35rem", color: "var(--text-primary)" }}>Explore Documented Knowledge</h4>
+              <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "0.85rem", lineHeight: 1.5 }}>
                 Browse verified craft claims and traditional techniques in the archive.
               </p>
               <Link href="/explore">
@@ -94,9 +98,9 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
               </Link>
             </div>
 
-            <div>
-              <h4 style={{ fontSize: "0.95rem", marginBottom: "0.35rem" }}>Are You a Practicing Artisan?</h4>
-              <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "0.75rem" }}>
+            <div style={{ padding: "1rem", backgroundColor: "var(--bg-parchment)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
+              <h4 style={{ fontSize: "0.95rem", marginBottom: "0.35rem", color: "var(--text-primary)" }}>Are You a Practicing Artisan?</h4>
+              <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "0.85rem", lineHeight: 1.5 }}>
                 Contribute master recordings and preserve your workshop&apos;s living tradition.
               </p>
               <Link href="/studio">
@@ -113,14 +117,14 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
 
   // Answer is fully or partially grounded
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.75rem" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "2rem" }}>
       {/* Main Grounded Answer Card */}
-      <Card style={{ boxShadow: "var(--shadow-md)" }}>
+      <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)", boxShadow: "var(--shadow-md)" }}>
         <CardHeader>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
               {isFullyGrounded && (
-                <Badge variant="emerald" size="md">
+                <Badge variant="forest" size="md">
                   ✓ Grounded in Artisan Evidence
                 </Badge>
               )}
@@ -129,7 +133,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
                   ⚠️ Partially Grounded (Archive Limits Noted)
                 </Badge>
               )}
-              <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+              <span style={{ fontSize: "0.825rem", color: "var(--text-muted)" }}>
                 {answer.propositions.length} Verified Points
               </span>
             </div>
@@ -139,11 +143,11 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
             </div>
           </div>
 
-          <div style={{ marginTop: "1rem" }}>
-            <span style={{ fontSize: "0.8rem", color: "var(--color-terracotta)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+          <div style={{ marginTop: "1.25rem" }}>
+            <span className="editorial-kicker" style={{ marginBottom: "0.4rem" }}>
               Documented Craft Recordings Show:
             </span>
-            <CardTitle style={{ marginTop: "0.4rem", fontSize: "1.35rem", fontWeight: 500, lineHeight: 1.6, fontFamily: "var(--font-serif)" }}>
+            <CardTitle style={{ marginTop: "0.4rem", fontSize: "1.45rem", fontWeight: 500, lineHeight: 1.6, fontFamily: "var(--font-serif)" }}>
               {answer.answer_text}
             </CardTitle>
           </div>
@@ -156,7 +160,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
               style={{
                 backgroundColor: "var(--color-ochre-light)",
                 borderLeft: "4px solid var(--color-ochre)",
-                padding: "0.85rem 1rem",
+                padding: "0.9rem 1.15rem",
                 borderRadius: "0 var(--radius-sm) var(--radius-sm) 0",
               }}
             >
@@ -166,7 +170,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
                   Documented Lineage Variation Noted
                 </strong>
               </div>
-              <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", margin: 0, lineHeight: 1.5 }}>
+              <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)", margin: 0, lineHeight: 1.55 }}>
                 {answer.variation_summary}
               </p>
             </div>
@@ -176,8 +180,8 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
 
       {/* Evidentiary Citations Dock */}
       <div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
-          <h3 style={{ fontSize: "1.25rem", fontFamily: "var(--font-serif)", fontWeight: 600, margin: 0 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem", marginBottom: "1rem", flexWrap: "wrap" }}>
+          <h3 style={{ fontSize: "1.35rem", fontFamily: "var(--font-serif)", fontWeight: 600, margin: 0, color: "var(--text-primary)" }}>
             Documented Evidence & Demonstrations
           </h3>
           <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
@@ -185,7 +189,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
           </span>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "1rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "1.25rem" }}>
           {answer.propositions.map((prop, idx) => {
             const isSelected = selectedCitation === idx;
             return (
@@ -195,6 +199,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
                   border: isSelected ? "2px solid var(--color-terracotta)" : "1px solid var(--border-subtle)",
                   backgroundColor: isSelected ? "var(--color-terracotta-light)" : "var(--bg-surface)",
                   transition: "all 0.15s ease",
+                  cursor: "pointer",
                 }}
                 onClick={() => setSelectedCitation(isSelected ? null : idx)}
               >
@@ -207,7 +212,7 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
                       <Badge
                         variant={
                           prop.entailment_status === "ENTAILED"
-                            ? "emerald"
+                            ? "forest"
                             : prop.entailment_status === "CONTRADICTED"
                             ? "crimson"
                             : "default"
@@ -218,19 +223,19 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
                       </Badge>
                     </div>
 
-                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
                       Claim: {prop.claim_id.slice(0, 8)}...
                     </span>
                   </div>
                 </CardHeader>
 
-                <CardContent style={{ padding: "0.5rem 1.25rem 1rem 1.25rem" }}>
-                  <p style={{ fontSize: "0.9rem", color: "var(--text-primary)", lineHeight: 1.5, marginBottom: "0.75rem" }}>
+                <CardContent style={{ padding: "0.5rem 1.25rem 1.15rem 1.25rem" }}>
+                  <p style={{ fontSize: "0.925rem", color: "var(--text-primary)", lineHeight: 1.55, marginBottom: "0.85rem" }}>
                     &ldquo;{prop.proposition_text}&rdquo;
                   </p>
 
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
                       Opaque Ref: <code>{prop.evidence_ref.slice(0, 12)}...</code>
                     </span>
 

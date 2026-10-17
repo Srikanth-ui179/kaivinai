@@ -23,6 +23,13 @@ import { GroundedAnswerView } from "../src/components/qa/GroundedAnswerView";
 import { EvidencePlayer } from "../src/components/player/EvidencePlayer";
 import { MediaUploader } from "../src/components/studio/MediaUploader";
 import {
+  StatusIndicator,
+  StatusIndicatorProps,
+  formatComponentHealth,
+  resolveHealthStatus,
+  resolveHealthTooltip,
+} from "../src/components/ui/StatusIndicator";
+import {
   EvidenceStreamResponse,
   GroundedAnswerResponse,
   KnowledgeClaimResponse,
@@ -860,4 +867,113 @@ test("UI Wire Contract: Candidate review mutation failure does not display succe
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+// =============================================================================
+// 8. System Health Probes & StatusIndicator Rendering Boundary
+// =============================================================================
+
+test("UI Component: StatusIndicator renders healthy state with canonical FastAPI /health/ready response", () => {
+  const mockReadyResponse = {
+    status: "ready",
+    database: "connected",
+    redis: "connected",
+  };
+
+  const html = renderToStaticMarkup(
+    React.createElement(StatusIndicator as React.ComponentType<StatusIndicatorProps>, { initialData: mockReadyResponse })
+  );
+
+  assert.ok(html.includes("Archive Online"));
+  assert.ok(html.includes("DB: OK, Redis: OK"));
+  assert.ok(!html.includes("undefined"));
+});
+
+test("UI Component: StatusIndicator renders degraded state with FastAPI /health/ready 503 response", () => {
+  const mockNotReadyResponse = {
+    status: "not_ready",
+    database: "disconnected",
+    redis: "connected",
+  };
+
+  const html = renderToStaticMarkup(
+    React.createElement(StatusIndicator as React.ComponentType<StatusIndicatorProps>, { initialData: mockNotReadyResponse })
+  );
+
+  assert.ok(html.includes("Archive Degraded"));
+  assert.ok(html.includes("DB: DOWN, Redis: OK"));
+  assert.ok(!html.includes("undefined"));
+});
+
+test("UI Component: StatusIndicator renders gracefully with FastAPI /health/live response", () => {
+  const mockLiveResponse = {
+    status: "alive",
+  };
+
+  const html = renderToStaticMarkup(
+    React.createElement(StatusIndicator as React.ComponentType<StatusIndicatorProps>, { initialData: mockLiveResponse })
+  );
+
+  assert.ok(html.includes("Archive Online"));
+  assert.ok(html.includes("Status: alive"));
+  assert.ok(!html.includes("undefined"));
+});
+
+test("UI Component: StatusIndicator handles missing optional health fields without crashing", () => {
+  // Empty object
+  const htmlEmpty = renderToStaticMarkup(
+    React.createElement(StatusIndicator as React.ComponentType<StatusIndicatorProps>, { initialData: {} as any })
+  );
+  assert.ok(htmlEmpty.includes("role=\"status\""));
+  assert.ok(!htmlEmpty.includes("undefined"));
+
+  // Status only without database or redis
+  const htmlPartial = renderToStaticMarkup(
+    React.createElement(StatusIndicator as React.ComponentType<StatusIndicatorProps>, { initialData: { status: "ready" } as any })
+  );
+  assert.ok(htmlPartial.includes("Archive Online"));
+  assert.ok(!htmlPartial.includes("undefined"));
+});
+
+test("UI Component: StatusIndicator handles legacy nested checks object without crashing", () => {
+  const mockLegacyResponse = {
+    status: "ready",
+    service: "kaivinai-backend",
+    checks: {
+      database: true,
+      redis: false,
+    },
+    timestamp: "2026-10-17T00:00:00Z",
+  };
+
+  const html = renderToStaticMarkup(
+    React.createElement(StatusIndicator as React.ComponentType<StatusIndicatorProps>, { initialData: mockLegacyResponse as any })
+  );
+
+  assert.ok(html.includes("Archive Degraded"));
+  assert.ok(html.includes("DB: OK, Redis: DOWN"));
+  assert.ok(html.includes("kaivinai-backend"));
+  assert.ok(!html.includes("undefined"));
+});
+
+test("UI Component: StatusIndicator renders offline state when health request fails", () => {
+  const htmlOffline = renderToStaticMarkup(
+    React.createElement(StatusIndicator as React.ComponentType<StatusIndicatorProps>, { initialData: null })
+  );
+  assert.ok(htmlOffline.includes("Archive Offline"));
+  assert.ok(!htmlOffline.includes("undefined"));
+});
+
+test("UI Utility: formatComponentHealth formats status values safely", () => {
+  assert.equal(formatComponentHealth("connected"), "OK");
+  assert.equal(formatComponentHealth("ok"), "OK");
+  assert.equal(formatComponentHealth(true), "OK");
+
+  assert.equal(formatComponentHealth("disconnected"), "DOWN");
+  assert.equal(formatComponentHealth("down"), "DOWN");
+  assert.equal(formatComponentHealth(false), "DOWN");
+
+  assert.equal(formatComponentHealth(undefined), "UNKNOWN");
+  assert.equal(formatComponentHealth(null), "UNKNOWN");
+  assert.equal(formatComponentHealth("custom_status"), "CUSTOM_STATUS");
 });

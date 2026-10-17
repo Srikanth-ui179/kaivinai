@@ -28,8 +28,9 @@ export function ClaimCard({ claim }: ClaimCardProps) {
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        transition: "transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease",
         borderRadius: "var(--radius-sm)",
+        backgroundColor: "var(--bg-surface)",
+        border: "1px solid var(--border-subtle)",
       }}
       hoverable
     >
@@ -41,12 +42,12 @@ export function ClaimCard({ claim }: ClaimCardProps) {
               {claim.claim_type.replace(/_/g, " ")}
             </Badge>
             {claim.is_current_approved_version && (
-              <Badge variant="emerald" size="sm">
+              <Badge variant="forest" size="sm">
                 Approved v{claim.version}
               </Badge>
             )}
           </div>
-          <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+          <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
             ID: {claim.claim_id.slice(0, 8)}
           </span>
         </div>
@@ -55,9 +56,10 @@ export function ClaimCard({ claim }: ClaimCardProps) {
           style={{
             marginTop: "0.85rem",
             fontSize: "1.2rem",
-            lineHeight: 1.45,
+            lineHeight: 1.5,
             fontFamily: "var(--font-serif)",
             fontWeight: 600,
+            color: "var(--text-primary)",
           }}
         >
           {claim.assertion_native}
@@ -68,9 +70,9 @@ export function ClaimCard({ claim }: ClaimCardProps) {
             style={{
               fontSize: "0.925rem",
               color: "var(--text-secondary)",
-              marginTop: "0.4rem",
+              marginTop: "0.45rem",
               fontStyle: "italic",
-              lineHeight: 1.5,
+              lineHeight: 1.55,
             }}
           >
             &ldquo;{claim.assertion_normalized_en}&rdquo;
@@ -86,7 +88,7 @@ export function ClaimCard({ claim }: ClaimCardProps) {
             gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
             gap: "0.6rem",
             padding: "0.85rem",
-            backgroundColor: "var(--bg-canvas)",
+            backgroundColor: "var(--bg-parchment)",
             borderRadius: "var(--radius-sm)",
             fontSize: "0.825rem",
             marginBottom: "1rem",
@@ -94,20 +96,20 @@ export function ClaimCard({ claim }: ClaimCardProps) {
           }}
         >
           <div>
-            <span style={{ color: "var(--text-muted)", display: "block" }}>Tradition</span>
+            <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.75rem" }}>Tradition</span>
             <strong style={{ color: "var(--text-primary)" }}>
               {claim.tradition_id.replace(/_/g, " ")}
             </strong>
           </div>
           <div>
-            <span style={{ color: "var(--text-muted)", display: "block" }}>Artisan Source</span>
+            <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.75rem" }}>Artisan Source</span>
             <strong style={{ color: "var(--text-primary)" }}>
               {claim.artisan_id.slice(0, 10)}
             </strong>
           </div>
           <div>
-            <span style={{ color: "var(--text-muted)", display: "block" }}>Demonstrations</span>
-            <strong style={{ color: hasEvidence ? "var(--color-emerald-grounded)" : "var(--text-muted)" }}>
+            <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.75rem" }}>Demonstrations</span>
+            <strong style={{ color: hasEvidence ? "var(--color-forest)" : "var(--text-muted)" }}>
               {claim.evidence_anchors.length} Verified
             </strong>
           </div>
@@ -142,9 +144,23 @@ export function ClaimCard({ claim }: ClaimCardProps) {
               </Button>
             </Link>
           ) : (
-            <Button variant="ghost" size="sm" disabled style={{ flex: 1, minWidth: "130px" }}>
+            <div
+              style={{
+                flex: 1,
+                minWidth: "130px",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "0.4rem 0.85rem",
+                fontSize: "0.825rem",
+                color: "var(--text-muted)",
+                backgroundColor: "var(--bg-parchment)",
+                borderRadius: "var(--radius-sm)",
+                border: "1px solid var(--border-subtle)",
+              }}
+            >
               No Media Linked
-            </Button>
+            </div>
           )}
 
           <Link

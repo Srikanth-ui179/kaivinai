@@ -40,14 +40,12 @@ export function Navbar() {
     <header
       style={{
         height: "var(--header-height)",
-        backgroundColor: "rgba(250, 248, 245, 0.92)",
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)",
+        backgroundColor: "var(--bg-canvas)",
         borderBottom: "1px solid var(--border-subtle)",
         position: "sticky",
         top: 0,
         zIndex: 50,
-        transition: "all 0.2s ease",
+        transition: "all 0.15s ease",
       }}
     >
       <div
@@ -60,7 +58,7 @@ export function Navbar() {
           gap: "1.5rem",
         }}
       >
-        {/* Brand identity: Vernacular Tamil seal and editorial typography */}
+        {/* Brand identity: Original woven mark and serif wordmark */}
         <Link
           href="/"
           style={{
@@ -144,7 +142,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 style={{
-                  fontSize: "0.9rem",
+                  fontSize: "0.925rem",
                   fontWeight: isActive ? 600 : 500,
                   color: link.isSpecial
                     ? "var(--color-terracotta)"
@@ -273,7 +271,7 @@ export function Navbar() {
             top: "var(--header-height)",
             left: 0,
             right: 0,
-            backgroundColor: "var(--bg-surface)",
+            backgroundColor: "var(--bg-canvas)",
             borderBottom: "1px solid var(--border-subtle)",
             boxShadow: "var(--shadow-md)",
             padding: "1.25rem 1.5rem",

@@ -56,45 +56,45 @@ export default function StudioPage() {
   };
 
   return (
-    <div className="app-container" style={{ padding: "3rem 1.5rem 6rem 1.5rem" }}>
+    <div className="app-container" style={{ padding: "3.5rem 1.5rem 4rem 1.5rem" }}>
       {/* Studio Header */}
       <div style={{ marginBottom: "2.5rem" }}>
-        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
+        <div style={{ display: "inline-flex", gap: "0.5rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
           <Badge variant="terracotta">Artisan Authority</Badge>
-          <Badge variant="ochre">Heritage Governance</Badge>
+          <Badge variant="forest">Heritage Governance</Badge>
         </div>
         <h1
           style={{
             fontFamily: "var(--font-serif)",
-            fontSize: "2.5rem",
-            fontWeight: 600,
+            fontSize: "clamp(2rem, 3.8vw, 2.75rem)",
+            fontWeight: 500,
             marginBottom: "0.75rem",
             color: "var(--text-primary)",
           }}
         >
           Artisan Studio
         </h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: "1.1rem", maxWidth: "780px", lineHeight: 1.6 }}>
+        <p style={{ color: "var(--text-secondary)", fontSize: "1.05rem", maxWidth: "780px", lineHeight: 1.65 }}>
           Preserve your workshop&apos;s living lineage, upload master craft recordings, establish your consent deeds,
           and govern how your knowledge is shared with learners.
         </p>
       </div>
 
-      {/* Session State Banner */}
-      <Card style={{ marginBottom: "2.5rem", backgroundColor: "var(--bg-surface)" }}>
-        <CardContent style={{ padding: "1.5rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+      {/* Session State Banner (Professional Workspace Console) */}
+      <Card style={{ marginBottom: "2.5rem", backgroundColor: "var(--bg-parchment)", border: "1px solid var(--border-subtle)" }}>
+        <CardContent style={{ padding: "1.75rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1.25rem" }}>
           <div style={{ display: "flex", gap: "1.25rem", alignItems: "center" }}>
             <div
               style={{
-                width: "48px",
-                height: "48px",
+                width: "52px",
+                height: "52px",
                 borderRadius: "var(--radius-sm)",
-                backgroundColor: session.isAuthenticated && session.user?.role === "ARTISAN" ? "var(--color-emerald-light)" : "var(--bg-canvas)",
-                color: session.isAuthenticated && session.user?.role === "ARTISAN" ? "var(--color-emerald-grounded)" : "var(--text-muted)",
+                backgroundColor: session.isAuthenticated && session.user?.role === "ARTISAN" ? "var(--color-forest-light)" : "var(--bg-canvas)",
+                color: session.isAuthenticated && session.user?.role === "ARTISAN" ? "var(--color-forest)" : "var(--text-muted)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: "1.5rem",
+                fontSize: "1.6rem",
                 border: "1px solid var(--border-subtle)",
               }}
             >
@@ -104,20 +104,20 @@ export default function StudioPage() {
             <div>
               {session.isAuthenticated && session.user ? (
                 <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                    <strong style={{ fontSize: "1.1rem" }}>{session.user.username}</strong>
-                    <Badge variant={session.user.role === "ARTISAN" ? "emerald" : "terracotta"} size="sm">
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                    <strong style={{ fontSize: "1.15rem", color: "var(--text-primary)" }}>{session.user.username}</strong>
+                    <Badge variant={session.user.role === "ARTISAN" ? "forest" : "terracotta"} size="sm">
                       {session.user.role === "ARTISAN" ? "Master Artisan" : session.user.role}
                     </Badge>
                   </div>
-                  <span style={{ fontSize: "0.825rem", color: "var(--text-muted)" }}>
+                  <span style={{ fontSize: "0.825rem", color: "var(--text-muted)", marginTop: "0.2rem", display: "block" }}>
                     Account ID: <code>{session.user.id}</code> • Status: Active Contributor
                   </span>
                 </div>
               ) : (
                 <div>
-                  <strong style={{ fontSize: "1.1rem" }}>Guest Mode (Sign-in Required for Uploads)</strong>
-                  <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: "0.2rem 0 0 0" }}>
+                  <strong style={{ fontSize: "1.1rem", color: "var(--text-primary)" }}>Guest Mode (Sign-in Required for Uploads)</strong>
+                  <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", margin: "0.2rem 0 0 0" }}>
                     Sign in with your artisan credentials to upload recordings or review craft records.
                   </p>
                 </div>
@@ -135,13 +135,16 @@ export default function StudioPage() {
         </CardContent>
       </Card>
 
-      {/* Unauthenticated Login Card if needed */}
+      {/* Unauthenticated Login Card */}
       {!session.isAuthenticated && (
-        <Card style={{ marginBottom: "2.5rem", border: "1px dashed var(--border-strong)" }}>
+        <Card style={{ marginBottom: "2.5rem", border: "1px solid var(--border-strong)", backgroundColor: "var(--bg-surface)" }}>
           <CardHeader>
-            <CardTitle style={{ fontSize: "1.2rem", fontFamily: "var(--font-serif)" }}>
+            <CardTitle style={{ fontSize: "1.25rem", fontFamily: "var(--font-serif)" }}>
               Artisan Sign-In
             </CardTitle>
+            <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: "0.25rem 0 0 0" }}>
+              Authenticate with your registered workshop credentials to unlock direct intake and candidate review.
+            </p>
           </CardHeader>
           <CardContent>
             {authError && (
@@ -149,7 +152,7 @@ export default function StudioPage() {
                 {authError}
               </Alert>
             )}
-            <form onSubmit={handleLogin} style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "flex-end" }}>
+            <form onSubmit={handleLogin} style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap", alignItems: "flex-end" }}>
               <div style={{ flex: 1, minWidth: "220px" }}>
                 <Input
                   label="Username"
@@ -169,7 +172,7 @@ export default function StudioPage() {
                   required
                 />
               </div>
-              <Button type="submit" variant="primary" disabled={isLoggingIn} style={{ height: "42px" }}>
+              <Button type="submit" variant="primary" disabled={isLoggingIn} style={{ height: "42px", minWidth: "160px" }}>
                 {isLoggingIn ? "Signing in..." : "Sign In to Studio"}
               </Button>
             </form>
@@ -177,7 +180,7 @@ export default function StudioPage() {
         </Card>
       )}
 
-      {/* Tabs Switcher */}
+      {/* Workspace Tabs Navigation */}
       <div
         style={{
           display: "flex",
@@ -185,20 +188,11 @@ export default function StudioPage() {
           borderBottom: "1px solid var(--border-subtle)",
           marginBottom: "2rem",
         }}
+        role="tablist"
       >
         <button
           onClick={() => setActiveTab("upload")}
-          style={{
-            background: "none",
-            border: "none",
-            padding: "0.75rem 0.25rem",
-            fontSize: "1rem",
-            fontWeight: activeTab === "upload" ? 600 : 500,
-            cursor: "pointer",
-            color: activeTab === "upload" ? "var(--color-terracotta)" : "var(--text-secondary)",
-            borderBottom: activeTab === "upload" ? "2px solid var(--color-terracotta)" : "2px solid transparent",
-            fontFamily: "inherit",
-          }}
+          className={`editorial-tab-btn ${activeTab === "upload" ? "active" : ""}`}
           aria-selected={activeTab === "upload"}
           role="tab"
         >
@@ -207,17 +201,7 @@ export default function StudioPage() {
 
         <button
           onClick={() => setActiveTab("review")}
-          style={{
-            background: "none",
-            border: "none",
-            padding: "0.75rem 0.25rem",
-            fontSize: "1rem",
-            fontWeight: activeTab === "review" ? 600 : 500,
-            cursor: "pointer",
-            color: activeTab === "review" ? "var(--color-terracotta)" : "var(--text-secondary)",
-            borderBottom: activeTab === "review" ? "2px solid var(--color-terracotta)" : "2px solid transparent",
-            fontFamily: "inherit",
-          }}
+          className={`editorial-tab-btn ${activeTab === "review" ? "active" : ""}`}
           aria-selected={activeTab === "review"}
           role="tab"
         >
@@ -226,17 +210,7 @@ export default function StudioPage() {
 
         <button
           onClick={() => setActiveTab("consent")}
-          style={{
-            background: "none",
-            border: "none",
-            padding: "0.75rem 0.25rem",
-            fontSize: "1rem",
-            fontWeight: activeTab === "consent" ? 600 : 500,
-            cursor: "pointer",
-            color: activeTab === "consent" ? "var(--color-terracotta)" : "var(--text-secondary)",
-            borderBottom: activeTab === "consent" ? "2px solid var(--color-terracotta)" : "2px solid transparent",
-            fontFamily: "inherit",
-          }}
+          className={`editorial-tab-btn ${activeTab === "consent" ? "active" : ""}`}
           aria-selected={activeTab === "consent"}
           role="tab"
         >
@@ -256,41 +230,41 @@ export default function StudioPage() {
 
       {/* Tab 3: Consent & Rights Framework */}
       {activeTab === "consent" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.5rem" }}>
-          <Card>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.75rem" }}>
+          <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
             <CardHeader>
-              <CardTitle style={{ fontFamily: "var(--font-serif)", fontSize: "1.45rem" }}>
+              <CardTitle style={{ fontFamily: "var(--font-serif)", fontSize: "1.5rem" }}>
                 Artisan Consent & Governance Framework
               </CardTitle>
             </CardHeader>
             <CardContent style={{ fontSize: "0.95rem", lineHeight: 1.65, color: "var(--text-secondary)" }}>
-              <p style={{ marginBottom: "1rem" }}>
+              <p style={{ marginBottom: "1.25rem" }}>
                 In Kaivinai, artisan consent is granular, explicit, and revocable.
                 Contributing craft recordings does not surrender your intellectual authority or give away unrestricted rights.
                 You decide exactly how your recordings and techniques may be used.
               </p>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.25rem", marginTop: "1.5rem" }}>
-                <div style={{ padding: "1.25rem", backgroundColor: "var(--bg-canvas)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
-                  <Badge variant="emerald" size="sm" style={{ marginBottom: "0.5rem" }}>Scope A: Educational Sharing</Badge>
-                  <h4 style={{ fontSize: "1.05rem", marginBottom: "0.35rem", color: "var(--text-primary)" }}>Pedagogical Demonstration</h4>
-                  <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: 0 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.5rem", marginTop: "1.75rem" }}>
+                <div style={{ padding: "1.5rem", backgroundColor: "var(--bg-parchment)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
+                  <Badge variant="forest" size="sm" style={{ marginBottom: "0.6rem" }}>Scope A: Educational Sharing</Badge>
+                  <h4 style={{ fontSize: "1.1rem", marginBottom: "0.4rem", color: "var(--text-primary)" }}>Pedagogical Demonstration</h4>
+                  <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)", margin: 0, lineHeight: 1.55 }}>
                     Permits streaming timestamped excerpts to verified learners with full artisan attribution.
                   </p>
                 </div>
 
-                <div style={{ padding: "1.25rem", backgroundColor: "var(--bg-canvas)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
-                  <Badge variant="ochre" size="sm" style={{ marginBottom: "0.5rem" }}>Scope B: Technique Assistance</Badge>
-                  <h4 style={{ fontSize: "1.05rem", marginBottom: "0.35rem", color: "var(--text-primary)" }}>Draft Technique Documentation</h4>
-                  <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: 0 }}>
+                <div style={{ padding: "1.5rem", backgroundColor: "var(--bg-parchment)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
+                  <Badge variant="ochre" size="sm" style={{ marginBottom: "0.6rem" }}>Scope B: Technique Assistance</Badge>
+                  <h4 style={{ fontSize: "1.1rem", marginBottom: "0.4rem", color: "var(--text-primary)" }}>Draft Technique Documentation</h4>
+                  <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)", margin: 0, lineHeight: 1.55 }}>
                     Authorizes draft descriptions to be prepared for your personal review queue only.
                   </p>
                 </div>
 
-                <div style={{ padding: "1.25rem", backgroundColor: "var(--bg-canvas)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
-                  <Badge variant="crimson" size="sm" style={{ marginBottom: "0.5rem" }}>Scope C: Sacred & Restricted</Badge>
-                  <h4 style={{ fontSize: "1.05rem", marginBottom: "0.35rem", color: "var(--text-primary)" }}>Workshop Confidentiality</h4>
-                  <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: 0 }}>
+                <div style={{ padding: "1.5rem", backgroundColor: "var(--bg-parchment)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)" }}>
+                  <Badge variant="crimson" size="sm" style={{ marginBottom: "0.6rem" }}>Scope C: Sacred & Restricted</Badge>
+                  <h4 style={{ fontSize: "1.1rem", marginBottom: "0.4rem", color: "var(--text-primary)" }}>Workshop Confidentiality</h4>
+                  <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)", margin: 0, lineHeight: 1.55 }}>
                     Strictly isolates proprietary formulations or sacred methods from public searches.
                   </p>
                 </div>

@@ -1,7 +1,7 @@
 import React from "react";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "outline" | "ghost" | "danger" | "forest";
   size?: "sm" | "md" | "lg";
   isLoading?: boolean;
 }
@@ -25,21 +25,23 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       alignItems: "center",
       justifyContent: "center",
       fontWeight: 500,
-      letterSpacing: "0.02em",
+      letterSpacing: "0.015em",
       borderRadius: "var(--radius-sm)",
       cursor: disabled || isLoading ? "not-allowed" : "pointer",
-      opacity: disabled || isLoading ? 0.65 : 1,
-      transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+      opacity: disabled || isLoading ? 0.6 : 1,
+      transition: "all 0.18s cubic-bezier(0.16, 1, 0.3, 1)",
       fontFamily: "inherit",
       border: "1px solid transparent",
       textDecoration: "none",
+      whiteSpace: "nowrap",
+      lineHeight: 1.4,
       ...style,
     };
 
     const sizeStyles: Record<string, React.CSSProperties> = {
-      sm: { padding: "0.45rem 0.9rem", fontSize: "0.825rem", letterSpacing: "0.02em" },
-      md: { padding: "0.65rem 1.35rem", fontSize: "0.925rem" },
-      lg: { padding: "0.85rem 1.85rem", fontSize: "1.05rem" },
+      sm: { padding: "0.4rem 0.85rem", fontSize: "0.85rem" },
+      md: { padding: "0.6rem 1.25rem", fontSize: "0.925rem" },
+      lg: { padding: "0.8rem 1.75rem", fontSize: "1.05rem" },
     };
 
     const variantStyles: Record<string, React.CSSProperties> = {
@@ -47,10 +49,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         backgroundColor: "var(--color-terracotta)",
         color: "#ffffff",
         borderColor: "var(--color-terracotta)",
-        boxShadow: "0 2px 6px rgba(200, 90, 62, 0.2)",
+        boxShadow: "0 2px 4px rgba(185, 78, 53, 0.15)",
       },
       secondary: {
-        backgroundColor: "var(--bg-surface)",
+        backgroundColor: "var(--bg-parchment)",
         color: "var(--text-primary)",
         borderColor: "var(--border-strong)",
       },
@@ -61,8 +63,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       },
       ghost: {
         backgroundColor: "transparent",
-        color: "var(--text-secondary)",
+        color: "var(--text-primary)",
         borderColor: "transparent",
+      },
+      forest: {
+        backgroundColor: "var(--color-forest)",
+        color: "var(--text-on-forest)",
+        borderColor: "var(--color-forest)",
       },
       danger: {
         backgroundColor: "var(--color-crimson)",

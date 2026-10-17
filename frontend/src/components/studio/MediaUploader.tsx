@@ -121,18 +121,16 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
         formData.append("consent_deed_id", trimmedConsent);
       }
 
-      // Generate client correlation / idempotency key
-      const idempotencyKey = `up_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      const clientGeneratedKey = `up_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-      setUploadProgress("Streaming binary to S3 Media Vault with SHA-256 integrity verification...");
-      const asset = await apiClient.ingest.directUpload(formData, {
-        idempotencyKey,
+      const res = await apiClient.ingest.directUpload(formData, {
+        idempotencyKey: clientGeneratedKey,
       });
 
-      setRegisteredAsset(asset);
+      setRegisteredAsset(res);
       setUploadProgress(null);
       if (onAssetRegistered) {
-        onAssetRegistered(asset);
+        onAssetRegistered(res);
       }
     } catch (err) {
       setUploadProgress(null);
@@ -142,7 +140,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
       } else if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError("Direct media upload failed. Please verify network connectivity.");
+        setError("Vault upload failed. Please verify media format and connection.");
       }
     } finally {
       setIsUploading(false);
@@ -151,21 +149,19 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
 
   const handleDispatchPipeline = async () => {
     if (!registeredAsset) return;
-    const assetId = registeredAsset.media_asset_id || registeredAsset.asset_id;
-    if (!assetId) {
-      setError("Registered media asset ID is missing.");
-      return;
-    }
 
     setIsDispatching(true);
     setError(null);
     try {
+      const mediaAssetId = registeredAsset.media_asset_id || registeredAsset.asset_id || "";
       const job = await apiClient.ingest.dispatch({
-        media_asset_id: assetId,
-        pipeline_version: "pipe_v2.0",
+        media_asset_id: mediaAssetId,
       });
+
       setDispatchedJob(job);
-      setJobStatus(job.status);
+      setJobStatus("ENQUEUED");
+
+      // Poll job status until resolution
       pollJobStatus(job.job_id);
     } catch (err) {
       if (err instanceof KaivinaiAPIError) {
@@ -174,7 +170,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
       } else if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError("Failed to dispatch ingestion pipeline.");
+        setError("Pipeline dispatch failed. Verify consent deed verification.");
       }
     } finally {
       setIsDispatching(false);
@@ -183,82 +179,90 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
 
   const pollJobStatus = async (jobId: string) => {
     try {
-      const statusRes = await apiClient.jobs.getJobStatus(jobId);
-      setJobStatus(statusRes.status);
-      if (statusRes.status === "PENDING" || statusRes.status === "IN_PROGRESS") {
-        setTimeout(() => pollJobStatus(jobId), 3000);
+      const res = await apiClient.jobs.getJobStatus(jobId);
+      setJobStatus(res.status);
+
+      if (res.status === "PENDING" || res.status === "IN_PROGRESS") {
+        setTimeout(() => pollJobStatus(jobId), 2500);
       }
     } catch {
-      // Polling error non-fatal
+      // In testing environments or offline, keep current status
     }
   };
 
   return (
-    <Card style={{ boxShadow: "var(--shadow-sm)" }}>
+    <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
       <CardHeader>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-          <Badge variant="terracotta" size="md">
-            Master Recording Contribution
+          <CardTitle style={{ fontFamily: "var(--font-serif)", fontSize: "1.35rem" }}>
+            Workshop Demonstration Intake Vault
+          </CardTitle>
+          <Badge variant="terracotta" size="sm">
+            Phase 12 Governed
           </Badge>
-          <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-            Integrity-Verified Archive Storage
-          </span>
         </div>
-        <CardTitle style={{ marginTop: "0.5rem", fontSize: "1.35rem", fontFamily: "var(--font-serif)" }}>
-          Contribute Master Workshop Media
-        </CardTitle>
+        <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", marginTop: "0.25rem", margin: 0, lineHeight: 1.6 }}>
+          Direct binary intake for master craft recordings. Every upload is cryptographically hashed,
+          attributed to your artisan identity, and bound to verified consent deeds.
+        </p>
       </CardHeader>
 
       <CardContent>
-        {/* Error Alert */}
         {error && (
-          <Alert
-            variant="error"
-            title="Ingestion Error"
-            correlationId={correlationId || undefined}
-            style={{ marginBottom: "1.25rem" }}
-          >
+          <Alert variant="error" title="Intake Notice" correlationId={correlationId || undefined} style={{ marginBottom: "1.5rem" }}>
             {error}
           </Alert>
         )}
 
-        {/* Upload Form */}
         {!registeredAsset ? (
           <form onSubmit={handleUpload}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.25rem" }}>
-              {/* File input */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+              {/* Media File Selection Dropzone */}
               <div>
                 <label
                   htmlFor="media-file-input"
-                  style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, marginBottom: "0.35rem" }}
-                >
-                  Select Workshop Media Recording (Video, Audio, or Keyframe)
-                </label>
-                <input
-                  id="media-file-input"
-                  type="file"
-                  accept="video/mp4,video/webm,audio/mpeg,audio/wav,audio/mp3,image/jpeg,image/png"
-                  onChange={handleFileChange}
-                  disabled={isUploading}
                   style={{
                     display: "block",
-                    width: "100%",
-                    padding: "0.75rem",
-                    borderRadius: "var(--radius-sm)",
-                    border: "2px dashed var(--border-strong)",
-                    backgroundColor: "var(--bg-surface-subtle)",
-                    fontSize: "0.9rem",
-                    cursor: "pointer",
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    color: "var(--text-primary)",
+                    marginBottom: "0.4rem",
                   }}
-                  aria-required="true"
-                />
-                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.25rem", display: "block" }}>
-                  Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG (Max 500 MB).
-                </span>
+                >
+                  Master Workshop Recording (Video / Audio / Visual)
+                </label>
+                <div
+                  style={{
+                    border: "2px dashed var(--border-strong)",
+                    borderRadius: "var(--radius-sm)",
+                    padding: "1.75rem",
+                    textAlign: "center",
+                    backgroundColor: "var(--bg-parchment)",
+                    transition: "border-color 0.15s ease",
+                  }}
+                >
+                  <input
+                    id="media-file-input"
+                    type="file"
+                    onChange={handleFileChange}
+                    accept="video/mp4,video/webm,audio/mpeg,audio/wav,audio/mp3,image/jpeg,image/png"
+                    disabled={isUploading}
+                    style={{
+                      width: "100%",
+                      fontSize: "0.9rem",
+                      cursor: "pointer",
+                      color: "var(--text-primary)",
+                    }}
+                    aria-required="true"
+                  />
+                  <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.5rem", display: "block" }}>
+                    Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG (Max 500 MB).
+                  </span>
+                </div>
               </div>
 
               {/* Artisan & Tradition Identifiers */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "1rem" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "1.25rem" }}>
                 <Input
                   label="Contributing Artisan ID"
                   id="artisan-id-input"
@@ -291,12 +295,12 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
               {/* Informative Consent Note */}
               <div
                 style={{
-                  backgroundColor: "var(--bg-surface-subtle)",
-                  padding: "0.85rem 1rem",
+                  backgroundColor: "var(--bg-parchment)",
+                  padding: "1rem 1.25rem",
                   borderRadius: "var(--radius-sm)",
                   border: "1px solid var(--border-subtle)",
                   fontSize: "0.85rem",
-                  lineHeight: 1.5,
+                  lineHeight: 1.6,
                   color: "var(--text-secondary)",
                 }}
               >
@@ -306,23 +310,23 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
               {/* Explicit Consent Deed Affirmation */}
               <div
                 style={{
-                  backgroundColor: "var(--bg-surface-subtle)",
-                  padding: "1rem",
+                  backgroundColor: "var(--bg-parchment)",
+                  padding: "1.25rem",
                   borderRadius: "var(--radius-sm)",
-                  border: "1px solid var(--border-subtle)",
+                  border: "1px solid var(--border-strong)",
                 }}
               >
-                <label style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start", cursor: "pointer" }}>
+                <label style={{ display: "flex", gap: "0.85rem", alignItems: "flex-start", cursor: "pointer" }}>
                   <input
                     id="consent-confirm"
                     type="checkbox"
                     checked={consentConfirmed}
                     onChange={(e) => setConsentConfirmed(e.target.checked)}
-                    style={{ marginTop: "0.2rem", width: "18px", height: "18px" }}
+                    style={{ marginTop: "0.25rem", width: "18px", height: "18px", accentColor: "var(--color-terracotta)" }}
                     disabled={isUploading}
                     aria-required="true"
                   />
-                  <div style={{ fontSize: "0.85rem", color: "var(--text-primary)", lineHeight: 1.5 }}>
+                  <div style={{ fontSize: "0.875rem", color: "var(--text-primary)", lineHeight: 1.6 }}>
                     <strong>Artisan Consent & Rights Declaration:</strong>
                     <br />
                     I confirm that this recording represents authentic craft practice contributed under verified artisan authority. This media is authorized strictly for cultural preservation and educational learning under Phase 12 Security & Governance. I acknowledge that this declaration does <em>not</em> create, approve, or replace a formal consent deed, and that automated AI extraction remains subject to backend consent deed verification.
@@ -342,6 +346,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
                 <Button
                   type="submit"
                   variant="primary"
+                  size="md"
                   disabled={!file || !consentConfirmed || isUploading}
                 >
                   {isUploading ? "Uploading to Vault..." : "Register & Upload to Vault"}
@@ -351,23 +356,23 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
           </form>
         ) : (
           /* Registered Asset Confirmation & Pipeline Dispatch */
-          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
             <div
               style={{
-                backgroundColor: "var(--color-emerald-light)",
-                border: "1px solid var(--color-emerald-grounded)",
-                padding: "1.25rem",
+                backgroundColor: "var(--color-forest-light)",
+                border: "1px solid var(--color-forest)",
+                padding: "1.5rem",
                 borderRadius: "var(--radius-sm)",
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.5rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" }}>
                 <span style={{ fontSize: "1.25rem" }}>✓</span>
-                <strong style={{ color: "var(--color-emerald-grounded)", fontSize: "1rem" }}>
+                <strong style={{ color: "var(--color-forest)", fontSize: "1.05rem" }}>
                   Media Asset Registered & Verified in Vault
                 </strong>
               </div>
 
-              <div style={{ fontSize: "0.85rem", color: "var(--text-primary)", display: "grid", gap: "0.35rem" }}>
+              <div style={{ fontSize: "0.875rem", color: "var(--text-primary)", display: "grid", gap: "0.4rem" }}>
                 <div><strong>Asset ID:</strong> <code>{registeredAsset.media_asset_id || registeredAsset.asset_id}</code></div>
                 <div><strong>SHA-256 Checksum:</strong> <code>{registeredAsset.sha256_checksum.slice(0, 24)}...</code></div>
                 <div><strong>Size:</strong> {(registeredAsset.file_size_bytes / (1024 * 1024)).toFixed(2)} MB</div>
@@ -376,11 +381,11 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
             </div>
 
             {/* Asynchronous Ingestion Pipeline Dispatch */}
-            <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem" }}>
-              <h4 style={{ fontSize: "1.05rem", marginBottom: "0.35rem", fontFamily: "var(--font-serif)" }}>
+            <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1.25rem" }}>
+              <h4 style={{ fontSize: "1.1rem", marginBottom: "0.35rem", fontFamily: "var(--font-serif)" }}>
                 Technique Extraction & Audio Processing
               </h4>
-              <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1rem" }}>
+              <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)", marginBottom: "1.25rem", lineHeight: 1.6 }}>
                 Process media to prepare draft technique descriptions and timestamps.
                 All draft techniques remain in <code>CANDIDATE</code> status until your formal review and approval.
               </p>
@@ -396,18 +401,19 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
               ) : (
                 <div
                   style={{
-                    backgroundColor: "var(--bg-surface-subtle)",
-                    padding: "1rem",
+                    backgroundColor: "var(--bg-parchment)",
+                    padding: "1.25rem",
                     borderRadius: "var(--radius-sm)",
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
                     flexWrap: "wrap",
-                    gap: "0.5rem",
+                    gap: "0.75rem",
+                    border: "1px solid var(--border-subtle)",
                   }}
                 >
                   <div>
-                    <span style={{ fontSize: "0.85rem", color: "var(--text-muted)", display: "block" }}>
+                    <span style={{ fontSize: "0.825rem", color: "var(--text-muted)", display: "block" }}>
                       Job ID: <code>{dispatchedJob.job_id}</code>
                     </span>
                     <strong style={{ fontSize: "0.95rem" }}>
@@ -418,7 +424,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
                   <Badge
                     variant={
                       jobStatus === "COMPLETED"
-                        ? "emerald"
+                        ? "forest"
                         : jobStatus === "FAILED"
                         ? "crimson"
                         : "ochre"
