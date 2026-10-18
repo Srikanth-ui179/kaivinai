@@ -771,7 +771,9 @@ def test_get_storage_adapter_success_when_configured(monkeypatch: pytest.MonkeyP
     assert adapter.access_key_id == "valid-access-key"
 
 
-def test_s3_storage_adapter_from_settings_raises_when_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_s3_storage_adapter_from_settings_raises_when_unconfigured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify S3StorageAdapter.from_settings() raises StorageError when S3 is unconfigured."""
     from app.core.config import Settings
 

@@ -76,6 +76,8 @@ async def test_live_media_ingestion_two_step_lifecycle() -> None:
             "Local PostgreSQL, Redis, or MinIO backing service is offline; skipping live ingestion test."
         )
 
+    assert settings.S3_ACCESS_KEY_ID is not None
+    assert settings.S3_SECRET_ACCESS_KEY is not None
     storage_adapter = S3StorageAdapter(
         endpoint_url=settings.S3_ENDPOINT_URL,
         bucket_name=settings.S3_BUCKET_NAME,
@@ -237,6 +239,8 @@ async def test_live_media_ingestion_direct_upload() -> None:
             "Local PostgreSQL, Redis, or MinIO backing service is offline; skipping live ingestion test."
         )
 
+    assert settings.S3_ACCESS_KEY_ID is not None
+    assert settings.S3_SECRET_ACCESS_KEY is not None
     storage_adapter = S3StorageAdapter(
         endpoint_url=settings.S3_ENDPOINT_URL,
         bucket_name=settings.S3_BUCKET_NAME,

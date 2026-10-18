@@ -355,7 +355,7 @@ test("Studio Authorization: authenticated Artisan receives active workspace cons
 
 test("Artisan Portal: renders sign-in and registration tabs with proper controls", () => {
   sessionManager.clearSession();
-  const signinMarkup = renderToStaticMarkup(React.createElement<ArtisanPortalPageProps>(ArtisanPortalPage, { defaultTab: "signin" }));
+  const signinMarkup = renderToStaticMarkup(React.createElement<ArtisanPortalPageProps>(ArtisanPortalPage, { searchParams: { tab: "signin" } }));
 
   // Verify header and branding
   assert.match(signinMarkup, /Master Artisan &amp; Workshop Gateway|Master Artisan & Workshop Gateway/);
@@ -371,7 +371,7 @@ test("Artisan Portal: renders sign-in and registration tabs with proper controls
   assert.match(signinMarkup, /Looking to Learn or Explore\?/);
 
   // Render register tab
-  const registerMarkup = renderToStaticMarkup(React.createElement<ArtisanPortalPageProps>(ArtisanPortalPage, { defaultTab: "register" }));
+  const registerMarkup = renderToStaticMarkup(React.createElement<ArtisanPortalPageProps>(ArtisanPortalPage, { searchParams: { tab: "register" } }));
 
   // Verify onboarding notice is rendered and role dropdown is removed
   assert.match(registerMarkup, /Artisan Onboarding Notice/);

@@ -49,6 +49,7 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             if v.startswith("[") and v.endswith("]"):
                 import json
+
                 try:
                     parsed = json.loads(v)
                     if isinstance(parsed, list):

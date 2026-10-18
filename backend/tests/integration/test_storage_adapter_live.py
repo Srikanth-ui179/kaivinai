@@ -50,6 +50,8 @@ def live_storage_adapter() -> S3StorageAdapter:
             "skipping live storage test."
         )
 
+    assert settings.S3_ACCESS_KEY_ID is not None
+    assert settings.S3_SECRET_ACCESS_KEY is not None
     return S3StorageAdapter(
         endpoint_url=settings.S3_ENDPOINT_URL,
         bucket_name=settings.S3_BUCKET_NAME,

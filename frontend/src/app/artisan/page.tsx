@@ -9,10 +9,12 @@ import { UserRole } from "../../lib/types";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "../../components/ui";
 
 export interface ArtisanPortalPageProps {
-  defaultTab?: "signin" | "register";
+  params?: Record<string, string | string[] | undefined>;
+  searchParams?: { tab?: string; [key: string]: string | string[] | undefined };
 }
 
-export default function ArtisanPortalPage({ defaultTab = "signin" }: ArtisanPortalPageProps = {}) {
+export default function ArtisanPortalPage({ searchParams }: ArtisanPortalPageProps) {
+  const defaultTab = searchParams?.tab === "register" ? "register" : "signin";
   let router: ReturnType<typeof useRouter> | null = null;
   try {
     // eslint-disable-next-line react-hooks/rules-of-hooks
