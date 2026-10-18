@@ -409,3 +409,101 @@ async def test_token_expiry_works_independently_of_revocation_store() -> None:
     with pytest.raises(AuthenticationError) as exc_info:
         await service.verify_token(expired_token)
     assert exc_info.value.code == "TOKEN_EXPIRED"
+
+
+@pytest.fixture
+def auth_client(auth_service: AuthService) -> Any:
+    """Provide a TestClient with get_auth_service overridden by the in-memory test auth service."""
+    from fastapi.testclient import TestClient
+
+    from app.api.deps import get_auth_service
+    from app.core.config import Settings
+    from app.main import create_app
+
+    settings = Settings(
+        ENVIRONMENT="test",
+        SECRET_KEY="test-secret-key-that-is-at-least-32-chars-long",
+    )
+    app = create_app(settings=settings)
+    app.dependency_overrides[get_auth_service] = lambda: auth_service
+    return TestClient(app)
+
+
+def test_public_registration_omitted_role_defaults_to_learner(auth_client: Any) -> None:
+    """Public registration with omitted role defaults to LEARNER."""
+    response = auth_client.post(
+        "/v1/auth/register",
+        json={
+            "email": "omitted_role@test.com",
+            "username": "omitted_user",
+            "password": "Password123!",
+        },
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["role"] == "LEARNER"
+    assert data["email"] == "omitted_role@test.com"
+
+
+def test_public_registration_artisan_role_coerced_to_learner(auth_client: Any) -> None:
+    """Attempts to claim ARTISAN role during public registration are untrusted and yield LEARNER."""
+    response = auth_client.post(
+        "/v1/auth/register",
+        json={
+            "email": "claim_artisan@test.com",
+            "username": "artisan_applicant",
+            "password": "Password123!",
+            "role": "ARTISAN",
+        },
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["role"] == "LEARNER"
+
+
+def test_public_registration_curator_role_coerced_to_learner(auth_client: Any) -> None:
+    """Attempts to claim CURATOR role during public registration are untrusted and yield LEARNER."""
+    response = auth_client.post(
+        "/v1/auth/register",
+        json={
+            "email": "claim_curator@test.com",
+            "username": "curator_applicant",
+            "password": "Password123!",
+            "role": "CURATOR",
+        },
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["role"] == "LEARNER"
+
+
+def test_public_registration_admin_role_coerced_to_learner(auth_client: Any) -> None:
+    """Attempts to claim ADMIN role during public registration are untrusted and yield LEARNER."""
+    response = auth_client.post(
+        "/v1/auth/register",
+        json={
+            "email": "claim_admin@test.com",
+            "username": "admin_applicant",
+            "password": "Password123!",
+            "role": "ADMIN",
+        },
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["role"] == "LEARNER"
+
+
+def test_public_registration_invalid_role_rejected(auth_client: Any) -> None:
+    """Submitting an invalid/arbitrary role is safely rejected with HTTP 422."""
+    response = auth_client.post(
+        "/v1/auth/register",
+        json={
+            "email": "invalid_role@test.com",
+            "username": "invalid_role_user",
+            "password": "Password123!",
+            "role": "SUPERUSER",
+        },
+    )
+    assert response.status_code == 422
+    data = response.json()
+    assert "error" in data

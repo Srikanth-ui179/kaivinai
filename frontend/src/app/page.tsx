@@ -123,7 +123,7 @@ export default function HomePage() {
                     Explore crafts
                   </Button>
                 </Link>
-                <Link href="/studio" style={{ textDecoration: "none" }}>
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
                   <Button variant="secondary" size="lg">
                     Share your knowledge
                   </Button>
@@ -654,8 +654,11 @@ export default function HomePage() {
                 <li>Keep sacred formulations protected and workshop variations recognized.</li>
               </ul>
               <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                  <Button variant="secondary">Artisan Portal</Button>
+                </Link>
                 <Link href="/studio" style={{ textDecoration: "none" }}>
-                  <Button variant="secondary">Artisan Studio</Button>
+                  <Button variant="outline">Artisan Studio</Button>
                 </Link>
                 <Link href="/player" style={{ textDecoration: "none" }}>
                   <Button variant="ghost">Watch demonstrations →</Button>
