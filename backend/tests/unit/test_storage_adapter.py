@@ -742,6 +742,8 @@ def test_get_storage_adapter_fail_closed_when_unconfigured(monkeypatch: pytest.M
         SECRET_KEY="production-secure-random-token-32-chars-long",
         DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
         REDIS_URL="rediss://default:token@host:6379",
+        S3_ACCESS_KEY_ID=None,
+        S3_SECRET_ACCESS_KEY=None,
     )
     monkeypatch.setattr("app.api.deps.get_settings", lambda: unconfigured_settings)
 
@@ -782,6 +784,8 @@ def test_s3_storage_adapter_from_settings_raises_when_unconfigured(
         SECRET_KEY="production-secure-random-token-32-chars-long",
         DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
         REDIS_URL="rediss://default:token@host:6379",
+        S3_ACCESS_KEY_ID=None,
+        S3_SECRET_ACCESS_KEY=None,
     )
     monkeypatch.setattr("app.core.config.get_settings", lambda: unconfigured_settings)
 
