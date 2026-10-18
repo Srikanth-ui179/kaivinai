@@ -64,6 +64,22 @@ class LogoutRequest(BaseModel):
     refresh_token: str | None = Field(default=None, description="Optional refresh token to revoke")
 
 
+class GoogleAuthRequest(BaseModel):
+    """Payload for Google OAuth code exchange or ID token authentication."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str | None = Field(default=None, description="Google OAuth authorization code")
+    credential: str | None = Field(default=None, description="Google ID token credential")
+    redirect_uri: str | None = Field(default=None, description="Client redirect URI")
+
+
+class GoogleAuthUrlResponse(BaseModel):
+    """Authoritative Google OAuth authorization URL response."""
+
+    url: str
+
+
 class TokenResponse(BaseModel):
     """Token pair response returned upon successful authentication or refresh."""
 
@@ -217,3 +233,38 @@ async def get_me(
         is_active=current_user.is_active,
         created_at=current_user.created_at,
     )
+
+
+@router.get(
+    "/google/url",
+    response_model=GoogleAuthUrlResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get Google OAuth authorization URL",
+)
+async def get_google_auth_url(
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    redirect_uri: str | None = None,
+) -> GoogleAuthUrlResponse:
+    """Generate Google OAuth 2.0 authorization URL."""
+    url = auth_service.get_google_auth_url(redirect_uri=redirect_uri)
+    return GoogleAuthUrlResponse(url=url)
+
+
+@router.post(
+    "/google",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Authenticate with Google OAuth",
+)
+async def authenticate_google(
+    payload: GoogleAuthRequest,
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> TokenResponse:
+    """Verify Google OAuth authorization code or ID token and issue token pair."""
+    user = await auth_service.authenticate_google(
+        code=payload.code,
+        credential=payload.credential,
+        redirect_uri=payload.redirect_uri,
+    )
+    tokens = auth_service.create_token_pair(user)
+    return TokenResponse(**tokens)

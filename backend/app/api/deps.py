@@ -169,12 +169,14 @@ async def get_redis() -> AsyncGenerator[aioredis.Redis, None]:
 async def get_auth_service(
     user_repo: Annotated[UserRepository, Depends(get_user_repository)],
     redis_client: Annotated[aioredis.Redis, Depends(get_redis)],
+    craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
 ) -> AuthService:
     """Provide AuthService instance bound to current session and Redis with strict shared revocation."""
     return AuthService(
         user_repo=user_repo,
         redis_client=redis_client,
         allow_in_memory_fallback=False,
+        craft_repo=craft_repo,
     )
 
 

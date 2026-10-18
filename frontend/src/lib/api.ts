@@ -26,6 +26,8 @@ import {
   EvidenceStreamResponse,
   FidelityValidationRequest,
   FidelityValidationResponse,
+  GoogleAuthRequest,
+  GoogleAuthUrlResponse,
   GroundedAnswerResponse,
   GroundedGenerationRequest,
   HealthLiveResponse,
@@ -320,6 +322,26 @@ export class KaivinaiClient {
     getMe: (options?: RequestOptions): Promise<UserProfile> => {
       return this.request<UserProfile>("/v1/auth/me", {
         method: "GET",
+        ...options,
+      });
+    },
+    getGoogleUrl: (
+      redirectUri?: string,
+      options?: RequestOptions
+    ): Promise<GoogleAuthUrlResponse> => {
+      return this.request<GoogleAuthUrlResponse>("/v1/auth/google/url", {
+        method: "GET",
+        params: redirectUri ? { redirect_uri: redirectUri } : undefined,
+        ...options,
+      });
+    },
+    googleLogin: (
+      payload: GoogleAuthRequest,
+      options?: RequestOptions
+    ): Promise<TokenResponse> => {
+      return this.request<TokenResponse>("/v1/auth/google", {
+        method: "POST",
+        body: JSON.stringify(payload),
         ...options,
       });
     },

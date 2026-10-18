@@ -140,6 +140,38 @@ class SessionManager {
     this.notifyListeners();
   }
 
+  public async restoreSession(): Promise<SessionState> {
+    if (!this.isClient()) return this.getSession();
+    const token = this.getAccessToken();
+    if (!token) {
+      if (this.session.isAuthenticated) {
+        this.clearSession();
+      }
+      return this.getSession();
+    }
+    try {
+      const user = await apiClient.auth.getMe({ token });
+      this.session.user = user;
+      this.session.isAuthenticated = true;
+      this.persistToStorage();
+      this.notifyListeners();
+    } catch {
+      const refreshToken = this.session.refreshToken;
+      if (refreshToken) {
+        try {
+          const newTokens = await apiClient.auth.refresh({ refresh_token: refreshToken });
+          const user = await apiClient.auth.getMe({ token: newTokens.access_token });
+          this.setSession(newTokens, user);
+        } catch {
+          this.clearSession();
+        }
+      } else {
+        this.clearSession();
+      }
+    }
+    return this.getSession();
+  }
+
   public updateTokens(tokenData: TokenResponse): void {
     this.session = {
       ...this.session,

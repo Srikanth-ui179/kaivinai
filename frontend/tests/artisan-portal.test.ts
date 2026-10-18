@@ -1,13 +1,16 @@
 /**
- * Artisan Portal & Learner Separation Verification Tests.
+ * Google OAuth Authentication & Studio Access Verification Tests.
  *
  * Verifies:
  * 1. Public Learner Mode: Unauthenticated guest access remains default, open, and unrestricted for public exploration.
- * 2. Artisan Portal: Dedicated /artisan portal with registration and sign-in options, connected to backend APIs.
- * 3. Validation & Error Handling: Input validation, HTTP 401/403/409 handling, clear messages without credential leakage.
- * 4. Token & Session Management: Presentation token lifecycle, session persistence, automatic header injection, and logout.
- * 5. Studio Role Boundary: Upload and candidate review require authenticated artisan/curator role; learners are explicitly restricted.
- * 6. Hardcoded Credentials Removal: Neither studio nor artisan pages hardcode demo credentials like master_raja.
+ * 2. Google OAuth Integration: getGoogleUrl and googleLogin API methods.
+ * 3. Session Lifecycle & Token Injection: Presentation token lifecycle, session persistence, automatic header injection, and logout.
+ * 4. Studio Authorization:
+ *    - Unauthenticated users cannot upload recordings and see "Continue with Google" sign-in prompt.
+ *    - Any authenticated user can upload craft recordings without requiring artisan verification.
+ *    - Review queue preserves role boundary for curatorial governance.
+ * 5. Dedicated Artisan Portal (/artisan): Renders Google sign-in button and public browsing explainer.
+ * 6. Navigation: Contextual presentation of Artisan Portal vs Studio.
  */
 
 import test from "node:test";
@@ -20,12 +23,10 @@ import { KaivinaiClient, KaivinaiAPIError } from "../src/lib/api";
 import { sessionManager } from "../src/lib/auth";
 import { Navbar } from "../src/components/ui/Navbar";
 import StudioPage from "../src/app/studio/page";
-import ArtisanPortalPage, { ArtisanPortalPageProps } from "../src/app/artisan/page";
+import ArtisanPortalPage from "../src/app/artisan/page";
 import {
   TokenResponse,
   UserProfile,
-  RegisterRequest,
-  LoginRequest,
 } from "../src/lib/types";
 
 // Helper to create mock response
@@ -89,76 +90,55 @@ test("Learner Mode: public craft queries do not require authentication headers",
 });
 
 // =============================================================================
-// 2. Artisan Portal: Registration & Validation
+// 2. Google OAuth API Methods
 // =============================================================================
 
-test("Artisan Registration: registers account with backend without role and handles validation", async () => {
+test("Google OAuth: getGoogleUrl retrieves authorization endpoint with redirect_uri", async () => {
   const client = new KaivinaiClient("http://mock-api");
-  let requestBody: RegisterRequest | undefined;
+  let requestedUrl: string | undefined;
+
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    requestedUrl = input.toString();
+    return mockJsonResponse({
+      url: "https://accounts.google.com/o/oauth2/v2/auth?client_id=mock-client-id&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fauth%2Fcallback",
+    });
+  };
+
+  const res = await client.auth.getGoogleUrl("http://localhost:3000/auth/callback");
+  assert.match(requestedUrl || "", /\/v1\/auth\/google\/url/);
+  assert.match(res.url, /accounts\.google\.com/);
+});
+
+test("Google OAuth: googleLogin exchanges code for token pair", async () => {
+  const client = new KaivinaiClient("http://mock-api");
+  let capturedBody: string | undefined;
 
   globalThis.fetch = async (_input: RequestInfo | URL, init?: RequestInit) => {
-    requestBody = JSON.parse(init?.body as string);
-    return mockJsonResponse<UserProfile>({
-      id: "artisan-uuid-101",
-      email: "master@swamimalai.org",
-      username: "master_sthapati",
-      role: "LEARNER",
-      is_active: true,
-      created_at: new Date().toISOString(),
-    }, 201);
+    capturedBody = init?.body as string;
+    return mockJsonResponse<TokenResponse>({
+      access_token: "mock_google_jwt_access",
+      refresh_token: "mock_google_jwt_refresh",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      scopes: ["artisan"],
+    });
   };
 
-  const profile = await client.auth.register({
-    email: "master@swamimalai.org",
-    username: "master_sthapati",
-    password: "SecureCraftPassword2026!",
+  const res = await client.auth.googleLogin({
+    code: "4/0AeanS0_mock_google_code",
+    redirect_uri: "http://localhost:3000/auth/callback",
   });
 
-  assert.equal(requestBody?.username, "master_sthapati");
-  assert.equal(requestBody?.email, "master@swamimalai.org");
-  assert.equal(requestBody?.role, undefined);
-  assert.equal(profile.id, "artisan-uuid-101");
-  assert.equal(profile.role, "LEARNER");
-});
-
-test("Artisan Registration: handles duplicate email/username 409 conflict gracefully", async () => {
-  const client = new KaivinaiClient("http://mock-api");
-
-  globalThis.fetch = async () => {
-    return mockJsonResponse(
-      {
-        error: {
-          code: "USER_ALREADY_EXISTS",
-          message: "A user with this username or email already exists.",
-        },
-      },
-      409
-    );
-  };
-
-  await assert.rejects(
-    async () => {
-      await client.auth.register({
-        email: "existing@workshop.org",
-        username: "existing_master",
-        password: "Password123!",
-      });
-    },
-    (err: unknown) => {
-      assert(err instanceof KaivinaiAPIError);
-      assert.equal(err.status, 409);
-      assert.equal(err.code, "USER_ALREADY_EXISTS");
-      assert.match(err.message, /already exists/);
-      return true;
-    }
-  );
+  assert.equal(res.access_token, "mock_google_jwt_access");
+  assert.match(capturedBody || "", /4\/0AeanS0_mock_google_code/);
 });
 
 // =============================================================================
-// 3. Artisan Sign In, Session Lifecycle & Token Injection
+// 3. Session Lifecycle & Token Injection
 // =============================================================================
 
-test("Artisan Authentication: login, profile resolution, and token injection in protected calls", async () => {
+test("Session Lifecycle: establishing Google session and token injection in protected calls", async () => {
   const client = new KaivinaiClient("http://mock-api");
   client.setTokenProvider(() => sessionManager.getAccessToken());
   sessionManager.clearSession();
@@ -174,44 +154,19 @@ test("Artisan Authentication: login, profile resolution, and token injection in 
 
   const mockUser: UserProfile = {
     id: "user-artisan-99",
-    email: "raja@kalamkari.org",
-    username: "raja_kalamkari",
+    email: "contributor@gmail.com",
+    username: "contributor_user",
     role: "ARTISAN",
     is_active: true,
     created_at: new Date().toISOString(),
   };
 
-  // 1. Mock login
-  globalThis.fetch = async (input: RequestInfo | URL) => {
-    const urlStr = input.toString();
-    if (urlStr.includes("/v1/auth/login")) {
-      return mockJsonResponse(mockTokens);
-    }
-    if (urlStr.includes("/v1/auth/me")) {
-      return mockJsonResponse(mockUser);
-    }
-    return mockJsonResponse({});
-  };
-
-  const tokenRes = await client.auth.login({
-    username_or_email: "raja_kalamkari",
-    password: "CorrectArtisanPassword!",
-  });
-
-  assert.equal(tokenRes.access_token, "mock_jwt_access_token_xyz");
-
-  const profile = await client.auth.getMe({ token: tokenRes.access_token });
-  assert.equal(profile.username, "raja_kalamkari");
-  assert.equal(profile.role, "ARTISAN");
-
-  // 2. Establish session in sessionManager
-  sessionManager.setSession(tokenRes, profile);
+  // 1. Establish session in sessionManager
+  sessionManager.setSession(mockTokens, mockUser);
   assert.equal(sessionManager.isAuthenticated(), true);
-  assert.equal(sessionManager.isArtisan(), true);
-  assert.equal(sessionManager.isLearner(), false);
   assert.equal(sessionManager.getAccessToken(), "mock_jwt_access_token_xyz");
 
-  // 3. Verify that protected API request automatically attaches Authorization header
+  // 2. Verify that protected API request automatically attaches Authorization header
   let capturedAuthHeader: string | undefined;
   globalThis.fetch = async (_input: RequestInfo | URL, init?: RequestInit) => {
     const headers = init?.headers as Record<string, string>;
@@ -227,48 +182,17 @@ test("Artisan Authentication: login, profile resolution, and token injection in 
   await client.review.listCandidates();
   assert.equal(capturedAuthHeader, "Bearer mock_jwt_access_token_xyz");
 
-  // 4. Logout clears session and removes token
+  // 3. Logout clears session and removes token
   sessionManager.clearSession();
   assert.equal(sessionManager.isAuthenticated(), false);
   assert.equal(sessionManager.getAccessToken(), null);
 });
 
-test("Artisan Authentication: invalid credentials reject with clear error", async () => {
-  const client = new KaivinaiClient("http://mock-api");
-
-  globalThis.fetch = async () => {
-    return mockJsonResponse(
-      {
-        error: {
-          code: "INVALID_CREDENTIALS",
-          message: "Invalid username or password.",
-        },
-      },
-      401
-    );
-  };
-
-  await assert.rejects(
-    async () => {
-      await client.auth.login({
-        username_or_email: "wrong_user",
-        password: "wrong_password",
-      });
-    },
-    (err: unknown) => {
-      assert(err instanceof KaivinaiAPIError);
-      assert.equal(err.status, 401);
-      assert.equal(err.code, "INVALID_CREDENTIALS");
-      return true;
-    }
-  );
-});
-
 // =============================================================================
-// 4. Studio Role Boundary: Learner vs Artisan Access Control
+// 4. Studio Authorization: Any Authenticated User Can Upload
 // =============================================================================
 
-test("Studio Authorization: unauthenticated user sees authentication required prompt and no uploader", () => {
+test("Studio Authorization: unauthenticated user sees authentication required prompt and no file input", () => {
   sessionManager.clearSession();
 
   const markup = renderToStaticMarkup(React.createElement(StudioPage));
@@ -277,59 +201,26 @@ test("Studio Authorization: unauthenticated user sees authentication required pr
   assert.match(markup, /Guest Mode/);
   assert.match(markup, /Authentication Required/);
   assert.match(markup, /Sign In to Upload Recordings/);
-  assert.match(markup, /Artisan Portal/);
+  assert.match(markup, /Continue with Google/);
 
   // Must NOT render file upload input to unauthenticated user
   assert.doesNotMatch(markup, /type="file"/);
 });
 
-test("Studio Authorization: authenticated Learner sees role boundary notice", () => {
+test("Studio Authorization: any authenticated user immediately receives upload console without manual verification", () => {
   sessionManager.setSession(
     {
-      access_token: "learner_jwt_token",
-      refresh_token: "learner_refresh_token",
-      token_type: "bearer",
-      expires_in: 3600,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-      scopes: ["learner"],
-    },
-    {
-      id: "learner-user-123",
-      email: "learner@student.edu",
-      username: "craft_learner_anand",
-      role: "LEARNER",
-      is_active: true,
-      created_at: new Date().toISOString(),
-    }
-  );
-
-  const markup = renderToStaticMarkup(React.createElement(StudioPage));
-
-  // Should explicitly identify the user and explain role boundary
-  assert.match(markup, /craft_learner_anand/);
-  assert.match(markup, /Role Boundary: Artisan Access Required/);
-  assert.match(markup, /Workshop Uploads Reserved for Artisans/);
-  assert.match(markup, /strictly restricted to verified Master Artisans/);
-  assert.match(markup, /Browse Crafts in Learner Mode/);
-
-  // Must NOT render file upload input to learner
-  assert.doesNotMatch(markup, /type="file"/);
-});
-
-test("Studio Authorization: authenticated Artisan receives active workspace console", () => {
-  sessionManager.setSession(
-    {
-      access_token: "artisan_jwt_token",
-      refresh_token: "artisan_refresh_token",
+      access_token: "contributor_jwt_token",
+      refresh_token: "contributor_refresh_token",
       token_type: "bearer",
       expires_in: 3600,
       expires_at: Math.floor(Date.now() / 1000) + 3600,
       scopes: ["artisan", "ingest"],
     },
     {
-      id: "artisan-user-456",
-      email: "master@thanjavur.in",
-      username: "thanjavur_master_selvam",
+      id: "contributor-user-456",
+      email: "contributor@kaivinai.org",
+      username: "heritage_contributor",
       role: "ARTISAN",
       is_active: true,
       created_at: new Date().toISOString(),
@@ -338,12 +229,12 @@ test("Studio Authorization: authenticated Artisan receives active workspace cons
 
   const markup = renderToStaticMarkup(React.createElement(StudioPage));
 
-  // Should display active artisan identity and upload interface
-  assert.match(markup, /thanjavur_master_selvam/);
-  assert.match(markup, /Master Artisan/);
+  // Should display active contributor identity and upload interface
+  assert.match(markup, /heritage_contributor/);
   assert.match(markup, /Active Contributor/);
   assert.match(markup, /Workshop Demonstration Intake Vault/);
   assert.match(markup, /Master Workshop Recording/);
+  assert.match(markup, /type="file"/);
 
   // Reset session
   sessionManager.clearSession();
@@ -353,32 +244,18 @@ test("Studio Authorization: authenticated Artisan receives active workspace cons
 // 5. Dedicated Artisan Portal (/artisan) Page Structure & Elements
 // =============================================================================
 
-test("Artisan Portal: renders sign-in and registration tabs with proper controls", () => {
+test("Artisan Portal: renders Google sign-in button and public archive exploration", () => {
   sessionManager.clearSession();
-  const signinMarkup = renderToStaticMarkup(React.createElement<ArtisanPortalPageProps>(ArtisanPortalPage, { searchParams: { tab: "signin" } }));
+  const markup = renderToStaticMarkup(React.createElement(ArtisanPortalPage));
 
   // Verify header and branding
-  assert.match(signinMarkup, /Master Artisan &amp; Workshop Gateway|Master Artisan & Workshop Gateway/);
-  assert.match(signinMarkup, /Sign In to Workshop/);
-  assert.match(signinMarkup, /Register Account/);
+  assert.match(markup, /Sign In to Contribute &amp; Govern|Sign In to Contribute & Govern/);
+  assert.match(markup, /Authenticate with Google/);
+  assert.match(markup, /Continue with Google/);
 
-  // Verify form controls for sign in
-  assert.match(signinMarkup, /artisan-login-username/);
-  assert.match(signinMarkup, /artisan-login-password/);
-
-  // Verify educational and governance principles are presented
-  assert.match(signinMarkup, /Artisan Authority &amp; Consent Deeds|Artisan Authority & Consent Deeds/);
-  assert.match(signinMarkup, /Looking to Learn or Explore\?/);
-
-  // Render register tab
-  const registerMarkup = renderToStaticMarkup(React.createElement<ArtisanPortalPageProps>(ArtisanPortalPage, { searchParams: { tab: "register" } }));
-
-  // Verify onboarding notice is rendered and role dropdown is removed
-  assert.match(registerMarkup, /Artisan Onboarding Notice/);
-  assert.match(registerMarkup, /Separate Verification Required for Studio Access/);
-  assert.doesNotMatch(registerMarkup, /id="artisan-reg-role"/);
-  assert.match(registerMarkup, /artisan-reg-username/);
-  assert.match(registerMarkup, /artisan-reg-email/);
+  // Verify public access explanation is clearly highlighted
+  assert.match(markup, /Looking to Explore Without Logging In\?/);
+  assert.match(markup, /Browse Craft Traditions/);
 });
 
 // =============================================================================
@@ -395,11 +272,11 @@ test("Navbar: renders Learner Space badge and Artisan Portal link for guests", (
   assert.match(markup, /Artisan Portal/);
 });
 
-test("Navbar: renders Artisan identity and Studio link for authenticated artisans", () => {
+test("Navbar: renders Contributor identity and Studio link for authenticated users", () => {
   sessionManager.setSession(
     {
-      access_token: "artisan_token",
-      refresh_token: "artisan_refresh",
+      access_token: "auth_token",
+      refresh_token: "auth_refresh",
       token_type: "bearer",
       expires_in: 3600,
       expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -407,8 +284,8 @@ test("Navbar: renders Artisan identity and Studio link for authenticated artisan
     },
     {
       id: "artisan-id",
-      email: "master@artisan.org",
-      username: "master_craftsman",
+      email: "contributor@google.com",
+      username: "google_contributor",
       role: "ARTISAN",
       is_active: true,
       created_at: new Date().toISOString(),
@@ -417,8 +294,7 @@ test("Navbar: renders Artisan identity and Studio link for authenticated artisan
 
   const markup = renderToStaticMarkup(React.createElement(Navbar));
 
-  assert.match(markup, /master_craftsman/);
-  assert.match(markup, /Artisan/);
+  assert.match(markup, /google_contributor/);
   assert.match(markup, /href="\/studio"/);
   assert.match(markup, /Artisan Studio/);
 
