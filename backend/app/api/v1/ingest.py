@@ -281,29 +281,12 @@ async def direct_media_upload(
     ] = None,
 ) -> MediaAssetResponse:
     """Upload media binary directly into staging and promote to immutable master vault."""
-    # Resolve the caller's bound artisan profile (preventing IDOR or trusting user-supplied IDs)
-    artisan_profile = await craft_repo.get_artisan_by_user_id(security_context.user_id)
-    if artisan_profile is None:
-        if artisan_id is not None:
-            existing_artisan = await craft_repo.get_artisan(artisan_id)
-            if existing_artisan and (
-                existing_artisan.user_id is None
-                or existing_artisan.user_id == security_context.user_id
-            ):
-                target_artisan_id = existing_artisan.id
-            else:
-                user_name = (
-                    security_context.email.split("@")[0].replace(".", " ").title()
-                    if security_context.email
-                    else "Contributor"
-                )
-                artisan_profile = await craft_repo.create_artisan(
-                    tradition_id=tradition_id,
-                    full_name=user_name,
-                    user_id=security_context.user_id,
-                    biography="Authenticated Kaivinai community contributor",
-                )
-                target_artisan_id = artisan_profile.id
+    # If artisan_id is omitted by caller, auto-resolve or provision caller's profile
+    target_artisan_id = artisan_id
+    if target_artisan_id is None:
+        artisan_profile = await craft_repo.get_artisan_by_user_id(security_context.user_id)
+        if artisan_profile is not None:
+            target_artisan_id = artisan_profile.id
         else:
             user_name = (
                 security_context.email.split("@")[0].replace(".", " ").title()
@@ -317,11 +300,9 @@ async def direct_media_upload(
                 biography="Authenticated Kaivinai community contributor",
             )
             target_artisan_id = artisan_profile.id
-    else:
-        target_artisan_id = artisan_profile.id
 
-    # Consent deed resolution
-    if consent_deed_id is None:
+    # Consent deed resolution: auto-provision digital deed if none specified and none active
+    if consent_deed_id is None and artisan_id is None:
         active_deeds = await consent_repo.list_active_deeds_for_artisan(target_artisan_id)
         if active_deeds:
             consent_deed_id = active_deeds[0].id
