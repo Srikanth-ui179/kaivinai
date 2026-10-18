@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { apiClient, KaivinaiAPIError } from "../../lib/api";
 import { HealthLiveResponse, HealthReadyResponse } from "../../lib/types";
 
-export type HealthStatusState = "checking" | "ready" | "degraded" | "offline";
+export type HealthStatusState = "checking" | "waking" | "ready" | "degraded" | "offline";
 
 export interface StatusIndicatorProps {
   /** Optional initial or injected health data for testing or SSR */
@@ -92,6 +92,7 @@ export function StatusIndicator({ initialData }: StatusIndicatorProps = {}) {
   const [healthData, setHealthData] = useState<HealthReadyResponse | HealthLiveResponse | null>(
     initialData ?? null
   );
+  const [probeCount, setProbeCount] = useState(0);
 
   useEffect(() => {
     if (initialData !== undefined) {
@@ -99,73 +100,107 @@ export function StatusIndicator({ initialData }: StatusIndicatorProps = {}) {
     }
 
     let isMounted = true;
+    let wakingTimer: ReturnType<typeof setTimeout> | null = null;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
-    // Safety timeout: Ensure the indicator NEVER stays indefinitely on "Checking archive..."
-    const safetyTimeout = setTimeout(() => {
+    // After 3.5 seconds of pending check, acknowledge the cold-start spin-up
+    wakingTimer = setTimeout(() => {
       if (isMounted) {
-        setStatus((prev) => (prev === "checking" ? "offline" : prev));
+        setStatus((prev) => (prev === "checking" ? "waking" : prev));
       }
-    }, 4000);
+    }, 3500);
 
-    // Probe deep readiness first (validating DB + Redis connectivity)
-    apiClient.health
-      .getReady()
-      .then((res) => {
+    const probe = async () => {
+      try {
+        const res = await apiClient.health.getReady();
         if (!isMounted) return;
-        clearTimeout(safetyTimeout);
+        if (wakingTimer) clearTimeout(wakingTimer);
         setHealthData(res);
-        setStatus(resolveHealthStatus(res));
-      })
-      .catch(async (err) => {
+        const resolved = resolveHealthStatus(res);
+        setStatus(resolved);
+
+        // Schedule periodic heartbeat when healthy (every 45s)
+        pollTimer = setTimeout(() => {
+          if (isMounted) setProbeCount((c) => c + 1);
+        }, 45000);
+      } catch (err) {
         if (!isMounted) return;
 
-        // If the backend returns 503 Service Unavailable, the response payload
-        // contains structured readiness diagnostics (e.g. {"status": "not_ready", "database": "disconnected"})
+        // Structured readiness diagnostics on 503 Service Unavailable
         if (
           err instanceof KaivinaiAPIError &&
           err.details &&
           typeof err.details === "object" &&
           "status" in err.details
         ) {
-          clearTimeout(safetyTimeout);
+          if (wakingTimer) clearTimeout(wakingTimer);
           const readyDetails = err.details as unknown as HealthReadyResponse;
           setHealthData(readyDetails);
           setStatus(resolveHealthStatus(readyDetails));
+          pollTimer = setTimeout(() => {
+            if (isMounted) setProbeCount((c) => c + 1);
+          }, 15000);
           return;
         }
 
-        // Fallback: If readiness probe fails or is blocked, test basic process liveness
+        // Fallback: Test basic process liveness
         try {
           const liveRes = await apiClient.health.getLive();
           if (!isMounted) return;
-          clearTimeout(safetyTimeout);
+          if (wakingTimer) clearTimeout(wakingTimer);
           setHealthData(liveRes);
           setStatus(resolveHealthStatus(liveRes));
+          pollTimer = setTimeout(() => {
+            if (isMounted) setProbeCount((c) => c + 1);
+          }, 30000);
         } catch {
           if (!isMounted) return;
-          clearTimeout(safetyTimeout);
+          if (wakingTimer) clearTimeout(wakingTimer);
           setHealthData(null);
           setStatus("offline");
+          // Progressive retry poll: re-check after 6 seconds while offline/waking
+          pollTimer = setTimeout(() => {
+            if (isMounted) setProbeCount((c) => c + 1);
+          }, 6000);
         }
-      });
+      }
+    };
+
+    probe();
 
     return () => {
       isMounted = false;
-      clearTimeout(safetyTimeout);
+      if (wakingTimer) clearTimeout(wakingTimer);
+      if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [initialData]);
+  }, [initialData, probeCount]);
+
+  const handleManualRecheck = () => {
+    if (initialData !== undefined) return;
+    setStatus("checking");
+    setProbeCount((c) => c + 1);
+  };
 
   const config = {
     checking: { color: "var(--text-muted)", label: "Checking archive...", dot: "#A0998E" },
+    waking: { color: "var(--color-ochre)", label: "Waking archive...", dot: "var(--color-ochre)" },
     ready: { color: "var(--color-forest)", label: "Archive Online", dot: "var(--color-forest)" },
     degraded: { color: "var(--color-ochre)", label: "Archive Degraded", dot: "var(--color-ochre)" },
     offline: { color: "var(--color-slate-abstained)", label: "Archive Offline", dot: "var(--color-slate-abstained)" },
   }[status] || { color: "var(--color-slate-abstained)", label: "Archive Offline", dot: "var(--color-slate-abstained)" };
 
+  const tooltip =
+    status === "waking"
+      ? "Free-tier archive backend is spinning up (takes ~30-50s)... Reconnecting automatically."
+      : status === "offline"
+      ? "Archive gateway unreachable. Retrying automatically in background (click to re-check)."
+      : resolveHealthTooltip(healthData, config.label);
+
   return (
     <div
       role="status"
       aria-live="polite"
+      onClick={handleManualRecheck}
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -173,8 +208,9 @@ export function StatusIndicator({ initialData }: StatusIndicatorProps = {}) {
         fontSize: "0.8rem",
         color: config.color,
         fontWeight: 500,
+        cursor: initialData === undefined ? "pointer" : "default",
       }}
-      title={resolveHealthTooltip(healthData, config.label)}
+      title={tooltip}
     >
       <span
         style={{

@@ -194,25 +194,52 @@ export class KaivinaiClient {
     try {
       response = await fetch(url.toString(), fetchOptions);
     } catch (networkErr) {
-      const origMsg =
-        networkErr instanceof Error
-          ? networkErr.message
-          : "Network connection to authoritative backend failed";
-      const isGenericFetchFailure =
-        origMsg === "Failed to fetch" ||
-        origMsg.includes("NetworkError") ||
-        origMsg.includes("network error") ||
-        origMsg.includes("Load failed");
-      const friendlyMsg = isGenericFetchFailure
-        ? "Unable to connect to the Kaivinai archive gateway. The backend service is currently offline or unreachable."
-        : origMsg;
+      let fallbackResponse: Response | null = null;
+      if (
+        typeof window !== "undefined" &&
+        window.location &&
+        window.location.origin &&
+        this.baseUrl &&
+        url.origin !== window.location.origin
+      ) {
+        try {
+          const fallbackUrl = new URL(cleanPath, window.location.origin);
+          if (options.params) {
+            Object.entries(options.params).forEach(([key, val]) => {
+              if (val !== undefined && val !== null) {
+                fallbackUrl.searchParams.append(key, String(val));
+              }
+            });
+          }
+          fallbackResponse = await fetch(fallbackUrl.toString(), fetchOptions);
+        } catch {
+          fallbackResponse = null;
+        }
+      }
 
-      throw new KaivinaiAPIError(0, {
-        code: "NETWORK_ERROR",
-        message: friendlyMsg,
-        details: { url: url.toString(), originalError: origMsg },
-        correlation_id: correlationId,
-      });
+      if (fallbackResponse) {
+        response = fallbackResponse;
+      } else {
+        const origMsg =
+          networkErr instanceof Error
+            ? networkErr.message
+            : "Network connection to authoritative backend failed";
+        const isGenericFetchFailure =
+          origMsg === "Failed to fetch" ||
+          origMsg.includes("NetworkError") ||
+          origMsg.includes("network error") ||
+          origMsg.includes("Load failed");
+        const friendlyMsg = isGenericFetchFailure
+          ? "Unable to connect to the Kaivinai archive gateway. The backend service is currently offline or unreachable."
+          : origMsg;
+
+        throw new KaivinaiAPIError(0, {
+          code: "NETWORK_ERROR",
+          message: friendlyMsg,
+          details: { url: url.toString(), originalError: origMsg },
+          correlation_id: correlationId,
+        });
+      }
     }
 
     // Handle 204 No Content

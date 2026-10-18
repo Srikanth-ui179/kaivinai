@@ -963,7 +963,34 @@ test("UI Component: StatusIndicator renders offline state when health request fa
     React.createElement(StatusIndicator as React.ComponentType<StatusIndicatorProps>, { initialData: null })
   );
   assert.ok(htmlOffline.includes("Archive Offline"));
+  assert.ok(htmlOffline.includes("Archive gateway unreachable"));
   assert.ok(!htmlOffline.includes("undefined"));
+});
+
+test("UI Status: resolveHealthStatus resolves ready, degraded, and offline accurately", () => {
+  assert.equal(resolveHealthStatus(null), "offline");
+  assert.equal(resolveHealthStatus({ status: "ready", database: "connected", redis: "connected" } as any), "ready");
+  assert.equal(resolveHealthStatus({ status: "alive" } as any), "ready");
+  assert.equal(resolveHealthStatus({ status: "ready", database: "disconnected" } as any), "degraded");
+  assert.equal(resolveHealthStatus({ status: "ready", redis: "down" } as any), "degraded");
+  assert.equal(resolveHealthStatus({ status: "degraded" } as any), "degraded");
+});
+
+test("UI Status: resolveHealthTooltip outputs descriptive context for operators", () => {
+  const readyTip = resolveHealthTooltip(
+    { status: "ready", service: "Kaivinai Archive", database: "connected", redis: "connected" } as any,
+    "Archive Online"
+  );
+  assert.equal(readyTip, "Service: Kaivinai Archive (DB: OK, Redis: OK)");
+
+  const degradedTip = resolveHealthTooltip(
+    { status: "degraded", database: "disconnected", redis: "connected" } as any,
+    "Archive Degraded"
+  );
+  assert.equal(degradedTip, "Service: Kaivinai Archive (DB: DOWN, Redis: OK)");
+
+  const fallbackTip = resolveHealthTooltip(null, "Waking archive...");
+  assert.equal(fallbackTip, "Waking archive...");
 });
 
 test("UI Utility: formatComponentHealth formats status values safely", () => {

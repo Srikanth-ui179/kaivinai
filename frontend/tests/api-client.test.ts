@@ -399,3 +399,41 @@ test("KaivinaiClient does not expose uncontracted routes", () => {
   assert.equal((client.qa as Record<string, unknown>)["answer"], undefined);
 });
 
+test("KaivinaiClient falls back to same-origin proxy if direct fetch fails in browser", async () => {
+  const originalWindow = (globalThis as any).window;
+  const originalFetch = globalThis.fetch;
+
+  try {
+    (globalThis as any).window = {
+      location: {
+        origin: "https://kaivinai.vercel.app",
+        protocol: "https:",
+      },
+    };
+
+    const client = new KaivinaiClient("https://kaivinai-api.onrender.com");
+    let fetchCount = 0;
+    globalThis.fetch = async (input: RequestInfo | URL) => {
+      fetchCount++;
+      const urlStr = String(input);
+      if (urlStr.includes("onrender.com")) {
+        throw new Error("Failed to fetch");
+      }
+      if (urlStr.startsWith("https://kaivinai.vercel.app/health/ready")) {
+        return new Response(JSON.stringify({ status: "ready" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error(`Unexpected url: ${urlStr}`);
+    };
+
+    const res = await client.health.getReady();
+    assert.equal(fetchCount, 2);
+    assert.equal(res.status, "ready");
+  } finally {
+    (globalThis as any).window = originalWindow;
+    globalThis.fetch = originalFetch;
+  }
+});
+
