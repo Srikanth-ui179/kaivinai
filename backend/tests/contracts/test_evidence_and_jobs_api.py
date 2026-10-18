@@ -309,6 +309,8 @@ class TestEvidenceAndJobsAPIContracts:
             SECRET_KEY="production-secure-random-token-32-chars-long",
             DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
             REDIS_URL="rediss://default:token@host:6379",
+            S3_ACCESS_KEY_ID=None,
+            S3_SECRET_ACCESS_KEY=None,
         )
         monkeypatch.setattr("app.api.deps.get_settings", lambda: unconfigured_settings)
 
@@ -358,6 +360,8 @@ class TestEvidenceAndJobsAPIContracts:
             SECRET_KEY="production-secure-random-token-32-chars-long",
             DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
             REDIS_URL="rediss://default:token@host:6379",
+            S3_ACCESS_KEY_ID=None,
+            S3_SECRET_ACCESS_KEY=None,
         )
         monkeypatch.setattr("app.api.deps.get_settings", lambda: unconfigured_settings)
 

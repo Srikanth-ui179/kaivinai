@@ -135,7 +135,7 @@ def test_get_settings_caching() -> None:
 def test_cors_origins_parsing_comma_separated() -> None:
     """Verify that CORS_ORIGINS parses comma-separated strings with whitespace."""
     settings = Settings(
-        CORS_ORIGINS="https://kaivinai.vercel.app, http://localhost:3000, https://custom.domain.com ",
+        CORS_ORIGINS="https://kaivinai.vercel.app, http://localhost:3000, https://custom.domain.com ",  # type: ignore[arg-type]
     )
     assert settings.CORS_ORIGINS == [
         "https://kaivinai.vercel.app",
@@ -147,7 +147,7 @@ def test_cors_origins_parsing_comma_separated() -> None:
 def test_cors_origins_parsing_json_array() -> None:
     """Verify that CORS_ORIGINS parses JSON array strings."""
     settings = Settings(
-        CORS_ORIGINS='["https://kaivinai.vercel.app", "http://localhost:3000"]',
+        CORS_ORIGINS='["https://kaivinai.vercel.app", "http://localhost:3000"]',  # type: ignore[arg-type]
     )
     assert settings.CORS_ORIGINS == [
         "https://kaivinai.vercel.app",
@@ -161,7 +161,7 @@ def test_managed_stack_production_configuration_validates() -> None:
         ENVIRONMENT="production",
         DEBUG=False,
         SECRET_KEY="production-secure-random-token-32-chars-long",
-        CORS_ORIGINS="https://kaivinai.vercel.app",
+        CORS_ORIGINS=["https://kaivinai.vercel.app"],
         # Supabase asyncpg direct/pooler URL
         DATABASE_URL="postgresql+asyncpg://postgres.projectref:strong_supabase_pass@aws-0-ap-south-1.pooler.supabase.com:5432/postgres",
         # Upstash rediss:// TLS URL
@@ -190,6 +190,8 @@ def test_production_unconfigured_storage_validates() -> None:
         SECRET_KEY="production-secure-random-token-32-chars-long",
         DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
         REDIS_URL="rediss://default:upstash_token@redis.upstash.io:6379",
+        S3_ACCESS_KEY_ID=None,
+        S3_SECRET_ACCESS_KEY=None,
     )
     assert settings.ENVIRONMENT == "production"
     assert settings.S3_ACCESS_KEY_ID is None

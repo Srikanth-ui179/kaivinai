@@ -28,12 +28,18 @@ export function Navbar() {
     setMobileMenuOpen(false);
   }, [pathname]);
 
+  const isArtisanUser =
+    session.isAuthenticated &&
+    (session.user?.role === "ARTISAN" || session.user?.role === "CURATOR" || session.user?.role === "ADMIN");
+
   const navLinks = [
     { label: "Overview", href: "/" },
     { label: "Explore Crafts", href: "/explore" },
     { label: "Demonstrations", href: "/player" },
     { label: "Ask a Question", href: "/qa" },
-    { label: "Artisan Studio", href: "/studio", isSpecial: true },
+    isArtisanUser
+      ? { label: "Artisan Studio", href: "/studio", isSpecial: true }
+      : { label: "Artisan Portal", href: "/artisan", isSpecial: true },
   ];
 
   return (
@@ -187,8 +193,8 @@ export function Navbar() {
 
           {session.isAuthenticated && session.user ? (
             <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-              <Badge variant="terracotta" size="sm">
-                {session.user.role === "ARTISAN" ? "Artisan" : session.user.role}
+              <Badge variant={isArtisanUser ? "terracotta" : "default"} size="sm">
+                {session.user.role === "ARTISAN" ? "Artisan" : session.user.role === "CURATOR" ? "Curator" : "Learner"}
               </Badge>
               <span
                 style={{
@@ -215,10 +221,15 @@ export function Navbar() {
               </Button>
             </div>
           ) : (
-            <div className="desktop-status">
+            <div className="desktop-status" style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
               <Badge variant="default" size="sm">
                 Learner Space
               </Badge>
+              <Link href="/artisan" style={{ textDecoration: "none" }}>
+                <Button variant="outline" size="sm" style={{ padding: "0.3rem 0.65rem", fontSize: "0.8rem" }}>
+                  Artisan Portal
+                </Button>
+              </Link>
             </div>
           )}
 
@@ -308,9 +319,16 @@ export function Navbar() {
           <div style={{ paddingTop: "0.5rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <StatusIndicator />
             {!session.isAuthenticated && (
-              <Badge variant="default" size="sm">
-                Learner Space
-              </Badge>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                <Badge variant="default" size="sm">
+                  Learner Space
+                </Badge>
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                  <Button variant="outline" size="sm" style={{ padding: "0.25rem 0.5rem", fontSize: "0.75rem" }}>
+                    Artisan Portal
+                  </Button>
+                </Link>
+              </div>
             )}
           </div>
         </div>

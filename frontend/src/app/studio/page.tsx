@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { sessionManager, SessionState } from "../../lib/auth";
 import { apiClient, KaivinaiAPIError } from "../../lib/api";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "../../components/ui";
@@ -12,8 +13,8 @@ export default function StudioPage() {
   const [activeTab, setActiveTab] = useState<"upload" | "review" | "consent">("upload");
 
   // Authentication form state for unauthenticated users
-  const [username, setUsername] = useState("master_raja");
-  const [password, setPassword] = useState("artisan_secret_123");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
@@ -26,13 +27,25 @@ export default function StudioPage() {
     };
   }, []);
 
+  const isAuthorizedArtisan =
+    session.isAuthenticated &&
+    (session.user?.role === "ARTISAN" || session.user?.role === "CURATOR" || session.user?.role === "ADMIN");
+
+  const isLearner = session.isAuthenticated && session.user?.role === "LEARNER";
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedUsername = username.trim();
+    if (!trimmedUsername || !password) {
+      setAuthError("Please provide both your registered username and password.");
+      return;
+    }
+
     setIsLoggingIn(true);
     setAuthError(null);
     try {
       const tokenRes = await apiClient.auth.login({
-        username_or_email: username,
+        username_or_email: trimmedUsername,
         password,
       });
 
@@ -42,6 +55,8 @@ export default function StudioPage() {
       });
 
       sessionManager.setSession(tokenRes, userProfile);
+      setUsername("");
+      setPassword("");
     } catch (err) {
       if (err instanceof KaivinaiAPIError) {
         if (err.status === 401 || err.status === 403) {
@@ -95,8 +110,8 @@ export default function StudioPage() {
                 width: "52px",
                 height: "52px",
                 borderRadius: "var(--radius-sm)",
-                backgroundColor: session.isAuthenticated && session.user?.role === "ARTISAN" ? "var(--color-forest-light)" : "var(--bg-canvas)",
-                color: session.isAuthenticated && session.user?.role === "ARTISAN" ? "var(--color-forest)" : "var(--text-muted)",
+                backgroundColor: isAuthorizedArtisan ? "var(--color-forest-light)" : "var(--bg-canvas)",
+                color: isAuthorizedArtisan ? "var(--color-forest)" : "var(--text-muted)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -104,7 +119,7 @@ export default function StudioPage() {
                 border: "1px solid var(--border-subtle)",
               }}
             >
-              {session.isAuthenticated ? "🧑‍🎨" : "👤"}
+              {session.isAuthenticated ? (isAuthorizedArtisan ? "🧑‍🎨" : "👤") : "🔒"}
             </div>
 
             <div>
@@ -112,26 +127,33 @@ export default function StudioPage() {
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
                     <strong style={{ fontSize: "1.15rem", color: "var(--text-primary)" }}>{session.user.username}</strong>
-                    <Badge variant={session.user.role === "ARTISAN" ? "forest" : "terracotta"} size="sm">
-                      {session.user.role === "ARTISAN" ? "Master Artisan" : session.user.role}
+                    <Badge variant={isAuthorizedArtisan ? "forest" : "terracotta"} size="sm">
+                      {session.user.role === "ARTISAN" ? "Master Artisan" : session.user.role === "CURATOR" ? "Heritage Curator" : session.user.role}
                     </Badge>
                   </div>
                   <span style={{ fontSize: "0.825rem", color: "var(--text-muted)", marginTop: "0.2rem", display: "block" }}>
-                    Account ID: <code>{session.user.id}</code> • Status: Active Contributor
+                    Account ID: <code>{session.user.id}</code> • Status: {isAuthorizedArtisan ? "Active Contributor" : "Learner (Restricted from Uploads)"}
                   </span>
                 </div>
               ) : (
                 <div>
-                  <strong style={{ fontSize: "1.1rem", color: "var(--text-primary)" }}>Guest Mode (Sign-in Required for Uploads)</strong>
+                  <strong style={{ fontSize: "1.1rem", color: "var(--text-primary)" }}>Guest Mode (Artisan Authentication Required)</strong>
                   <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", margin: "0.2rem 0 0 0" }}>
-                    Sign in with your artisan credentials to upload recordings or review craft records.
+                    Sign in with your registered artisan credentials below or visit the Artisan Portal to register.
                   </p>
                 </div>
               )}
             </div>
           </div>
 
-          <div>
+          <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+            {!session.isAuthenticated && (
+              <Link href="/artisan" style={{ textDecoration: "none" }}>
+                <Button variant="secondary" size="sm">
+                  Artisan Portal →
+                </Button>
+              </Link>
+            )}
             {session.isAuthenticated && (
               <Button variant="outline" size="sm" onClick={() => sessionManager.clearSession()}>
                 Sign Out
@@ -145,12 +167,19 @@ export default function StudioPage() {
       {!session.isAuthenticated && (
         <Card style={{ marginBottom: "2.5rem", border: "1px solid var(--border-strong)", backgroundColor: "var(--bg-surface)" }}>
           <CardHeader>
-            <CardTitle style={{ fontSize: "1.25rem", fontFamily: "var(--font-serif)" }}>
-              Artisan Sign-In
-            </CardTitle>
-            <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: "0.25rem 0 0 0" }}>
-              Authenticate with your registered workshop credentials to unlock direct intake and candidate review.
-            </p>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+              <div>
+                <CardTitle style={{ fontSize: "1.25rem", fontFamily: "var(--font-serif)" }}>
+                  Artisan Studio Sign-In
+                </CardTitle>
+                <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", margin: "0.25rem 0 0 0" }}>
+                  Authenticate with your registered workshop credentials to unlock direct intake and candidate review.
+                </p>
+              </div>
+              <Link href="/artisan" style={{ fontSize: "0.875rem", color: "var(--color-terracotta)", textDecoration: "none", fontWeight: 500 }}>
+                Need to register? Visit Artisan Portal →
+              </Link>
+            </div>
           </CardHeader>
           <CardContent>
             {authError && (
@@ -161,10 +190,11 @@ export default function StudioPage() {
             <form onSubmit={handleLogin} style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap", alignItems: "flex-end" }}>
               <div style={{ flex: 1, minWidth: "220px" }}>
                 <Input
-                  label="Username"
+                  label="Username or Email"
                   id="studio-login-username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter your username or email"
                   required
                 />
               </div>
@@ -175,6 +205,7 @@ export default function StudioPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
                   required
                 />
               </div>
@@ -226,12 +257,99 @@ export default function StudioPage() {
 
       {/* Tab 1: Upload Media */}
       {activeTab === "upload" && (
-        <MediaUploader currentArtisanId={session.user?.id} />
+        isAuthorizedArtisan ? (
+          <MediaUploader currentArtisanId={session.user?.id} />
+        ) : isLearner ? (
+          <Card style={{ backgroundColor: "var(--bg-parchment)", border: "1px solid var(--border-strong)", padding: "2.5rem 2rem", textAlign: "center" }}>
+            <div style={{ maxWidth: "580px", margin: "0 auto" }}>
+              <Badge variant="terracotta" style={{ marginBottom: "1rem" }}>Role Boundary: Artisan Access Required</Badge>
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.5rem", marginBottom: "0.75rem", color: "var(--text-primary)" }}>
+                Workshop Uploads Reserved for Artisans
+              </h3>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", lineHeight: 1.6, marginBottom: "1.5rem" }}>
+                You are currently signed in as <strong>{session.user?.username}</strong> with a <strong>Learner</strong> profile.
+                In Kaivinai, primary video uploads and technique contributions are strictly restricted to verified Master Artisans and Heritage Curators to preserve authenticity.
+              </p>
+              <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
+                <Link href="/explore" style={{ textDecoration: "none" }}>
+                  <Button variant="primary">Browse Crafts in Learner Mode</Button>
+                </Link>
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                  <Button variant="secondary">Artisan Portal / Switch Account</Button>
+                </Link>
+              </div>
+            </div>
+          </Card>
+        ) : (
+          <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)", padding: "2.5rem 2rem", textAlign: "center" }}>
+            <div style={{ maxWidth: "560px", margin: "0 auto" }}>
+              <Badge variant="terracotta" style={{ marginBottom: "1rem" }}>Authentication Required</Badge>
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.5rem", marginBottom: "0.75rem", color: "var(--text-primary)" }}>
+                Sign In to Upload Recordings
+              </h3>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", lineHeight: 1.6, marginBottom: "1.75rem" }}>
+                Direct intake of primary craft recordings requires an authenticated Master Artisan or Heritage Curator account.
+                Please sign in above or visit the Artisan Portal to register.
+              </p>
+              <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                  <Button variant="primary">Visit Artisan Portal (Sign In or Register) →</Button>
+                </Link>
+                <Link href="/explore" style={{ textDecoration: "none" }}>
+                  <Button variant="outline">Explore Crafts (Learner Mode)</Button>
+                </Link>
+              </div>
+            </div>
+          </Card>
+        )
       )}
 
       {/* Tab 2: Candidate Review */}
       {activeTab === "review" && (
-        <CandidateReviewQueue />
+        isAuthorizedArtisan ? (
+          <CandidateReviewQueue />
+        ) : isLearner ? (
+          <Card style={{ backgroundColor: "var(--bg-parchment)", border: "1px solid var(--border-strong)", padding: "2.5rem 2rem", textAlign: "center" }}>
+            <div style={{ maxWidth: "580px", margin: "0 auto" }}>
+              <Badge variant="terracotta" style={{ marginBottom: "1rem" }}>Role Boundary: Artisan Access Required</Badge>
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.5rem", marginBottom: "0.75rem", color: "var(--text-primary)" }}>
+                Technique Review Queue Restricted
+              </h3>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", lineHeight: 1.6, marginBottom: "1.5rem" }}>
+                You are currently signed in as <strong>{session.user?.username}</strong> with a <strong>Learner</strong> profile.
+                Reviewing, approving, or correcting extracted knowledge claims requires an authoritative Master Artisan or Curator role.
+              </p>
+              <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
+                <Link href="/explore" style={{ textDecoration: "none" }}>
+                  <Button variant="primary">Browse Verified Crafts</Button>
+                </Link>
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                  <Button variant="secondary">Artisan Portal / Switch Account</Button>
+                </Link>
+              </div>
+            </div>
+          </Card>
+        ) : (
+          <Card style={{ backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)", padding: "2.5rem 2rem", textAlign: "center" }}>
+            <div style={{ maxWidth: "560px", margin: "0 auto" }}>
+              <Badge variant="terracotta" style={{ marginBottom: "1rem" }}>Authentication Required</Badge>
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.5rem", marginBottom: "0.75rem", color: "var(--text-primary)" }}>
+                Sign In to Review Candidate Techniques
+              </h3>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", lineHeight: 1.6, marginBottom: "1.75rem" }}>
+                Reviewing and approving extracted craft techniques requires an authenticated Master Artisan or Heritage Curator account.
+              </p>
+              <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                  <Button variant="primary">Visit Artisan Portal (Sign In or Register) →</Button>
+                </Link>
+                <Link href="/explore" style={{ textDecoration: "none" }}>
+                  <Button variant="outline">Explore Crafts (Learner Mode)</Button>
+                </Link>
+              </div>
+            </div>
+          </Card>
+        )
       )}
 
       {/* Tab 3: Consent & Rights Framework */}

@@ -45,6 +45,7 @@ except ImportError:
         hits = sum(1 for a in cited_anchor_ids if a in gold_set)
         return float(hits / len(cited_anchor_ids))
 
+
 from app.adapters.interfaces import (
     GenerationDraft,
     GroundedGenerationProvider,

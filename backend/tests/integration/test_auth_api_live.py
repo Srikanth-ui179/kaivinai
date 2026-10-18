@@ -61,7 +61,7 @@ async def test_live_auth_full_lifecycle() -> None:
         user_data = reg_resp.json()
         assert user_data["email"] == email
         assert user_data["username"] == username
-        assert user_data["role"] == "ARTISAN"
+        assert user_data["role"] == "LEARNER"
         assert user_data["is_active"] is True
         assert "password" not in user_data
         assert "hashed_password" not in user_data

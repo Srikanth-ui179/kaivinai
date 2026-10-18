@@ -33,7 +33,10 @@ class RegisterRequest(BaseModel):
     email: str = Field(..., description="Unique email address")
     username: str = Field(..., min_length=3, max_length=50, description="Unique username")
     password: str = Field(..., min_length=8, description="Account password (min 8 characters)")
-    role: UserRole = Field(default=UserRole.LEARNER, description="Initial system access role")
+    role: UserRole | None = Field(
+        default=UserRole.LEARNER,
+        description="Public registration role (unconditionally forced to LEARNER for security)",
+    )
 
 
 class LoginRequest(BaseModel):
@@ -105,12 +108,18 @@ async def register(
     payload: RegisterRequest,
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> UserResponse:
-    """Register a new user account with securely hashed credentials."""
+    """Register a new user account with securely hashed credentials.
+
+    Security Invariant:
+    Public self-registration unconditionally assigns UserRole.LEARNER.
+    Client-supplied roles (e.g. ARTISAN, CURATOR, ADMIN) are never trusted
+    during public self-registration; privileged roles require separate onboarding.
+    """
     user = await auth_service.register(
         email=payload.email,
         username=payload.username,
         password=payload.password,
-        role=payload.role,
+        role=UserRole.LEARNER,
     )
     return UserResponse(
         id=user.id,

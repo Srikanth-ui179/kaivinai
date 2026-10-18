@@ -206,6 +206,9 @@ export function Footer() {
             <Link href="/qa" style={{ color: "inherit", textDecoration: "none" }}>
               Questions & Answers
             </Link>
+            <Link href="/artisan" style={{ color: "inherit", textDecoration: "none" }}>
+              Artisan Portal
+            </Link>
             <Link href="/studio" style={{ color: "inherit", textDecoration: "none" }}>
               Artisan Studio
             </Link>
