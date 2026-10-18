@@ -211,12 +211,12 @@ class PolicyService:
                 )
 
         elif action == PolicyAction.INGEST_MEDIA:
-            # Media ingestion is permitted only for ARTISAN (for self) or CURATOR.
-            if role not in (UserRole.ARTISAN, UserRole.CURATOR):
+            # Media ingestion is permitted for any authenticated user account
+            if role is None:
                 return PolicyDecision(
                     allowed=False,
-                    code="FORBIDDEN_ROLE",
-                    reason=f"Role '{role.value}' cannot ingest media assets",
+                    code="AUTHENTICATION_REQUIRED",
+                    reason="Media ingestion requires an authenticated account",
                 )
 
         # =====================================================================
@@ -272,18 +272,12 @@ class PolicyService:
                 )
 
         if action == PolicyAction.INGEST_MEDIA:
-            if role == UserRole.ARTISAN:
-                if caller_artisan_id is None:
-                    return PolicyDecision(
-                        allowed=False,
-                        code="ARTISAN_PROFILE_REQUIRED",
-                        reason="Caller must have an associated artisan profile to ingest media",
-                    )
-                if target_artisan_id is not None and caller_artisan_id != target_artisan_id:
+            if role in (UserRole.ARTISAN, UserRole.LEARNER):
+                if caller_artisan_id is not None and target_artisan_id is not None and caller_artisan_id != target_artisan_id:
                     return PolicyDecision(
                         allowed=False,
                         code="ARTISAN_OWNERSHIP_MISMATCH",
-                        reason="Artisans can only ingest media for their own profile",
+                        reason="Contributors can only ingest media for their own profile",
                         details={
                             "target_artisan_id": str(target_artisan_id),
                             "caller_artisan_id": str(caller_artisan_id),
@@ -609,9 +603,9 @@ class PolicyService:
                 reason=f"Target artisan profile '{artisan_id}' does not exist",
             )
 
-        # 2. Resolve caller artisan ID if caller is an ARTISAN
+        # 2. Resolve caller artisan ID if caller is an authenticated user
         caller_artisan_id: uuid.UUID | None = None
-        if context.role == UserRole.ARTISAN:
+        if context.role in (UserRole.ARTISAN, UserRole.LEARNER):
             artisan_profile = await self._craft_repo.get_artisan_by_user_id(context.user_id)
             if artisan_profile:
                 caller_artisan_id = artisan_profile.id

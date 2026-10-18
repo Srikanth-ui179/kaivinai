@@ -43,6 +43,11 @@ class Settings(BaseSettings):
         "https://kaivinai.vercel.app",
     ]
 
+    # Google OAuth 2.0 Configuration
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: str | None = None
+    GOOGLE_REDIRECT_URI: str | None = None
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: object) -> list[str]:

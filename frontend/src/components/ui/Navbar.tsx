@@ -15,6 +15,7 @@ export function Navbar() {
   const pathname = usePathname();
 
   useEffect(() => {
+    sessionManager.restoreSession().catch(() => {});
     const unsubscribe = sessionManager.subscribe((newSession) => {
       setSession(newSession);
     });
@@ -28,16 +29,12 @@ export function Navbar() {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  const isArtisanUser =
-    session.isAuthenticated &&
-    (session.user?.role === "ARTISAN" || session.user?.role === "CURATOR" || session.user?.role === "ADMIN");
-
   const navLinks = [
     { label: "Overview", href: "/" },
     { label: "Explore Crafts", href: "/explore" },
     { label: "Demonstrations", href: "/player" },
     { label: "Ask a Question", href: "/qa" },
-    isArtisanUser
+    session.isAuthenticated
       ? { label: "Artisan Studio", href: "/studio", isSpecial: true }
       : { label: "Artisan Portal", href: "/artisan", isSpecial: true },
   ];
@@ -193,8 +190,8 @@ export function Navbar() {
 
           {session.isAuthenticated && session.user ? (
             <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-              <Badge variant={isArtisanUser ? "terracotta" : "default"} size="sm">
-                {session.user.role === "ARTISAN" ? "Artisan" : session.user.role === "CURATOR" ? "Curator" : "Learner"}
+              <Badge variant={session.user.role === "ARTISAN" ? "forest" : session.user.role === "CURATOR" ? "terracotta" : "default"} size="sm">
+                {session.user.role === "ARTISAN" ? "Artisan" : session.user.role === "CURATOR" ? "Curator" : "Contributor"}
               </Badge>
               <span
                 style={{
@@ -227,7 +224,7 @@ export function Navbar() {
               </Badge>
               <Link href="/artisan" style={{ textDecoration: "none" }}>
                 <Button variant="outline" size="sm" style={{ padding: "0.3rem 0.65rem", fontSize: "0.8rem" }}>
-                  Artisan Portal
+                  Sign in with Google
                 </Button>
               </Link>
             </div>

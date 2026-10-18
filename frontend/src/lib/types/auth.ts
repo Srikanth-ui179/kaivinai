@@ -45,3 +45,13 @@ export interface UserProfile {
 export interface LogoutResponse {
   status: string;
 }
+
+export interface GoogleAuthUrlResponse {
+  url: string;
+}
+
+export interface GoogleAuthRequest {
+  code?: string;
+  credential?: string;
+  redirect_uri?: string;
+}

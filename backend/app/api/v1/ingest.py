@@ -36,6 +36,7 @@ from app.adapters.storage.evidence_token import (
 )
 from app.api.deps import (
     get_consent_repository,
+    get_craft_repository,
     get_evidence_repository,
     get_ingestion_service,
     get_policy_service,
@@ -50,8 +51,10 @@ from app.core.errors import (
     ValidationError,
 )
 from app.domain.base import utc_now
+from app.domain.consent import AccessScope, UsageRights
 from app.domain.identity import SecurityContext, UserRole
 from app.repositories.consent_repo import ConsentRepository
+from app.repositories.craft_repo import CraftRepository
 from app.repositories.evidence_repo import EvidenceRepository
 from app.services.ingestion_service import (
     MAX_UPLOAD_SIZE_BYTES,
@@ -255,13 +258,18 @@ async def verify_media_upload(
     include_in_schema=False,
 )
 async def direct_media_upload(
-    artisan_id: Annotated[uuid.UUID, Form(description="Contributing artisan ID")],
     tradition_id: Annotated[uuid.UUID, Form(description="Associated craft tradition ID")],
     file: Annotated[UploadFile, File(description="Media file stream")],
     security_context: Annotated[SecurityContext, Depends(get_security_context)],
     ingestion_service: Annotated[IngestionService, Depends(get_ingestion_service)],
+    craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
     redis_client: Annotated[aioredis.Redis, Depends(get_redis)],
     response: Response,
+    artisan_id: Annotated[
+        uuid.UUID | None,
+        Form(description="Optional contributing artisan ID"),
+    ] = None,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
     sha256_checksum: Annotated[
         str | None,
@@ -273,6 +281,50 @@ async def direct_media_upload(
     ] = None,
 ) -> MediaAssetResponse:
     """Upload media binary directly into staging and promote to immutable master vault."""
+    # Resolve the caller's bound artisan profile (preventing IDOR or trusting user-supplied IDs)
+    artisan_profile = await craft_repo.get_artisan_by_user_id(security_context.user_id)
+    if artisan_profile is None:
+        if artisan_id is not None:
+            existing_artisan = await craft_repo.get_artisan(artisan_id)
+            if existing_artisan and (existing_artisan.user_id is None or existing_artisan.user_id == security_context.user_id):
+                target_artisan_id = existing_artisan.id
+            else:
+                user_name = security_context.email.split("@")[0].replace(".", " ").title() if security_context.email else "Contributor"
+                artisan_profile = await craft_repo.create_artisan(
+                    tradition_id=tradition_id,
+                    full_name=user_name,
+                    user_id=security_context.user_id,
+                    biography="Authenticated Kaivinai community contributor",
+                )
+                target_artisan_id = artisan_profile.id
+        else:
+            user_name = security_context.email.split("@")[0].replace(".", " ").title() if security_context.email else "Contributor"
+            artisan_profile = await craft_repo.create_artisan(
+                tradition_id=tradition_id,
+                full_name=user_name,
+                user_id=security_context.user_id,
+                biography="Authenticated Kaivinai community contributor",
+            )
+            target_artisan_id = artisan_profile.id
+    else:
+        target_artisan_id = artisan_profile.id
+
+    # Consent deed resolution
+    if consent_deed_id is None:
+        active_deeds = await consent_repo.list_active_deeds_for_artisan(target_artisan_id)
+        if active_deeds:
+            consent_deed_id = active_deeds[0].id
+        else:
+            new_deed = await consent_repo.create_deed(
+                artisan_id=target_artisan_id,
+                access_scope=AccessScope.PUBLIC,
+                usage_rights=UsageRights.EDUCATIONAL_NON_COMMERCIAL,
+                allows_ai_processing=True,
+                allows_evaluation_use=True,
+                terms_text="Digital affirmative consent deed for heritage documentation and preservation",
+            )
+            consent_deed_id = new_deed.id
+
     # Read bounded streaming chunks to avoid memory exhaustion from unbounded streams
     chunks: list[bytes] = []
     total_bytes = 0
@@ -301,7 +353,7 @@ async def direct_media_upload(
     computed_sha = hashlib.sha256(content).hexdigest()
 
     request_fingerprint = hashlib.sha256(
-        f"{artisan_id}:{tradition_id}:{filename}:{mime_type}:{len(content)}:{sha256_checksum or computed_sha}:{consent_deed_id}".encode()
+        f"{target_artisan_id}:{tradition_id}:{filename}:{mime_type}:{len(content)}:{sha256_checksum or computed_sha}:{consent_deed_id}".encode()
     ).hexdigest()
 
     cached = await _check_idempotency_cache(
@@ -316,7 +368,7 @@ async def direct_media_upload(
         return MediaAssetResponse.model_validate(cached)
 
     result = await ingestion_service.direct_upload(
-        artisan_id=artisan_id,
+        artisan_id=target_artisan_id,
         tradition_id=tradition_id,
         filename=filename,
         mime_type=mime_type,
@@ -426,18 +478,12 @@ async def dispatch_ingestion(
     security_context: Annotated[SecurityContext, Depends(get_security_context)],
     evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
     consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
     redis_client: Annotated[aioredis.Redis, Depends(get_redis)],
     ingestion_service: Annotated[IngestionService, Depends(get_ingestion_service)],
 ) -> IngestionJobResponse:
     """Enqueue asynchronous media ingestion task enforcing consent and artisan ownership."""
-    # 1. Role authorization check
-    if security_context.role == UserRole.LEARNER:
-        raise AuthorizationError(
-            message="Learners lack permission to dispatch media ingestion pipelines.",
-            code="INSUFFICIENT_ROLE_PERMISSIONS",
-        )
-
-    # 2. Media asset existence check
+    # 1. Media asset existence check
     media_asset = await evidence_repo.get_master_media(request.media_asset_id)
     if media_asset is None:
         raise NotFoundError(
@@ -445,13 +491,17 @@ async def dispatch_ingestion(
             code="MEDIA_ASSET_NOT_FOUND",
         )
 
-    # 3. Ownership check: artisans may only dispatch their own media
+    # 2. Ownership check: verify asset belongs to the caller's artisan profile or user
+    caller_profile = await craft_repo.get_artisan_by_user_id(security_context.user_id)
+    caller_artisan_id = caller_profile.id if caller_profile else security_context.user_id
+
     if (
-        security_context.role == UserRole.ARTISAN
+        security_context.role != UserRole.ADMIN
+        and media_asset.artisan_id != caller_artisan_id
         and media_asset.artisan_id != security_context.user_id
     ):
         raise AuthorizationError(
-            message="Artisans may only dispatch ingestion pipelines for their own media assets.",
+            message="Contributors may only dispatch ingestion pipelines for their own media assets.",
             code="MEDIA_OWNERSHIP_VIOLATION",
         )
 

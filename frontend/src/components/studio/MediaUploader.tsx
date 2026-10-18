@@ -90,8 +90,8 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
     }
 
     const trimmedArtisan = artisanId.trim();
-    if (!trimmedArtisan || !UUID_REGEX.test(trimmedArtisan)) {
-      setError("Contributing Artisan ID must be a valid UUID. Please sign in with an authenticated artisan profile.");
+    if (trimmedArtisan && !UUID_REGEX.test(trimmedArtisan)) {
+      setError("Contributing Artisan ID must be a valid UUID, or left blank for automatic account resolution.");
       return;
     }
 
@@ -115,7 +115,9 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
     try {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("artisan_id", trimmedArtisan);
+      if (trimmedArtisan) {
+        formData.append("artisan_id", trimmedArtisan);
+      }
       formData.append("tradition_id", trimmedTradition);
       if (trimmedConsent) {
         formData.append("consent_deed_id", trimmedConsent);
@@ -288,13 +290,12 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
               {/* Artisan & Tradition Identifiers */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "1.25rem" }}>
                 <Input
-                  label="Contributing Artisan ID"
+                  label="Contributing Artisan ID (Optional - Auto-Resolved)"
                   id="artisan-id-input"
                   value={artisanId}
                   onChange={(e) => setArtisanId(e.target.value)}
-                  placeholder="artisan_id..."
+                  placeholder="Auto-resolved from your authenticated session..."
                   disabled={isUploading}
-                  required
                 />
 
                 <Select

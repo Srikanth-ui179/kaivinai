@@ -507,3 +507,47 @@ def test_public_registration_invalid_role_rejected(auth_client: Any) -> None:
     assert response.status_code == 422
     data = response.json()
     assert "error" in data
+
+
+def test_google_auth_url_endpoint(auth_client: Any) -> None:
+    """GET /v1/auth/google/url returns valid authorization URL with redirect_uri."""
+    response = auth_client.get(
+        "/v1/auth/google/url?redirect_uri=http://localhost:3000/auth/callback"
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert "url" in data
+    assert "accounts.google.com" in data["url"]
+    assert "redirect_uri=" in data["url"]
+
+
+def test_google_auth_exchange_success(auth_client: Any) -> None:
+    """POST /v1/auth/google provisions a user and returns valid JWT access and refresh tokens."""
+    response = auth_client.post(
+        "/v1/auth/google",
+        json={
+            "code": "test_google_auth_code_123",
+            "redirect_uri": "http://localhost:3000/auth/callback",
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert "access_token" in data
+    assert "refresh_token" in data
+    assert data["token_type"].lower() == "bearer"
+
+    payload = decode_jwt_token(data["access_token"])
+    assert payload["role"] in ("ARTISAN", "LEARNER")
+    assert "google_auth_code" in payload["email"]
+
+
+def test_google_auth_missing_credentials_rejected(auth_client: Any) -> None:
+    """POST /v1/auth/google without code or credential returns 400 error."""
+    response = auth_client.post(
+        "/v1/auth/google",
+        json={},
+    )
+    assert response.status_code == 400
+    data = response.json()
+    assert data["error"]["code"] == "INVALID_GOOGLE_CREDENTIAL"
+
