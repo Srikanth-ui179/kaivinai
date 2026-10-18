@@ -461,7 +461,9 @@ class AuthService:
                 )
         else:
             raw_name = google_profile.get("name") or clean_email.split("@")[0]
-            clean_name = "".join(c for c in raw_name.lower().replace(" ", "_") if c.isalnum() or c == "_")[:40]
+            clean_name = "".join(
+                c for c in raw_name.lower().replace(" ", "_") if c.isalnum() or c == "_"
+            )[:40]
             username = clean_name or "artisan"
             counter = 1
             while await self._user_repo.get_user_by_username(username):
@@ -489,7 +491,9 @@ class AuthService:
                         if traditions
                         else uuid.UUID("0192a000-0000-7000-8000-000000000004")
                     )
-                    display_name = google_profile.get("name") or user.username.replace("_", " ").title()
+                    display_name = (
+                        google_profile.get("name") or user.username.replace("_", " ").title()
+                    )
                     await self._craft_repo.create_artisan(
                         tradition_id=default_tradition_id,
                         full_name=display_name,
@@ -497,7 +501,8 @@ class AuthService:
                         vernacular_name=None,
                     )
             except Exception as e:
-                logger.warning("Could not auto-provision artisan profile for user %s: %s", user.id, e)
+                logger.warning(
+                    "Could not auto-provision artisan profile for user %s: %s", user.id, e
+                )
 
         return user
-

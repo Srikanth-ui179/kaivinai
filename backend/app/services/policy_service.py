@@ -273,7 +273,11 @@ class PolicyService:
 
         if action == PolicyAction.INGEST_MEDIA:
             if role in (UserRole.ARTISAN, UserRole.LEARNER):
-                if caller_artisan_id is not None and target_artisan_id is not None and caller_artisan_id != target_artisan_id:
+                if (
+                    caller_artisan_id is not None
+                    and target_artisan_id is not None
+                    and caller_artisan_id != target_artisan_id
+                ):
                     return PolicyDecision(
                         allowed=False,
                         code="ARTISAN_OWNERSHIP_MISMATCH",

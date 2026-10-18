@@ -550,4 +550,3 @@ def test_google_auth_missing_credentials_rejected(auth_client: Any) -> None:
     assert response.status_code == 400
     data = response.json()
     assert data["error"]["code"] == "INVALID_GOOGLE_CREDENTIAL"
-

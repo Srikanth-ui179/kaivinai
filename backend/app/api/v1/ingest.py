@@ -286,10 +286,17 @@ async def direct_media_upload(
     if artisan_profile is None:
         if artisan_id is not None:
             existing_artisan = await craft_repo.get_artisan(artisan_id)
-            if existing_artisan and (existing_artisan.user_id is None or existing_artisan.user_id == security_context.user_id):
+            if existing_artisan and (
+                existing_artisan.user_id is None
+                or existing_artisan.user_id == security_context.user_id
+            ):
                 target_artisan_id = existing_artisan.id
             else:
-                user_name = security_context.email.split("@")[0].replace(".", " ").title() if security_context.email else "Contributor"
+                user_name = (
+                    security_context.email.split("@")[0].replace(".", " ").title()
+                    if security_context.email
+                    else "Contributor"
+                )
                 artisan_profile = await craft_repo.create_artisan(
                     tradition_id=tradition_id,
                     full_name=user_name,
@@ -298,7 +305,11 @@ async def direct_media_upload(
                 )
                 target_artisan_id = artisan_profile.id
         else:
-            user_name = security_context.email.split("@")[0].replace(".", " ").title() if security_context.email else "Contributor"
+            user_name = (
+                security_context.email.split("@")[0].replace(".", " ").title()
+                if security_context.email
+                else "Contributor"
+            )
             artisan_profile = await craft_repo.create_artisan(
                 tradition_id=tradition_id,
                 full_name=user_name,

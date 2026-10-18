@@ -268,4 +268,3 @@ async def authenticate_google(
     )
     tokens = auth_service.create_token_pair(user)
     return TokenResponse(**tokens)
-
