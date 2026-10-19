@@ -10,7 +10,6 @@ Fulfills Phase 6 Section 11, Phase 10 Section 11 & 17.2, and Phase 12 Security:
 """
 
 import logging
-import uuid
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
@@ -22,6 +21,7 @@ from app.api.deps import (
     get_optional_security_context,
     get_retrieval_service,
 )
+from app.domain.craft import resolve_tradition_id
 from app.domain.identity import SecurityContext
 from app.domain.retrieval import FusionStrategy, RetrievalQuery
 from app.services.evidence_service import EvidenceService
@@ -99,12 +99,7 @@ async def synthesize_grounded_answer(
     ] = None,
 ) -> GroundedAnswerResponse:
     # 1. Candidate Discovery via Phase 5 Retrieval Engine
-    tradition_uuid: uuid.UUID | None = None
-    if request.craft_scope:
-        try:
-            tradition_uuid = uuid.UUID(request.craft_scope)
-        except ValueError:
-            tradition_uuid = None
+    tradition_uuid = resolve_tradition_id(request.craft_scope)
 
     retrieval_query = RetrievalQuery(
         query_text=request.raw_query,

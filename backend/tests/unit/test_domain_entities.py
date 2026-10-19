@@ -7,6 +7,8 @@ Validates that domain entities:
 4. Generate and accept time-ordered UUIDv7 identifiers.
 """
 
+import uuid
+
 import pytest
 from pydantic import ValidationError
 
@@ -24,12 +26,14 @@ from app.domain.consent import (
     UsageRights,
 )
 from app.domain.craft import (
+    CANONICAL_CRAFT_TRADITIONS,
     ArtisanProfile,
     CraftTradition,
     Material,
     MaterialUsage,
     Tool,
     ToolUsage,
+    resolve_tradition_id,
 )
 from app.domain.evidence import (
     ClaimEvidenceAnchor,
@@ -476,3 +480,37 @@ def test_domain_entity_immutability() -> None:
     )
     with pytest.raises(ValidationError):
         claim.assertion_original = "Mutated assertion"
+
+
+def test_canonical_craft_traditions_and_resolver() -> None:
+    """Verify canonical craft traditions catalog includes Kanchipuram silk weaving and resolves correctly."""
+    codes = {t["code"]: t for t in CANONICAL_CRAFT_TRADITIONS}
+    assert "kanchipuram_silk" in codes
+    assert "sikalnayakanpet_kalamkari" in codes
+    assert "thanjavur_painting" in codes
+    assert "swamimalai_bronze" in codes
+    assert "wood_carving" in codes
+
+    kanchi = codes["kanchipuram_silk"]
+    assert kanchi["id"] == uuid.UUID("0192a000-0000-7000-8000-000000000005")
+    assert kanchi["name"] == "Kanchipuram Silk Weaving"
+    assert "Kanchipuram" in kanchi["origin_region"]
+    assert "Korvai" in kanchi["description"]
+
+    # Test resolver by code
+    assert resolve_tradition_id("kanchipuram_silk") == uuid.UUID(
+        "0192a000-0000-7000-8000-000000000005"
+    )
+    assert resolve_tradition_id("sikalnayakanpet_kalamkari") == uuid.UUID(
+        "0192a000-0000-7000-8000-000000000004"
+    )
+
+    # Test resolver by UUID string
+    assert resolve_tradition_id("0192a000-0000-7000-8000-000000000005") == uuid.UUID(
+        "0192a000-0000-7000-8000-000000000005"
+    )
+
+    # Test resolver fallbacks
+    assert resolve_tradition_id(None) is None
+    assert resolve_tradition_id("") is None
+    assert resolve_tradition_id("unregistered_random_craft") is None

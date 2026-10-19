@@ -27,6 +27,7 @@ from app.api.deps import (
 )
 from app.core.errors import NotFoundError
 from app.domain.claims import ClaimStatus, KnowledgeClaim
+from app.domain.craft import resolve_tradition_id
 from app.domain.identity import SecurityContext
 from app.domain.retrieval import FusionStrategy, RetrievalQuery
 from app.repositories.claim_repo import ClaimRepository
@@ -377,12 +378,7 @@ async def search_claims(
         SecurityContext | None, Depends(get_optional_security_context)
     ] = None,
 ) -> RetrievalResponse:
-    tradition_uuid: uuid.UUID | None = None
-    if request.craft_scope:
-        try:
-            tradition_uuid = uuid.UUID(request.craft_scope)
-        except ValueError:
-            tradition_uuid = None
+    tradition_uuid = resolve_tradition_id(request.craft_scope)
 
     query = RetrievalQuery(
         query_text=request.query_text,

@@ -17,6 +17,7 @@ export const metadata = {
     "Kalamkari",
     "Thanjavur art",
     "Swamimalai bronze",
+    "Kanchipuram silk",
     "traditional craft preservation",
     "artisan techniques",
     "living heritage",
