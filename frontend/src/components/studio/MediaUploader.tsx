@@ -15,6 +15,7 @@ const TRADITION_OPTIONS = [
   { label: "Thanjavur Traditional Craft (தஞ்சாவூர் கலை)", value: "0192a000-0000-7000-8000-000000000001" },
   { label: "Swamimalai Bronze Casting (சுவாமிமலை)", value: "0192a000-0000-7000-8000-000000000002" },
   { label: "Traditional Wood Carving (மரச் சிற்பங்கள்)", value: "0192a000-0000-7000-8000-000000000003" },
+  { label: "Kanchipuram Silk Weaving (காஞ்சிபுரம் பட்டு)", value: "0192a000-0000-7000-8000-000000000005" },
 ];
 
 const ALLOWED_MIME_TYPES = [

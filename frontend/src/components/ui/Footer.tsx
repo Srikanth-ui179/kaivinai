@@ -120,7 +120,7 @@ export function Footer() {
                   </span>
                 </Link>
               </li>
-              <li>
+              <li style={{ marginBottom: "1rem" }}>
                 <Link
                   href="/explore?craft=thanjavur_painting"
                   style={{ textDecoration: "none", color: "inherit" }}
@@ -130,6 +130,19 @@ export function Footer() {
                   </span>
                   <span style={{ color: "var(--text-muted)", fontSize: "0.8rem", lineHeight: 1.5 }}>
                     Embossed gesso relief work with 22-carat gold foil and traditional art plates.
+                  </span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/explore?craft=kanchipuram_silk"
+                  style={{ textDecoration: "none", color: "inherit" }}
+                >
+                  <span style={{ fontWeight: 600, color: "var(--text-primary)", display: "block" }}>
+                    Kanchipuram Silk Weaving
+                  </span>
+                  <span style={{ color: "var(--text-muted)", fontSize: "0.8rem", lineHeight: 1.5 }}>
+                    Pure mulberry silk handloom weaving with pure gold zari, korvai borders, and petni pallu.
                   </span>
                 </Link>
               </li>

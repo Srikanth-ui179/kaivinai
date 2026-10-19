@@ -28,6 +28,7 @@ from app.db.models.craft import (
 )
 from app.domain.base import generate_uuid7
 from app.domain.craft import (
+    CANONICAL_CRAFT_TRADITIONS,
     ArtisanProfile,
     CraftTradition,
     Material,
@@ -166,6 +167,26 @@ class CraftRepository:
         stmt = select(CraftTraditionORM).order_by(CraftTraditionORM.name.asc())
         result = await self._session.execute(stmt)
         return [_to_domain_tradition(row) for row in result.scalars().all()]
+
+    async def seed_canonical_traditions(self) -> list[CraftTradition]:
+        """Ensure canonical craft traditions exist in the database without creating duplicate entries."""
+        seeded: list[CraftTradition] = []
+        for t in CANONICAL_CRAFT_TRADITIONS:
+            existing = await self.get_tradition(t["id"])
+            if existing is None:
+                existing = await self.get_tradition_by_code(t["code"])
+            if existing is None:
+                created = await self.create_tradition(
+                    name=t["name"],
+                    code=t["code"],
+                    origin_region=t.get("origin_region"),
+                    description=t.get("description"),
+                    tradition_id=t["id"],
+                )
+                seeded.append(created)
+            else:
+                seeded.append(existing)
+        return seeded
 
     async def create_artisan(
         self,

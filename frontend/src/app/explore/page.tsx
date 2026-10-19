@@ -23,6 +23,7 @@ const CRAFT_OPTIONS = [
   { label: "Sikalnayakanpet Kalamkari (சீகநாயக்கன்பேட்டை)", value: "sikalnayakanpet_kalamkari" },
   { label: "Thanjavur Sacred Art (தஞ்சாவூர் கலை)", value: "thanjavur_painting" },
   { label: "Swamimalai Bronze Casting (சுவாமிமலை)", value: "swamimalai_bronze" },
+  { label: "Kanchipuram Silk Weaving (காஞ்சிபுரம் பட்டு)", value: "kanchipuram_silk" },
 ];
 
 const LANGUAGE_OPTIONS = [

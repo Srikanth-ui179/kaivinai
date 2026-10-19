@@ -2,10 +2,64 @@
 
 import uuid
 from datetime import datetime
+from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.domain.base import generate_uuid7, utc_now
+
+CANONICAL_CRAFT_TRADITIONS: list[dict[str, Any]] = [
+    {
+        "id": uuid.UUID("0192a000-0000-7000-8000-000000000001"),
+        "name": "Thanjavur Traditional Craft",
+        "code": "thanjavur_painting",
+        "origin_region": "Thanjavur, Tamil Nadu",
+        "description": "Traditional Thanjavur sacred art, gesso relief plate craft, and iconic bobblehead doll making.",
+    },
+    {
+        "id": uuid.UUID("0192a000-0000-7000-8000-000000000002"),
+        "name": "Swamimalai Bronze Casting",
+        "code": "swamimalai_bronze",
+        "origin_region": "Swamimalai, Kumbakonam, Tamil Nadu",
+        "description": "Centuries-old lost-wax bronze casting utilizing beeswax models, Kaveri alluvial clay, and crucible alloy melting.",
+    },
+    {
+        "id": uuid.UUID("0192a000-0000-7000-8000-000000000003"),
+        "name": "Traditional Wood Carving",
+        "code": "wood_carving",
+        "origin_region": "Thanjavur Enclave, Tamil Nadu",
+        "description": "Classical Dravidian architectural wood carving, temple chariot sculptures, and seasoned teak relief artistry.",
+    },
+    {
+        "id": uuid.UUID("0192a000-0000-7000-8000-000000000004"),
+        "name": "Sikalnayakanpet Kalamkari",
+        "code": "sikalnayakanpet_kalamkari",
+        "origin_region": "Sikalnayakanpet, Thanjavur, Tamil Nadu",
+        "description": "Traditional kalam hand-drawing on cotton cloth with natural fermented iron mordants, myrobalan (kadukkai), and alum.",
+    },
+    {
+        "id": uuid.UUID("0192a000-0000-7000-8000-000000000005"),
+        "name": "Kanchipuram Silk Weaving",
+        "code": "kanchipuram_silk",
+        "origin_region": "Kanchipuram, Tamil Nadu",
+        "description": "Traditional handloom pure mulberry silk weaving featuring Korvai interlocking borders, Petni contrast pallu, and certified silver-gilt gold zari.",
+    },
+]
+
+
+def resolve_tradition_id(scope: str | None) -> uuid.UUID | None:
+    """Resolve a craft scope string (UUID string or canonical code) to a UUID."""
+    if not scope:
+        return None
+    try:
+        return uuid.UUID(scope)
+    except ValueError:
+        pass
+    norm = scope.strip().lower()
+    for t in CANONICAL_CRAFT_TRADITIONS:
+        if t["code"] == norm:
+            return cast(uuid.UUID, t["id"])
+    return None
 
 
 class CraftTradition(BaseModel):
