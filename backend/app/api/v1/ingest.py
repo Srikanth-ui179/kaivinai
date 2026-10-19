@@ -328,7 +328,7 @@ async def direct_media_upload(
         total_bytes += len(chunk)
         if total_bytes > MAX_UPLOAD_SIZE_BYTES:
             raise ValidationError(
-                message=f"Uploaded media exceeds maximum permitted size of {MAX_UPLOAD_SIZE_BYTES} bytes.",
+                message=f"Uploaded media exceeds maximum permitted size of 50 MB ({MAX_UPLOAD_SIZE_BYTES} bytes).",
                 code="FILE_TOO_LARGE",
             )
         chunks.append(chunk)

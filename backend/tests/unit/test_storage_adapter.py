@@ -792,3 +792,31 @@ def test_s3_storage_adapter_from_settings_raises_when_unconfigured(
     with pytest.raises(StorageError) as exc_info:
         S3StorageAdapter.from_settings()
     assert "Object storage vault is not configured" in str(exc_info.value)
+
+
+def test_get_storage_adapter_success_when_supabase_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify get_storage_adapter() returns SupabaseStorageAdapter when Supabase is configured."""
+    from app.adapters.storage.supabase import SupabaseStorageAdapter
+    from app.api.deps import get_storage_adapter
+    from app.core.config import Settings
+
+    supabase_settings = Settings(
+        ENVIRONMENT="production",
+        SECRET_KEY="production-secure-random-token-32-chars-long",
+        DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+        REDIS_URL="rediss://default:token@host:6379",
+        S3_ACCESS_KEY_ID=None,
+        S3_SECRET_ACCESS_KEY=None,
+        SUPABASE_URL="https://yojxslilnlczdplruqmh.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY="valid-service-role-key",
+        SUPABASE_STORAGE_BUCKET="kaivinai-vault",
+    )
+    monkeypatch.setattr("app.api.deps.get_settings", lambda: supabase_settings)
+
+    adapter = get_storage_adapter()
+    assert isinstance(adapter, SupabaseStorageAdapter)
+    assert adapter.supabase_url == "https://yojxslilnlczdplruqmh.supabase.co"
+    assert adapter.bucket_name == "kaivinai-vault"
+    assert adapter.service_role_key == "valid-service-role-key"

@@ -28,7 +28,7 @@ const ALLOWED_MIME_TYPES = [
   "image/png",
 ];
 
-const MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024; // 500MB
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB (Supabase Free limit)
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -65,7 +65,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
 
     const selected = e.target.files[0];
     if (selected.size > MAX_FILE_SIZE_BYTES) {
-      setError(`File size (${(selected.size / (1024 * 1024)).toFixed(1)}MB) exceeds maximum limit of 500MB.`);
+      setError(`File size (${(selected.size / (1024 * 1024)).toFixed(1)}MB) exceeds maximum limit of 50MB.`);
       setFile(null);
       return;
     }
@@ -260,7 +260,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
                     aria-required="true"
                   />
                   <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.5rem", display: "block" }}>
-                    Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG (Max 500 MB).
+                    Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG (Max 50 MB).
                   </span>
                   {file && (
                     <div

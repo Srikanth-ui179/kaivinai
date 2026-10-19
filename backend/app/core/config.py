@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     CELERY_TASK_SOFT_TIME_LIMIT: int = 540
     CELERY_RESULT_EXPIRES: int = 3600
 
+    # Storage Backend Selector: 's3' or 'supabase' (defaults to auto-detected)
+    STORAGE_BACKEND: Literal["s3", "supabase"] | None = None
+
     # S3-Compatible Object Storage (MinIO / AWS S3)
     S3_ENDPOINT_URL: str = "http://localhost:9000"
     S3_BUCKET_NAME: str = "kaivinai-media"
@@ -94,10 +97,36 @@ class Settings(BaseSettings):
     S3_REGION: str = "us-east-1"
     S3_USE_SSL: bool = False
 
+    # Supabase Object Storage
+    SUPABASE_URL: str | None = None
+    SUPABASE_SERVICE_ROLE_KEY: str | None = None
+    SUPABASE_STORAGE_BUCKET: str = "kaivinai-vault"
+
     @property
-    def is_storage_configured(self) -> bool:
+    def is_supabase_storage_configured(self) -> bool:
+        """Check whether Supabase object storage credentials are configured."""
+        return bool(self.SUPABASE_URL and self.SUPABASE_SERVICE_ROLE_KEY)
+
+    @property
+    def is_s3_storage_configured(self) -> bool:
         """Check whether S3-compatible object storage credentials are configured."""
         return bool(self.S3_ACCESS_KEY_ID and self.S3_SECRET_ACCESS_KEY)
+
+    @property
+    def is_storage_configured(self) -> bool:
+        """Check whether any object storage vault (Supabase or S3) is configured."""
+        return self.is_supabase_storage_configured or self.is_s3_storage_configured
+
+    @property
+    def effective_storage_backend(self) -> Literal["s3", "supabase"]:
+        """Resolve effective active storage backend based on explicit choice or available credentials."""
+        if self.STORAGE_BACKEND == "supabase":
+            return "supabase"
+        if self.STORAGE_BACKEND == "s3":
+            return "s3"
+        if self.is_supabase_storage_configured:
+            return "supabase"
+        return "s3"
 
     # Observability & Logging
     LOG_LEVEL: LogLevelType = "INFO"
@@ -144,6 +173,11 @@ class Settings(BaseSettings):
             if bool(self.S3_ACCESS_KEY_ID) != bool(self.S3_SECRET_ACCESS_KEY):
                 raise ValueError(
                     f"Both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be provided if object storage is configured in '{self.ENVIRONMENT}'"
+                )
+
+            if bool(self.SUPABASE_URL) != bool(self.SUPABASE_SERVICE_ROLE_KEY):
+                raise ValueError(
+                    f"Both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be provided if Supabase storage is configured in '{self.ENVIRONMENT}'"
                 )
 
             if "postgres:postgres" in self.DATABASE_URL:

@@ -52,8 +52,8 @@ from app.services.policy_service import PolicyService
 
 logger = logging.getLogger(__name__)
 
-# Bounded media upload threshold: 500 MB max for direct or presigned uploads
-MAX_UPLOAD_SIZE_BYTES = 500 * 1024 * 1024
+# Bounded media upload threshold: 50 MB max for direct or presigned uploads (Supabase Free limit)
+MAX_UPLOAD_SIZE_BYTES = 50 * 1024 * 1024
 DEFAULT_URL_EXPIRATION_SECONDS = 900  # 15 minutes
 
 # Supported MIME types, normalized extension, and associated domain MediaType
@@ -559,7 +559,7 @@ class IngestionService:
             except Exception:
                 pass
             raise ValidationError(
-                message=f"Uploaded media exceeds maximum permitted size of {MAX_UPLOAD_SIZE_BYTES} bytes.",
+                message=f"Uploaded media exceeds maximum permitted size of 50 MB ({MAX_UPLOAD_SIZE_BYTES} bytes).",
                 code="FILE_TOO_LARGE",
             )
         if file_size_bytes and staging_meta.content_length != file_size_bytes:
@@ -671,7 +671,7 @@ class IngestionService:
             )
         if content_len > MAX_UPLOAD_SIZE_BYTES:
             raise ValidationError(
-                message=f"Uploaded media exceeds maximum permitted size of {MAX_UPLOAD_SIZE_BYTES} bytes.",
+                message=f"Uploaded media exceeds maximum permitted size of 50 MB ({MAX_UPLOAD_SIZE_BYTES} bytes).",
                 code="FILE_TOO_LARGE",
             )
 
@@ -742,6 +742,12 @@ class IngestionService:
             if not vault_meta_existing:
                 raise
             vault_meta = vault_meta_existing
+        except Exception:
+            try:
+                await self._storage_adapter.delete_object(staging_key)
+            except Exception:
+                pass
+            raise
 
         # 8. Persist MasterMediaAsset in DB with concurrency protection
         try:

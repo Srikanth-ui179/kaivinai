@@ -676,6 +676,9 @@ test("UI Component: MediaUploader renders truthful consent deed notice and enfor
   assert.ok(html.includes("0192a000-0000-7000-8000-000000000002")); // Swamimalai Bronze
   assert.ok(html.includes("0192a000-0000-7000-8000-000000000005")); // Kanchipuram Silk Weaving
   assert.ok(html.includes("Kanchipuram Silk Weaving"));
+
+  // 50 MB upload limit advertised truthfully
+  assert.ok(html.includes("Max 50 MB"));
 });
 
 test("UI Component: GroundedAnswerView renders authoritative abstention boundary without hallucinated answer text", () => {
