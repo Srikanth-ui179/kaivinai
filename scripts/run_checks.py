@@ -118,7 +118,19 @@ def main() -> int:
 
     if run_all or args.test_only or args.backend_only:
         checks.append(
-            ([python_bin, "-m", "pytest", "-v"], "Pytest Test Suite", REPO_ROOT)
+            (
+                [
+                    python_bin,
+                    "-m",
+                    "pytest",
+                    "-c",
+                    "backend/pyproject.toml",
+                    "backend/tests",
+                    "-v",
+                ],
+                "Pytest Test Suite",
+                REPO_ROOT,
+            )
         )
 
     if (run_all or args.frontend_only) and npm_bin:
