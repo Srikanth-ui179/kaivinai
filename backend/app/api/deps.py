@@ -124,14 +124,35 @@ class StorageNotConfiguredError(StorageError, AppError):
 
 
 def get_storage_adapter() -> StorageAdapter:
-    """Provide S3StorageAdapter configured from current application settings.
+    """Provide configured StorageAdapter instance from application settings.
 
+    Supports both SupabaseStorageAdapter and S3StorageAdapter.
     Fails closed with structured HTTP 503 (STORAGE_NOT_CONFIGURED) if storage
     credentials are not configured in this environment.
     """
     settings = get_settings()
     if not settings.is_storage_configured:
         raise StorageNotConfiguredError()
+
+    if settings.effective_storage_backend == "supabase":
+        if not settings.is_supabase_storage_configured:
+            raise StorageNotConfiguredError(
+                message="Supabase object storage vault is not configured in this environment."
+            )
+        assert settings.SUPABASE_URL is not None
+        assert settings.SUPABASE_SERVICE_ROLE_KEY is not None
+        from app.adapters.storage.supabase import SupabaseStorageAdapter
+
+        return SupabaseStorageAdapter(
+            supabase_url=settings.SUPABASE_URL,
+            service_role_key=settings.SUPABASE_SERVICE_ROLE_KEY,
+            bucket_name=settings.SUPABASE_STORAGE_BUCKET,
+        )
+
+    if not settings.is_s3_storage_configured:
+        raise StorageNotConfiguredError(
+            message="Object storage vault is not configured in this environment."
+        )
     assert settings.S3_ACCESS_KEY_ID is not None
     assert settings.S3_SECRET_ACCESS_KEY is not None
     return S3StorageAdapter(
