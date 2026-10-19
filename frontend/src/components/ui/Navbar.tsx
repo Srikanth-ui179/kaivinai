@@ -210,7 +210,7 @@ export function Navbar() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => sessionManager.clearSession()}
+                onClick={() => void sessionManager.logout()}
                 aria-label="Log out"
                 style={{ padding: "0.3rem 0.6rem", fontSize: "0.8rem" }}
               >

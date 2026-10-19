@@ -183,6 +183,23 @@ class SessionManager {
     this.notifyListeners();
   }
 
+  public async logout(): Promise<void> {
+    const refreshToken = this.session.refreshToken ?? undefined;
+    const token = this.session.token ?? undefined;
+    try {
+      if (token) {
+        await apiClient.auth.logout(
+          refreshToken ? { refresh_token: refreshToken } : undefined,
+          { token }
+        );
+      }
+    } catch {
+      // Best-effort token revocation on server; client state is still cleared
+    } finally {
+      this.clearSession();
+    }
+  }
+
   public clearSession(): void {
     this.session = {
       token: null,

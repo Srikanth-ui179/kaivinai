@@ -24,6 +24,7 @@ from app.adapters.storage.base import PresignedUrlResult, StorageAdapter
 from app.adapters.storage.evidence_token import generate_evidence_token
 from app.api.deps import (
     get_consent_repository,
+    get_craft_repository,
     get_current_user,
     get_evidence_repository,
     get_ingestion_service,
@@ -38,6 +39,7 @@ from app.domain.evidence import MasterMediaAsset, MediaType
 from app.domain.identity import SecurityContext, User, UserRole
 from app.main import app
 from app.repositories.consent_repo import ConsentRepository
+from app.repositories.craft_repo import CraftRepository
 from app.repositories.evidence_repo import EvidenceRepository
 from app.services.ingestion_service import IngestionService
 from app.services.policy_service import PolicyService
@@ -57,6 +59,13 @@ def mock_consent_repo() -> MagicMock:
     repo = MagicMock(spec=ConsentRepository)
     repo.list_deeds_for_media = AsyncMock()
     repo.list_active_deeds_for_artisan = AsyncMock()
+    return repo
+
+
+@pytest.fixture
+def mock_craft_repo() -> MagicMock:
+    repo = MagicMock(spec=CraftRepository)
+    repo.get_artisan_by_user_id = AsyncMock(return_value=None)
     return repo
 
 
@@ -130,6 +139,7 @@ def artisan_context(artisan_user: User) -> SecurityContext:
 def client(
     mock_evidence_repo: MagicMock,
     mock_consent_repo: MagicMock,
+    mock_craft_repo: MagicMock,
     mock_storage_adapter: MagicMock,
     mock_policy_service: MagicMock,
     mock_ingestion_service: MagicMock,
@@ -139,6 +149,7 @@ def client(
 ) -> Generator[TestClient, None, None]:
     app.dependency_overrides[get_evidence_repository] = lambda: mock_evidence_repo
     app.dependency_overrides[get_consent_repository] = lambda: mock_consent_repo
+    app.dependency_overrides[get_craft_repository] = lambda: mock_craft_repo
     app.dependency_overrides[get_storage_adapter] = lambda: mock_storage_adapter
     app.dependency_overrides[get_policy_service] = lambda: mock_policy_service
     app.dependency_overrides[get_ingestion_service] = lambda: mock_ingestion_service

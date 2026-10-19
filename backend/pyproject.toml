@@ -47,6 +47,7 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 asyncio_mode = "auto"
 addopts = "-v --strict-markers"
+norecursedirs = [".venv", "venv", ".git", "scratch", "frontend", "node_modules", ".next", "dist", "build"]
 
 [tool.mypy]
 python_version = "3.11"

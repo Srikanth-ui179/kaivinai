@@ -130,7 +130,7 @@ export default function ArtisanPortalPage() {
               <Button variant="primary" onClick={() => navigateTo("/studio")}>
                 Enter Artisan Studio →
               </Button>
-              <Button variant="outline" onClick={() => sessionManager.clearSession()}>
+              <Button variant="outline" onClick={() => void sessionManager.logout()}>
                 Sign Out
               </Button>
             </div>

@@ -105,7 +105,7 @@ export default function StudioPage() {
                 </Button>
               </Link>
             ) : (
-              <Button variant="outline" size="sm" onClick={() => sessionManager.clearSession()}>
+              <Button variant="outline" size="sm" onClick={() => void sessionManager.logout()}>
                 Sign Out
               </Button>
             )}
