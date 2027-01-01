@@ -398,10 +398,11 @@ class GroundedQAService:
 
             # If generator itself determined abstention, honor domain abstention
             if draft.is_abstained:
+                abstention_cat = draft.abstention_category
                 raw_cat = (
-                    draft.abstention_category.value
-                    if hasattr(draft.abstention_category, "value")
-                    else str(draft.abstention_category or "")
+                    str(getattr(abstention_cat, "value", abstention_cat))
+                    if abstention_cat is not None
+                    else ""
                 )
                 try:
                     cat = (
@@ -629,9 +630,9 @@ class GroundedQAService:
                         entailment_status=final_entailment,
                         modality_status=final_modality,
                         supporting_claim_ids=[
-                            str(cid)
+                            str(claim_id_val)
                             for c in prop_claims
-                            if (cid := c.get("claim_id") or c.get("id"))
+                            if (claim_id_val := c.get("claim_id") or c.get("id"))
                         ],
                         supporting_evidence_refs=[
                             c.evidence_ref

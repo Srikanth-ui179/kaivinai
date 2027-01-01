@@ -386,6 +386,6 @@ async def test_grounded_qa_service_with_deterministic_validator_happy_path(
 
     assert answer.status == GroundedAnswerStatus.FULLY_GROUNDED
     assert answer.validation_report.is_grounded is True
-    assert answer.validation_report.verdict == ValidationVerdict.PASSED
+    assert answer.validation_report.verdict.value == ValidationVerdict.PASSED.value
     assert len(answer.citations) >= 1
     assert answer.citations[0].claim_id in ("claim-101", "claim-102")

@@ -457,7 +457,7 @@ def test_real_qa_endpoint_selects_gemini_provider(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("GEMINI_API_KEY", "test-only-key")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-test-model")
     monkeypatch.setenv("GEMINI_TIMEOUT_SECONDS", "5")
-    monkeypatch.setattr("app.api.deps.get_settings", lambda: Settings(_env_file=None))
+    monkeypatch.setattr("app.api.deps.get_settings", lambda: Settings(_env_file=None))  # type: ignore[call-arg]
     constructor = MagicMock(wraps=GeminiGroundedGenerationAdapter)
     monkeypatch.setattr("app.api.deps.GeminiGroundedGenerationAdapter", constructor)
 
@@ -641,7 +641,10 @@ async def test_grounded_qa_service_with_gemini_provider_error_abstains_without_c
 
     # API does NOT crash: returns ABSTAINED with GENERATION_VALIDATION_FAILURE
     assert answer.status == GroundedAnswerStatus.ABSTAINED
-    assert answer.abstention.category == AbstentionCategory.GENERATION_VALIDATION_FAILURE
+    assert answer.abstention is not None
+    assert (
+        answer.abstention.category.value == AbstentionCategory.GENERATION_VALIDATION_FAILURE.value
+    )
     assert "Gemini API provider failure" in answer.abstention.reason
     assert "temporary provider error" in answer.answer_text
     assert "no verified, artisan-approved evidence" not in answer.answer_text
@@ -951,7 +954,8 @@ async def test_regression_genuine_missing_evidence_causes_abstention() -> None:
     )
 
     assert answer.status == GroundedAnswerStatus.ABSTAINED
-    assert answer.abstention.category == AbstentionCategory.INSUFFICIENT_EVIDENCE
+    assert answer.abstention is not None
+    assert answer.abstention.category.value == AbstentionCategory.INSUFFICIENT_EVIDENCE.value
     assert "terracotta" in answer.abstention.reason
 
 

@@ -18,7 +18,6 @@ class MediaType(StrEnum):
     DOCUMENT = "DOCUMENT"
 
 
-
 class MasterMediaAsset(BaseModel):
     """Immutable primary media asset registered with SHA-256 integrity hash."""
 

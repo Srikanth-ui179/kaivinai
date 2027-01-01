@@ -11,21 +11,24 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Generator
 from pathlib import Path
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
+from pgvector.sqlalchemy import Vector
 from pydantic import ValidationError
-from sqlalchemy.dialects.postgresql import JSONB as PG_JSONB, UUID as PG_UUID
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
-import app.db.models
 from app.db.models.craft import ArtisanProfile, CraftTradition
 from app.db.models.embedding import EmbeddingModel
 from app.db.models.identity import User
-from app.db.models.lesson import Lesson as LessonORM, LessonManual as LessonManualORM, LessonManualChunk as LessonManualChunkORM
+from app.db.models.lesson import Lesson as LessonORM
+from app.db.models.lesson import LessonManual as LessonManualORM
+from app.db.models.lesson import LessonManualChunk as LessonManualChunkORM
 from app.db.models.media import MasterMediaAsset
 from app.domain.lessons import (
     Lesson,
@@ -35,10 +38,11 @@ from app.domain.lessons import (
     LessonStatus,
     ManualStatus,
 )
-from pgvector.sqlalchemy import Vector
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-MIGRATION_PATH = REPO_ROOT / "backend" / "alembic" / "versions" / "f2c4b8a1d0e9_lesson_manual_rag_schema.py"
+MIGRATION_PATH = (
+    REPO_ROOT / "backend" / "alembic" / "versions" / "f2c4b8a1d0e9_lesson_manual_rag_schema.py"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -50,7 +54,7 @@ def _compile_vector_sqlite(type_, compiler, **kw):  # type: ignore[no-untyped-de
 
 
 @pytest.fixture
-def in_memory_db_session():
+def in_memory_db_session() -> Generator[Any, None, None]:
     """Create an isolated in-memory SQLite database session with PRAGMA foreign_keys enabled."""
     engine = sa.create_engine("sqlite:///:memory:")
 
@@ -61,8 +65,8 @@ def in_memory_db_session():
         cursor.close()
 
     Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine)
-    session = Session()
+    session_factory = sessionmaker(bind=engine)
+    session = session_factory()
     try:
         yield session
     finally:
@@ -71,7 +75,7 @@ def in_memory_db_session():
 
 
 @pytest.fixture
-def db_prerequisites(in_memory_db_session):
+def db_prerequisites(in_memory_db_session: Any) -> dict[str, Any]:
     """Seed foundational User, CraftTradition, ArtisanProfile, MasterMediaAsset, and EmbeddingModel."""
     session = in_memory_db_session
 
@@ -230,7 +234,7 @@ class TestLessonDomainInvariants:
             slug="clay-preparation-basics",
         )
         with pytest.raises(ValidationError):
-            lesson.title = "Modified Title"  # type: ignore[misc]
+            lesson.title = "Modified Title"
 
     def test_manual_active_state_requires_published_status(self) -> None:
         """An active manual cannot be in PROCESSING, READY, or SUPERSEDED status."""
@@ -349,17 +353,26 @@ class TestLessonORMMetadata:
         assert "craft_traditions.id" in fk_targets
         assert "master_media_assets.id" in fk_targets
 
-        slug_unique = any(idx.unique and "slug" in [c.name for c in idx.columns] for idx in table.indexes) or table.c.slug.unique
+        slug_unique = (
+            any(idx.unique and "slug" in [c.name for c in idx.columns] for idx in table.indexes)
+            or table.c.slug.unique
+        )
         assert slug_unique is True
         index_names = {idx.name for idx in table.indexes}
-        assert "ix_lessons_slug" not in index_names, "Redundant ix_lessons_slug index should not exist"
+        assert "ix_lessons_slug" not in index_names, (
+            "Redundant ix_lessons_slug index should not exist"
+        )
 
     def test_lesson_manual_composite_unique_and_partial_active_index(self) -> None:
         """Verify composite uniqueness (id, lesson_id) and partial unique index on active manual."""
         table = Base.metadata.tables["lesson_manuals"]
 
         # Check (id, lesson_id) composite unique constraint for chunk FK target
-        uq_constraints = {uq.name: [c.name for c in uq.columns] for uq in table.constraints if isinstance(uq, sa.UniqueConstraint)}
+        uq_constraints = {
+            uq.name: [c.name for c in uq.columns]
+            for uq in table.constraints
+            if isinstance(uq, sa.UniqueConstraint)
+        }
         assert "uq_lesson_manuals_id_lesson_id" in uq_constraints
         assert set(uq_constraints["uq_lesson_manuals_id_lesson_id"]) == {"id", "lesson_id"}
 
@@ -368,16 +381,23 @@ class TestLessonORMMetadata:
         assert set(uq_constraints["uq_lesson_manual_version"]) == {"lesson_id", "version_number"}
 
         # Check partial unique index for active manual
-        index_map = {idx.name: idx for idx in table.indexes}
+        index_map = {str(idx.name): idx for idx in table.indexes}
         assert "uq_lesson_active_manual" in index_map
         active_idx = index_map["uq_lesson_active_manual"]
         assert active_idx.unique is True
         assert str(active_idx.dialect_options["postgresql"]["where"]).strip() == "is_active = TRUE"
 
         # Check check constraint chk_manual_active_published
-        chk_constraints = {ck.name: str(ck.sqltext) for ck in table.constraints if isinstance(ck, sa.CheckConstraint)}
+        chk_constraints = {
+            ck.name: str(ck.sqltext)
+            for ck in table.constraints
+            if isinstance(ck, sa.CheckConstraint)
+        }
         assert "chk_manual_active_published" in chk_constraints
-        assert "is_active = FALSE OR status = 'PUBLISHED'" in chk_constraints["chk_manual_active_published"]
+        assert (
+            "is_active = FALSE OR status = 'PUBLISHED'"
+            in chk_constraints["chk_manual_active_published"]
+        )
 
     def test_chunk_composite_foreign_key_cross_lesson_prevention(self) -> None:
         """Verify composite FK (manual_id, lesson_id) referencing lesson_manuals(id, lesson_id)."""
@@ -416,7 +436,7 @@ class TestLessonORMMetadata:
     def test_chunk_indexes_include_hnsw_cosine(self) -> None:
         """Verify HNSW vector index definition on embedding column."""
         table = Base.metadata.tables["lesson_manual_chunks"]
-        index_map = {idx.name: idx for idx in table.indexes}
+        index_map = {str(idx.name): idx for idx in table.indexes}
 
         assert "ix_manual_chunks_embedding_hnsw" in index_map
         hnsw_idx = index_map["ix_manual_chunks_embedding_hnsw"]
@@ -869,7 +889,10 @@ class TestLessonMigrationSpecification:
         content = MIGRATION_PATH.read_text(encoding="utf-8")
 
         # Down revision must be the actual previous Alembic head
-        assert 'down_revision: str | Sequence[str] | None = "e72f51cfd2db"' in content or 'down_revision = "e72f51cfd2db"' in content
+        assert (
+            'down_revision: str | Sequence[str] | None = "e72f51cfd2db"' in content
+            or 'down_revision = "e72f51cfd2db"' in content
+        )
         assert 'revision: str = "f2c4b8a1d0e9"' in content or 'revision = "f2c4b8a1d0e9"' in content
 
     def test_migration_contains_all_three_tables(self) -> None:
@@ -877,7 +900,9 @@ class TestLessonMigrationSpecification:
         content = MIGRATION_PATH.read_text(encoding="utf-8")
         assert re.search(r'op\.create_table\(\s*["\']lessons["\']', content) is not None
         assert re.search(r'op\.create_table\(\s*["\']lesson_manuals["\']', content) is not None
-        assert re.search(r'op\.create_table\(\s*["\']lesson_manual_chunks["\']', content) is not None
+        assert (
+            re.search(r'op\.create_table\(\s*["\']lesson_manual_chunks["\']', content) is not None
+        )
 
     def test_migration_contains_security_rls_and_privilege_revocations(self) -> None:
         """Verify that Row-Level Security is enabled and PostgREST anon/authenticated grants are revoked."""
@@ -911,5 +936,7 @@ class TestLessonMigrationSpecification:
         assert "ix_lessons_slug" not in content
 
         # Redundant single-column FK on lesson_id -> lessons.id should not exist on chunks
-        chunks_section = content.split('"lesson_manual_chunks"')[1].split('op.create_index')[0]
-        assert "lessons.id" not in chunks_section, "lesson_manual_chunks should not have a direct FK to lessons.id"
+        chunks_section = content.split('"lesson_manual_chunks"')[1].split("op.create_index")[0]
+        assert "lessons.id" not in chunks_section, (
+            "lesson_manual_chunks should not have a direct FK to lessons.id"
+        )

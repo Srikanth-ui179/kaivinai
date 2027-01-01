@@ -6,6 +6,7 @@ called.
 """
 
 import uuid
+from collections.abc import AsyncGenerator
 
 import pytest
 
@@ -20,6 +21,7 @@ from app.repositories import (
     ClaimRepository,
     ConsentRepository,
     CraftRepository,
+    EmbeddingRepository,
     EvidenceRepository,
 )
 from app.services.evidence_service import EvidenceService
@@ -124,7 +126,9 @@ async def test_database_claim_is_retrieved_assembled_and_grounded() -> None:
 
             retrieval = RetrievalService(
                 claim_repo=claim_repo,
-                embedding_repo=None,  # dense retrieval is disabled for this lexical integration test
+                embedding_repo=EmbeddingRepository(
+                    session
+                ),  # dense retrieval disabled via LEXICAL_ONLY
                 consent_repo=consent_repo,
                 evidence_repo=evidence_repo,
                 policy_service=policy_service,
@@ -180,7 +184,7 @@ async def test_database_claim_is_retrieved_assembled_and_grounded() -> None:
 
 
 @pytest.fixture(autouse=True)
-async def dispose_database_engine() -> None:
+async def dispose_database_engine() -> AsyncGenerator[None, None]:
     """Avoid retaining the integration-test connection pool between tests."""
     yield
     await dispose_engine()

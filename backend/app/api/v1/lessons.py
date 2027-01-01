@@ -162,7 +162,6 @@ class ManualIngestRequest(BaseModel):
     )
 
 
-
 class ManualIngestionResponse(BaseModel):
     """Response returned upon manual ingestion attempt."""
 
@@ -192,8 +191,12 @@ class ManualIngestionResponse(BaseModel):
 async def ingest_lesson_manual(
     lesson_id: uuid.UUID,
     payload: ManualIngestRequest,
-    security_context: Annotated[SecurityContext, Depends(require_role(UserRole.ARTISAN, UserRole.ADMIN))],
-    manual_ingestion_service: Annotated[ManualIngestionService, Depends(get_manual_ingestion_service)],
+    security_context: Annotated[
+        SecurityContext, Depends(require_role(UserRole.ARTISAN, UserRole.ADMIN))
+    ],
+    manual_ingestion_service: Annotated[
+        ManualIngestionService, Depends(get_manual_ingestion_service)
+    ],
     lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
     craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
 ) -> ManualIngestionResponse:
@@ -320,7 +323,9 @@ async def get_lesson_manual(
 )
 async def create_lesson(
     payload: LessonCreateRequest,
-    security_context: Annotated[SecurityContext, Depends(require_role(UserRole.ARTISAN, UserRole.ADMIN))],
+    security_context: Annotated[
+        SecurityContext, Depends(require_role(UserRole.ARTISAN, UserRole.ADMIN))
+    ],
     lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
     craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
     evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
@@ -348,7 +353,9 @@ async def create_lesson(
         effective_artisan_id = artisan_profile.id
         effective_artisan_name = artisan_profile.full_name
     else:
-        username_part = security_context.email.split("@")[0] if security_context.email else "Artisan"
+        username_part = (
+            security_context.email.split("@")[0] if security_context.email else "Artisan"
+        )
         new_profile = await craft_repo.create_artisan(
             tradition_id=payload.tradition_id,
             user_id=security_context.user_id,
@@ -399,7 +406,9 @@ async def create_lesson(
         difficulty_level=payload.difficulty_level,
         status=LessonStatus.DRAFT,
         video_media_id=payload.video_media_id,
-        video_external_url=payload.video_external_url.strip() if payload.video_external_url else None,
+        video_external_url=payload.video_external_url.strip()
+        if payload.video_external_url
+        else None,
     )
 
     return LessonDetailResponse(
@@ -427,7 +436,9 @@ async def create_lesson(
     summary="List all craft lessons authored by the authenticated artisan",
 )
 async def list_my_lessons(
-    security_context: Annotated[SecurityContext, Depends(require_role(UserRole.ARTISAN, UserRole.ADMIN))],
+    security_context: Annotated[
+        SecurityContext, Depends(require_role(UserRole.ARTISAN, UserRole.ADMIN))
+    ],
     lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
     craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
     limit: int = 50,
@@ -507,7 +518,9 @@ async def get_lesson(
     lesson_id: uuid.UUID,
     lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
     craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
-    security_context: Annotated[SecurityContext | None, Depends(get_optional_security_context)] = None,
+    security_context: Annotated[
+        SecurityContext | None, Depends(get_optional_security_context)
+    ] = None,
 ) -> LessonDetailResponse:
     """Retrieve full details of a craft lesson for student learning.
 
@@ -575,7 +588,9 @@ async def get_lesson(
 )
 async def publish_lesson(
     lesson_id: uuid.UUID,
-    security_context: Annotated[SecurityContext, Depends(require_role(UserRole.ARTISAN, UserRole.ADMIN))],
+    security_context: Annotated[
+        SecurityContext, Depends(require_role(UserRole.ARTISAN, UserRole.ADMIN))
+    ],
     lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
     craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
 ) -> LessonDetailResponse:
@@ -603,7 +618,9 @@ async def publish_lesson(
         )
 
     # 1. Validate video source (vault media or external link) per domain rule
-    if lesson.video_media_id is None and not (lesson.video_external_url and lesson.video_external_url.strip()):
+    if lesson.video_media_id is None and not (
+        lesson.video_external_url and lesson.video_external_url.strip()
+    ):
         raise ValidationError(
             message="A lesson must provide a video_external_url or video_media_id before it can be published.",
             code="MISSING_VIDEO_SOURCE",
@@ -705,7 +722,9 @@ async def get_active_manual_document(
     lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
     evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
     craft_repo: Annotated[CraftRepository, Depends(get_craft_repository)],
-    security_context: Annotated[SecurityContext | None, Depends(get_optional_security_context)] = None,
+    security_context: Annotated[
+        SecurityContext | None, Depends(get_optional_security_context)
+    ] = None,
 ) -> ManualDocumentResponse:
     """Resolve a secure, time-limited presigned URL to view the active published PDF manual.
 
@@ -831,7 +850,9 @@ class LessonQAResponse(BaseModel):
 async def ask_lesson_question(
     lesson_id: uuid.UUID,
     payload: LessonQARequest,
-    security_context: Annotated[SecurityContext, Depends(require_role(UserRole.LEARNER, UserRole.ARTISAN, UserRole.ADMIN))],
+    security_context: Annotated[
+        SecurityContext, Depends(require_role(UserRole.LEARNER, UserRole.ARTISAN, UserRole.ADMIN))
+    ],
     lesson_qa_service: Annotated[LessonQAService, Depends(get_lesson_qa_service)],
 ) -> LessonQAResponse:
     """Answer student questions strictly bounded by the lesson's active published PDF manual.
@@ -869,4 +890,3 @@ async def ask_lesson_question(
         abstention_category=result.abstention_category,
         abstention_reason=result.abstention_reason,
     )
-

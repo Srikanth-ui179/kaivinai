@@ -36,4 +36,3 @@ api_v1_router.include_router(qa_router)
 api_v1_router.include_router(terms_router)
 api_v1_router.include_router(jobs_router)
 api_v1_router.include_router(lessons_router)
-

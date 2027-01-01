@@ -18,7 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, generate_uuid7
 
@@ -91,10 +91,10 @@ class Lesson(Base, TimestampMixin):
         ),
     )
 
-    artisan: Mapped["ArtisanProfile"] = relationship()
-    tradition: Mapped["CraftTradition"] = relationship()
-    video_media: Mapped["MasterMediaAsset | None"] = relationship()
-    manuals: Mapped[list["LessonManual"]] = relationship(
+    artisan: Mapped[ArtisanProfile] = relationship()
+    tradition: Mapped[CraftTradition] = relationship()
+    video_media: Mapped[MasterMediaAsset | None] = relationship()
+    manuals: Mapped[list[LessonManual]] = relationship(
         back_populates="lesson",
         cascade="all, delete-orphan",
     )
@@ -192,9 +192,9 @@ class LessonManual(Base, TimestampMixin):
         CheckConstraint("total_chunks >= 0", name="chk_manual_chunks_non_negative"),
     )
 
-    lesson: Mapped["Lesson"] = relationship(back_populates="manuals")
-    media_asset: Mapped["MasterMediaAsset"] = relationship()
-    chunks: Mapped[list["LessonManualChunk"]] = relationship(
+    lesson: Mapped[Lesson] = relationship(back_populates="manuals")
+    media_asset: Mapped[MasterMediaAsset] = relationship()
+    chunks: Mapped[list[LessonManualChunk]] = relationship(
         back_populates="manual",
         cascade="all, delete-orphan",
     )
@@ -293,11 +293,11 @@ class LessonManualChunk(Base, TimestampMixin):
         ),
     )
 
-    lesson: Mapped["Lesson"] = relationship(
+    lesson: Mapped[Lesson] = relationship(
         primaryjoin="LessonManualChunk.lesson_id == foreign(Lesson.id)",
         viewonly=True,
     )
-    manual: Mapped["LessonManual"] = relationship(back_populates="chunks", overlaps="lesson")
+    manual: Mapped[LessonManual] = relationship(back_populates="chunks", overlaps="lesson")
 
 
 __all__ = [

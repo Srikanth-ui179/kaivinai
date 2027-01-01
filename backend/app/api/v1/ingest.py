@@ -308,9 +308,7 @@ async def direct_media_upload(
     # Consent deed resolution: require explicit or existing active unrevoked deed (never auto-create)
     if consent_deed_id is None:
         active_deeds = await consent_repo.list_active_deeds_for_artisan(target_artisan_id)
-        unrevoked_deeds = [
-            d for d in active_deeds if not d.is_revoked and d.revoked_at is None
-        ]
+        unrevoked_deeds = [d for d in active_deeds if not d.is_revoked and d.revoked_at is None]
         if not unrevoked_deeds:
             raise AuthorizationError(
                 message=(

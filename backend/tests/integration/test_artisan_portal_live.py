@@ -12,17 +12,23 @@ Verifies end-to-end:
 
 from __future__ import annotations
 
+import io
 import uuid
+
 import pytest
 from pypdf import PdfWriter
-import io
 
 from app.adapters.interfaces import EmbeddingProvider
-from app.adapters.storage.base import StorageAdapter, StorageObject, StorageObjectMetadata
+from app.adapters.storage.base import (
+    PresignedUrlResult,
+    StorageAdapter,
+    StorageObject,
+    StorageObjectMetadata,
+)
 from app.db.session import get_async_session
 from app.domain.consent import AccessScope, UsageRights
-from app.domain.evidence import MasterMediaAsset, MediaType
-from app.domain.identity import SecurityContext, UserRole
+from app.domain.evidence import MediaType
+from app.domain.identity import UserRole
 from app.domain.lessons import LessonDifficulty, LessonStatus, ManualStatus
 from app.repositories import (
     AuditRepository,
@@ -33,7 +39,7 @@ from app.repositories import (
     LessonRepository,
     UserRepository,
 )
-from app.services.pdf_service import ManualIngestionService, pdf_service
+from app.services.pdf_service import ManualIngestionService
 from tests.unit.test_pdf_service import build_synthetic_pdf
 
 
@@ -64,15 +70,24 @@ class LiveIntegrationMockStorageAdapter(StorageAdapter):
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
 
-    def put_object(self, key: str, data: bytes, metadata: dict | None = None) -> None:
+    async def put_object(
+        self,
+        key: str,
+        data: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> StorageObjectMetadata:
         self.objects[key] = data
+        return StorageObjectMetadata(
+            key=key,
+            content_length=len(data),
+            content_type=content_type,
+        )
 
     async def get_object(self, key: str) -> StorageObject:
         if key not in self.objects:
             raise KeyError(f"Key {key} not found")
         data = self.objects[key]
         return StorageObject(
-            key=key,
             content=data,
             metadata=StorageObjectMetadata(
                 key=key,
@@ -81,24 +96,41 @@ class LiveIntegrationMockStorageAdapter(StorageAdapter):
             ),
         )
 
-    def delete_object(self, key: str) -> None:
-        self.objects.pop(key, None)
+    async def delete_object(self, key: str) -> bool:
+        return self.objects.pop(key, None) is not None
 
-    async def head_object(self, key: str) -> StorageObjectMetadata:
-        data = self.objects[key]
+    async def head_object(self, key: str) -> StorageObjectMetadata | None:
+        data = self.objects.get(key)
+        if data is None:
+            return None
         return StorageObjectMetadata(
             key=key,
             content_length=len(data),
             content_type="application/pdf",
         )
 
-    def generate_presigned_put_url(self, key: str, expires_in_seconds: int = 3600):
+    def generate_presigned_put_url(
+        self,
+        key: str,
+        content_type: str = "application/octet-stream",
+        expires_in_seconds: int = 900,
+    ) -> PresignedUrlResult:
         raise NotImplementedError
 
-    def generate_presigned_get_url(self, key: str, expires_in_seconds: int = 3600):
+    def generate_presigned_get_url(
+        self,
+        key: str,
+        expires_in_seconds: int = 300,
+        response_content_disposition: str | None = None,
+    ) -> PresignedUrlResult:
         raise NotImplementedError
 
-    def promote_staging_to_vault(self, staging_key: str, vault_key: str, expected_sha256: str) -> str:
+    async def promote_staging_to_vault(
+        self,
+        staging_key: str,
+        vault_key: str,
+        expected_sha256: str | None = None,
+    ) -> StorageObjectMetadata:
         raise NotImplementedError
 
 
@@ -112,7 +144,7 @@ def build_two_page_pdf_bytes() -> bytes:
 
 
 @pytest.mark.asyncio
-async def test_live_artisan_lesson_lifecycle_and_catalog():
+async def test_live_artisan_lesson_lifecycle_and_catalog() -> None:
     """End-to-end integration test of lesson creation, manual ingestion, and publication."""
     async for session in get_async_session():
         async with session.begin_nested():
@@ -168,20 +200,22 @@ async def test_live_artisan_lesson_lifecycle_and_catalog():
 
             # 3. List my lessons
             my_lessons = await lesson_repo.list_lessons_by_artisan(artisan.id)
-            assert any(l.id == lesson.id for l in my_lessons)
+            assert any(item.id == lesson.id for item in my_lessons)
 
             # 4. Draft lesson must NOT appear in public catalog
             catalog = await lesson_repo.list_published_lessons()
-            assert not any(l.id == lesson.id for l in catalog)
+            assert not any(item.id == lesson.id for item in catalog)
 
             # 5. Ingest PDF manual
-            pdf_bytes = build_synthetic_pdf([
-                "Step 1: Apply French chalk mixed with Arabic gum to create the relief gesso paste.",
-                "Step 2: Press pure 22-carat gold leaf over the raised gesso work carefully.",
-            ])
+            pdf_bytes = build_synthetic_pdf(
+                [
+                    "Step 1: Apply French chalk mixed with Arabic gum to create the relief gesso paste.",
+                    "Step 2: Press pure 22-carat gold leaf over the raised gesso work carefully.",
+                ]
+            )
             storage = LiveIntegrationMockStorageAdapter()
             s3_key = f"vault/manuals/{uuid.uuid4()}.pdf"
-            storage.put_object(s3_key, pdf_bytes)
+            await storage.put_object(s3_key, pdf_bytes, content_type="application/pdf")
 
             media = await evidence_repo.create_master_media(
                 artisan_id=artisan.id,
@@ -194,7 +228,7 @@ async def test_live_artisan_lesson_lifecycle_and_catalog():
                 media_type=MediaType.DOCUMENT,
             )
 
-            deed = await consent_repo.create_deed(
+            await consent_repo.create_deed(
                 artisan_id=artisan.id,
                 access_scope=AccessScope.PUBLIC,
                 usage_rights=UsageRights.EDUCATIONAL_NON_COMMERCIAL,
@@ -231,12 +265,14 @@ async def test_live_artisan_lesson_lifecycle_and_catalog():
             assert active_manual.is_active is True
 
             # 6. Publish the lesson
-            published_lesson = await lesson_repo.update_lesson_status(lesson.id, LessonStatus.PUBLISHED)
+            published_lesson = await lesson_repo.update_lesson_status(
+                lesson.id, LessonStatus.PUBLISHED
+            )
             assert published_lesson is not None
             assert published_lesson.status == LessonStatus.PUBLISHED
 
             # 7. Verify published lesson now appears in student catalog with active manual flag
             updated_catalog = await lesson_repo.list_published_lessons()
-            matching = [l for l in updated_catalog if l.id == lesson.id]
+            matching = [item for item in updated_catalog if item.id == lesson.id]
             assert len(matching) == 1
             assert matching[0].title == lesson_title

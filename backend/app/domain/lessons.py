@@ -71,11 +71,15 @@ class Lesson(BaseModel):
         return stripped
 
     @model_validator(mode="after")
-    def validate_video_source_for_published_lesson(self) -> "Lesson":
+    def validate_video_source_for_published_lesson(self) -> Lesson:
         """Published lessons must provide a verifiable video source (vault media or external link)."""
         if self.status == LessonStatus.PUBLISHED:
-            if self.video_media_id is None and not (self.video_external_url and self.video_external_url.strip()):
-                raise ValueError("A published lesson must provide a video_media_id or video_external_url.")
+            if self.video_media_id is None and not (
+                self.video_external_url and self.video_external_url.strip()
+            ):
+                raise ValueError(
+                    "A published lesson must provide a video_media_id or video_external_url."
+                )
         return self
 
 
@@ -100,7 +104,7 @@ class LessonManual(BaseModel):
     updated_at: datetime = Field(default_factory=utc_now)
 
     @model_validator(mode="after")
-    def validate_active_state_consistency(self) -> "LessonManual":
+    def validate_active_state_consistency(self) -> LessonManual:
         """Active manual must be in PUBLISHED state with extractable content."""
         if self.is_active and self.status != ManualStatus.PUBLISHED:
             raise ValueError("An active lesson manual must be in PUBLISHED status.")
@@ -115,13 +119,17 @@ class LessonManualChunk(BaseModel):
     id: uuid.UUID = Field(default_factory=generate_uuid7)
     lesson_id: uuid.UUID
     manual_id: uuid.UUID
-    page_number: int = Field(..., ge=1, description="One-based physical page number matching student PDF viewer.")
+    page_number: int = Field(
+        ..., ge=1, description="One-based physical page number matching student PDF viewer."
+    )
     chunk_index: int = Field(..., ge=0, description="Zero-based sequence index within the manual.")
     content: str
     char_count: int = Field(..., ge=0)
     word_count: int = Field(..., ge=0)
     model_id: uuid.UUID
-    expected_dimensions: int = Field(default=1024, description="Configured pgvector dimensionality.")
+    expected_dimensions: int = Field(
+        default=1024, description="Configured pgvector dimensionality."
+    )
     embedding: list[float] | None = None
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
@@ -135,9 +143,11 @@ class LessonManualChunk(BaseModel):
         return stripped
 
     @model_validator(mode="after")
-    def validate_embedding_dimensions(self) -> "LessonManualChunk":
+    def validate_embedding_dimensions(self) -> LessonManualChunk:
         if self.expected_dimensions != 1024:
-            raise ValueError(f"expected_dimensions must be 1024, received {self.expected_dimensions}.")
+            raise ValueError(
+                f"expected_dimensions must be 1024, received {self.expected_dimensions}."
+            )
         if self.embedding is not None and len(self.embedding) != self.expected_dimensions:
             raise ValueError(
                 f"Embedding vector dimension {len(self.embedding)} does not match expected {self.expected_dimensions}."

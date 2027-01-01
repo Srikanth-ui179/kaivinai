@@ -46,11 +46,7 @@ from app.services.pdf_service import (
 def create_minimal_page_pdf(text: str) -> bytes:
     """Generate a syntactically valid single-page PDF with exact xref table."""
     # Escape parenthesis for PDF string literals
-    safe_text = (
-        text.replace("\\", "\\\\")
-        .replace("(", "\\(")
-        .replace(")", "\\)")
-    )
+    safe_text = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
     stream_bytes = f"BT /F1 12 Tf 72 712 Td ({safe_text}) Tj ET".encode("latin1")
 
     header = b"%PDF-1.4\n"
@@ -85,10 +81,9 @@ def create_minimal_page_pdf(text: str) -> bytes:
     for off in offsets[1:]:
         xref += f"{off:010d} 00000 n \n".encode("latin1")
 
-    trailer = (
-        f"trailer << /Size 6 /Root 1 0 R >>\n"
-        f"startxref\n{xref_offset}\n%%EOF\n"
-    ).encode("latin1")
+    trailer = (f"trailer << /Size 6 /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n").encode(
+        "latin1"
+    )
 
     return header + obj1 + obj2 + obj3 + obj4 + obj5 + xref + trailer
 
@@ -363,7 +358,7 @@ def test_extracted_pdf_page_immutability() -> None:
 
     with pytest.raises(ValidationError):
         # Attempting to mutate a frozen Pydantic model must raise ValidationError
-        page.text = "Tampered text"  # type: ignore[misc]
+        page.text = "Tampered text"
 
 
 def test_extracted_pdf_page_validation_bounds() -> None:
@@ -456,7 +451,9 @@ def test_chunk_page_text_punctuation_boundaries() -> None:
     full_page = s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8
     assert len(full_page) > 750
 
-    chunks = chunk_page_text(full_page, page_number=1, start_chunk_index=0, target_size=750, overlap=120)
+    chunks = chunk_page_text(
+        full_page, page_number=1, start_chunk_index=0, target_size=750, overlap=120
+    )
 
     assert len(chunks) >= 2
     # First chunk must end at a sentence ending (period), not mid-word
@@ -491,7 +488,9 @@ def test_chunk_page_text_overlap() -> None:
     long_text = "".join(sentences)
     assert len(long_text) > 2000
 
-    chunks = chunk_page_text(long_text, page_number=2, start_chunk_index=0, target_size=750, overlap=120)
+    chunks = chunk_page_text(
+        long_text, page_number=2, start_chunk_index=0, target_size=750, overlap=120
+    )
     assert len(chunks) >= 3
 
     # Consecutive chunks must share text
@@ -502,11 +501,12 @@ def test_chunk_page_text_overlap() -> None:
         # Find shared substring at the boundary
         # End of c1 should overlap with start of c2
         words_c1 = c1.split()
-        words_c2 = c2.split()
 
         # At least 2 consecutive words from c1 should appear in c2
         shared_phrase = " ".join(words_c1[-3:])
-        assert shared_phrase in c2, f"Expected '{shared_phrase}' from chunk {i} to appear in chunk {i+1}"
+        assert shared_phrase in c2, (
+            f"Expected '{shared_phrase}' from chunk {i} to appear in chunk {i + 1}"
+        )
 
 
 def test_chunk_page_text_long_text() -> None:
@@ -518,7 +518,9 @@ def test_chunk_page_text_long_text() -> None:
         "floral patterns with a sharp steel stylus before hammering silver wires into the engraved grooves. "
     )
     long_page = base_paragraph * 10  # ~3800 chars
-    chunks = chunk_page_text(long_page, page_number=4, start_chunk_index=10, target_size=750, overlap=120)
+    chunks = chunk_page_text(
+        long_page, page_number=4, start_chunk_index=10, target_size=750, overlap=120
+    )
 
     assert len(chunks) >= 4
     # All chunks must belong to page 4
@@ -620,7 +622,7 @@ def test_pdf_chunk_immutability_and_validation() -> None:
     )
 
     with pytest.raises(ValidationError):
-        chunk.content = "Modified chunk text"  # type: ignore[misc]
+        chunk.content = "Modified chunk text"
 
     with pytest.raises(ValidationError):
         # Negative chunk_index is forbidden (ge=0)
@@ -635,10 +637,12 @@ def test_pdf_chunk_immutability_and_validation() -> None:
 
 def test_extract_pdf_pages_includes_chunks_by_default() -> None:
     """Assert end-to-end extract_pdf_pages generates chunks automatically."""
-    pdf_bytes = build_synthetic_pdf([
-        "Lesson 1: Natural Pigment Preparation from Indigo leaves.",
-        "Lesson 2: Setting the Warp and Weft on the pit loom.",
-    ])
+    pdf_bytes = build_synthetic_pdf(
+        [
+            "Lesson 1: Natural Pigment Preparation from Indigo leaves.",
+            "Lesson 2: Setting the Warp and Weft on the pit loom.",
+        ]
+    )
 
     result = extract_pdf_pages(pdf_bytes)
 
@@ -653,4 +657,3 @@ def test_extract_pdf_pages_includes_chunks_by_default() -> None:
     assert result.chunks[1].chunk_index == 1
     assert result.chunks[1].page_number == 2
     assert "pit loom" in result.chunks[1].content
-

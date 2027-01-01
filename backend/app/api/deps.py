@@ -129,7 +129,6 @@ async def get_lesson_repository(
     return LessonRepository(session)
 
 
-
 class StorageNotConfiguredError(StorageError, AppError):
     """Raised when object storage is unconfigured in the current environment."""
 
@@ -411,7 +410,9 @@ async def get_lesson_qa_service(
     lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
     embedding_provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
     generation_provider: Annotated[GroundedGenerationProvider, Depends(get_generation_adapter)],
-    retrieval_service: Annotated[LessonManualRetrievalService, Depends(get_lesson_retrieval_service)],
+    retrieval_service: Annotated[
+        LessonManualRetrievalService, Depends(get_lesson_retrieval_service)
+    ],
     audit_repo: Annotated[AuditRepository, Depends(get_audit_repository)],
 ) -> LessonQAService:
     """Provide LessonQAService instance with retrieval, generation, validation, and audit tracking."""

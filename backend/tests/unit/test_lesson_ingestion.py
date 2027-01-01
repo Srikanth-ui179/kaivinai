@@ -42,21 +42,16 @@ Validates:
 
 from __future__ import annotations
 
-import io
 import math
 import uuid
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from pydantic import ValidationError as PydanticValidationError
-from pypdf import PdfWriter
 
-from app.adapters.interfaces import EmbeddingProvider
 from app.adapters.storage.base import StorageAdapter, StorageObject, StorageObjectMetadata
 from app.core.errors import (
     AuthorizationError,
-    NotFoundError,
     ValidationError,
 )
 from app.domain.consent import AccessScope, ConsentDeed, UsageRights
@@ -77,22 +72,13 @@ from app.repositories.embedding_repo import EmbeddingRepository
 from app.repositories.evidence_repo import EvidenceRepository
 from app.repositories.lesson_repo import LessonRepository
 from app.services.pdf_service import (
-    EmptyPDFError,
-    EncryptedPDFError,
-    ExtractedPDFPage,
     InvalidPDFError,
     ManualIngestionError,
     ManualIngestionResult,
     ManualIngestionService,
-    PDFChunk,
-    PDFExtractionResult,
-    PDFPageStatus,
-    PDFService,
     ScannedPDFError,
-    pdf_service,
 )
-from tests.unit.test_pdf_service import build_synthetic_pdf, create_minimal_page_pdf
-
+from tests.unit.test_pdf_service import build_synthetic_pdf
 
 # ==============================================================================
 # Test Fixtures & Factories
@@ -173,7 +159,13 @@ def create_sample_embedding_model(
 class DummyMockEmbeddingProvider:
     """Mock embedding provider producing 1024-dimensional normalized vectors."""
 
-    def __init__(self, dimension: int = 1024, should_fail: bool = False, return_bad_dim: bool = False, return_nan: bool = False):
+    def __init__(
+        self,
+        dimension: int = 1024,
+        should_fail: bool = False,
+        return_bad_dim: bool = False,
+        return_nan: bool = False,
+    ):
         self.dimension = dimension
         self.should_fail = should_fail
         self.return_bad_dim = return_bad_dim
@@ -181,7 +173,9 @@ class DummyMockEmbeddingProvider:
         self.call_count = 0
         self.received_batches: list[list[str]] = []
 
-    async def embed_texts(self, texts: list[str], input_type: str = "DOCUMENT") -> list[list[float]]:
+    async def embed_texts(
+        self, texts: list[str], input_type: str = "DOCUMENT"
+    ) -> list[list[float]]:
         self.call_count += 1
         self.received_batches.append(texts)
         if self.should_fail:
@@ -189,7 +183,7 @@ class DummyMockEmbeddingProvider:
 
         dim = 768 if self.return_bad_dim else self.dimension
         results: list[list[float]] = []
-        for text in texts:
+        for _text in texts:
             if self.return_nan:
                 vec = [float("nan")] * dim
             else:
@@ -205,7 +199,7 @@ class DummyMockEmbeddingProvider:
 
 
 @pytest.mark.asyncio
-async def test_unauthorized_artisan_fails_closed():
+async def test_unauthorized_artisan_fails_closed() -> None:
     """Verify that an artisan who does not own the lesson is strictly rejected (403 UNAUTHORIZED_ARTISAN)."""
     artisan_owner = uuid.uuid4()
     unauthorized_artisan = uuid.uuid4()
@@ -243,7 +237,7 @@ async def test_unauthorized_artisan_fails_closed():
 
 
 @pytest.mark.asyncio
-async def test_cross_artisan_media_fails_closed():
+async def test_cross_artisan_media_fails_closed() -> None:
     """Verify that using a media asset belonging to another artisan is rejected (403 CROSS_ARTISAN_MEDIA_PROHIBITED)."""
     artisan_id = uuid.uuid4()
     other_artisan_id = uuid.uuid4()
@@ -284,7 +278,7 @@ async def test_cross_artisan_media_fails_closed():
 
 
 @pytest.mark.asyncio
-async def test_missing_consent_deed_fails_closed():
+async def test_missing_consent_deed_fails_closed() -> None:
     """Verify that ingestion fails closed if no consent deed exists for artisan or media (CONSENT_REQUIRED)."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -321,7 +315,7 @@ async def test_missing_consent_deed_fails_closed():
 
 
 @pytest.mark.asyncio
-async def test_revoked_media_consent_deed_fails_closed():
+async def test_revoked_media_consent_deed_fails_closed() -> None:
     """Verify that a revoked media-specific consent deed blocks ingestion even if artisan has an active deed."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -363,7 +357,7 @@ async def test_revoked_media_consent_deed_fails_closed():
 
 
 @pytest.mark.asyncio
-async def test_ai_processing_prohibited_consent_fails_closed():
+async def test_ai_processing_prohibited_consent_fails_closed() -> None:
     """Verify that consent without allows_ai_processing=True fails closed (CONSENT_AI_PROCESSING_PROHIBITED)."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -405,7 +399,7 @@ async def test_ai_processing_prohibited_consent_fails_closed():
 
 
 @pytest.mark.asyncio
-async def test_cross_artisan_consent_deed_fails_closed():
+async def test_cross_artisan_consent_deed_fails_closed() -> None:
     """Verify that a consent deed belonging to a different artisan is rejected (UNAUTHORIZED_ARTISAN or CONSENT_REQUIRED)."""
     artisan_id = uuid.uuid4()
     other_artisan_id = uuid.uuid4()
@@ -451,7 +445,7 @@ async def test_cross_artisan_consent_deed_fails_closed():
 
 
 @pytest.mark.asyncio
-async def test_consent_deed_bound_to_different_media_fails_closed():
+async def test_consent_deed_bound_to_different_media_fails_closed() -> None:
     """Verify that a consent deed bound to a different media asset fails closed (CONSENT_MEDIA_MISMATCH)."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -502,7 +496,7 @@ async def test_consent_deed_bound_to_different_media_fails_closed():
 
 
 @pytest.mark.asyncio
-async def test_non_pdf_media_asset_rejected():
+async def test_non_pdf_media_asset_rejected() -> None:
     """Verify that a media asset with non-PDF MIME type is rejected immediately."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -538,7 +532,7 @@ async def test_non_pdf_media_asset_rejected():
 
 
 @pytest.mark.asyncio
-async def test_oversized_pdf_rejected():
+async def test_oversized_pdf_rejected() -> None:
     """Verify that a PDF exceeding configured max size (50MB) is rejected before processing."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -572,7 +566,7 @@ async def test_oversized_pdf_rejected():
 
 
 @pytest.mark.asyncio
-async def test_scanned_pdf_fails_and_marks_version_failed():
+async def test_scanned_pdf_fails_and_marks_version_failed() -> None:
     """Verify that a scanned PDF with no extractable text marks manual FAILED (SCANNED_PDF_REJECTED)."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -633,7 +627,7 @@ async def test_scanned_pdf_fails_and_marks_version_failed():
 
 
 @pytest.mark.asyncio
-async def test_corrupted_pdf_marks_version_failed():
+async def test_corrupted_pdf_marks_version_failed() -> None:
     """Verify that corrupt binary input marks manual FAILED (CORRUPTED_PDF_REJECTED)."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -694,7 +688,7 @@ async def test_corrupted_pdf_marks_version_failed():
 
 
 @pytest.mark.asyncio
-async def test_embedding_provider_failure_marks_version_failed():
+async def test_embedding_provider_failure_marks_version_failed() -> None:
     """Verify that an embedding provider failure records manual failure and preserves prior version."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -754,7 +748,7 @@ async def test_embedding_provider_failure_marks_version_failed():
 
 
 @pytest.mark.asyncio
-async def test_wrong_embedding_dimension_rejected():
+async def test_wrong_embedding_dimension_rejected() -> None:
     """Verify that an embedding provider returning the wrong dimension (e.g. 768) is rejected."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -814,7 +808,7 @@ async def test_wrong_embedding_dimension_rejected():
 
 
 @pytest.mark.asyncio
-async def test_non_finite_embedding_rejected():
+async def test_non_finite_embedding_rejected() -> None:
     """Verify that non-finite embedding vector values (NaN or Inf) are rejected."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -874,7 +868,7 @@ async def test_non_finite_embedding_rejected():
 
 
 @pytest.mark.asyncio
-async def test_inactive_embedding_model_in_registry_rejected():
+async def test_inactive_embedding_model_in_registry_rejected() -> None:
     """Verify that an inactive embedding model in the registry fails ingestion."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -938,7 +932,7 @@ async def test_inactive_embedding_model_in_registry_rejected():
 
 
 @pytest.mark.asyncio
-async def test_successful_ingestion_and_atomic_activation():
+async def test_successful_ingestion_and_atomic_activation() -> None:
     """Verify complete successful pipeline: 1-based page numbers, batch embeddings, chunk persistence, activation."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -1041,6 +1035,7 @@ async def test_successful_ingestion_and_atomic_activation():
         assert c.manual_id == manual_id
         assert c.model_id == embedding_model.id
         assert c.expected_dimensions == 1024
+        assert c.embedding is not None
         assert len(c.embedding) == 1024
 
     # 4. Atomic activation called with row locking
@@ -1056,8 +1051,9 @@ async def test_successful_ingestion_and_atomic_activation():
 
     # 5. Audit entry created
     audit_repo.record_audit_event.assert_called_once()
-    assert audit_repo.record_audit_event.call_args.kwargs["action_type"] == "LESSON_MANUAL_ACTIVATED"
-
+    assert (
+        audit_repo.record_audit_event.call_args.kwargs["action_type"] == "LESSON_MANUAL_ACTIVATED"
+    )
 
 
 # ==============================================================================
@@ -1066,7 +1062,7 @@ async def test_successful_ingestion_and_atomic_activation():
 
 
 @pytest.mark.asyncio
-async def test_failed_replacement_preserves_previous_active_manual():
+async def test_failed_replacement_preserves_previous_active_manual() -> None:
     """Verify that when replacing version 1 with a failing version 2, version 1 remains published and active."""
     artisan_id = uuid.uuid4()
     lesson = create_sample_lesson(artisan_id=artisan_id)
@@ -1147,12 +1143,11 @@ async def test_failed_replacement_preserves_previous_active_manual():
 
 
 @pytest.mark.asyncio
-async def test_persist_chunks_idempotency_clears_prior_chunks():
+async def test_persist_chunks_idempotency_clears_prior_chunks() -> None:
     """Verify that calling persist_chunks replaces chunks idempotently without duplicating records."""
     mock_session = AsyncMock()
     mock_session.add = MagicMock()
     repo = LessonRepository(session=mock_session)
-
 
     manual_id = uuid.uuid4()
     lesson_id = uuid.uuid4()
@@ -1186,7 +1181,7 @@ async def test_persist_chunks_idempotency_clears_prior_chunks():
 # ==============================================================================
 
 
-def test_api_routes_registered_under_lessons_prefix():
+def test_api_routes_registered_under_lessons_prefix() -> None:
     """Verify that /v1/lessons routes are mounted in FastAPI application router."""
     from app.main import app
 
@@ -1198,16 +1193,17 @@ def test_api_routes_registered_under_lessons_prefix():
     assert "/v1/lessons/{lesson_id}/manuals/{manual_id}" in paths
 
 
-def test_api_ingest_lesson_manual_success():
+def test_api_ingest_lesson_manual_success() -> None:
     """Verify POST /v1/lessons/{lesson_id}/manuals wire contract for successful artisan ingestion."""
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.api.deps import (
-        get_security_context,
-        get_lesson_repository,
         get_craft_repository,
+        get_lesson_repository,
         get_manual_ingestion_service,
+        get_security_context,
     )
+    from app.main import app
 
     artisan_id = uuid.uuid4()
     lesson_id = uuid.uuid4()
@@ -1227,7 +1223,9 @@ def test_api_ingest_lesson_manual_success():
     mock_lesson_repo.get_lesson.return_value = lesson
 
     mock_craft_repo = AsyncMock()
-    mock_craft_repo.get_artisan_by_user_id.return_value = None  # Fallback to security_context.user_id
+    mock_craft_repo.get_artisan_by_user_id.return_value = (
+        None  # Fallback to security_context.user_id
+    )
 
     mock_ingestion_service = AsyncMock(spec=ManualIngestionService)
     mock_ingestion_service.ingest_manual.return_value = ManualIngestionResult(
@@ -1271,11 +1269,12 @@ def test_api_ingest_lesson_manual_success():
         app.dependency_overrides.clear()
 
 
-def test_api_ingest_lesson_manual_forbidden_for_learner():
+def test_api_ingest_lesson_manual_forbidden_for_learner() -> None:
     """Verify POST /v1/lessons/{lesson_id}/manuals strictly rejects learner caller (HTTP 403)."""
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.api.deps import get_security_context
+    from app.main import app
 
     learner_id = uuid.uuid4()
     lesson_id = uuid.uuid4()
@@ -1305,16 +1304,17 @@ def test_api_ingest_lesson_manual_forbidden_for_learner():
         app.dependency_overrides.clear()
 
 
-def test_api_ingest_lesson_manual_lesson_not_found():
+def test_api_ingest_lesson_manual_lesson_not_found() -> None:
     """Verify POST /v1/lessons/{lesson_id}/manuals returns 404 when lesson does not exist."""
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.api.deps import (
-        get_security_context,
-        get_lesson_repository,
         get_craft_repository,
+        get_lesson_repository,
         get_manual_ingestion_service,
+        get_security_context,
     )
+    from app.main import app
 
     artisan_id = uuid.uuid4()
     non_existent_lesson_id = uuid.uuid4()
@@ -1350,11 +1350,12 @@ def test_api_ingest_lesson_manual_lesson_not_found():
         app.dependency_overrides.clear()
 
 
-def test_api_list_lesson_manuals():
+def test_api_list_lesson_manuals() -> None:
     """Verify GET /v1/lessons/{lesson_id}/manuals returns all versions in descending order."""
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.api.deps import get_lesson_repository
+    from app.main import app
 
     lesson_id = uuid.uuid4()
     artisan_id = uuid.uuid4()
@@ -1406,11 +1407,12 @@ def test_api_list_lesson_manuals():
         app.dependency_overrides.clear()
 
 
-def test_api_get_active_lesson_manual():
+def test_api_get_active_lesson_manual() -> None:
     """Verify GET /v1/lessons/{lesson_id}/manuals/active returns active published version."""
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.api.deps import get_lesson_repository
+    from app.main import app
 
     lesson_id = uuid.uuid4()
     artisan_id = uuid.uuid4()
@@ -1449,11 +1451,12 @@ def test_api_get_active_lesson_manual():
         app.dependency_overrides.clear()
 
 
-def test_api_get_active_lesson_manual_not_found():
+def test_api_get_active_lesson_manual_not_found() -> None:
     """Verify GET /v1/lessons/{lesson_id}/manuals/active returns 404 when no active manual exists."""
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.api.deps import get_lesson_repository
+    from app.main import app
 
     lesson_id = uuid.uuid4()
     artisan_id = uuid.uuid4()
@@ -1476,11 +1479,12 @@ def test_api_get_active_lesson_manual_not_found():
         app.dependency_overrides.clear()
 
 
-def test_api_get_lesson_manual_by_id():
+def test_api_get_lesson_manual_by_id() -> None:
     """Verify GET /v1/lessons/{lesson_id}/manuals/{manual_id} returns specific manual version."""
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.api.deps import get_lesson_repository
+    from app.main import app
 
     lesson_id = uuid.uuid4()
     manual_id = uuid.uuid4()
@@ -1518,11 +1522,12 @@ def test_api_get_lesson_manual_by_id():
         app.dependency_overrides.clear()
 
 
-def test_api_get_lesson_manual_by_id_wrong_lesson():
+def test_api_get_lesson_manual_by_id_wrong_lesson() -> None:
     """Verify GET /v1/lessons/{lesson_id}/manuals/{manual_id} returns 404 if manual belongs to another lesson."""
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.api.deps import get_lesson_repository
+    from app.main import app
 
     lesson_id = uuid.uuid4()
     other_lesson_id = uuid.uuid4()
@@ -1551,4 +1556,3 @@ def test_api_get_lesson_manual_by_id_wrong_lesson():
         assert data["error"]["code"] == "MANUAL_NOT_FOUND"
     finally:
         app.dependency_overrides.clear()
-

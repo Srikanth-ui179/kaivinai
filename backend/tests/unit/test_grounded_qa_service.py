@@ -1055,7 +1055,9 @@ class GeneratorTimeoutThenSuccess:
                     evidence_ref="ev_milk_soaking_anchor_token",
                 )
             ],
-            propositions=["Cloth is soaked in buffalo milk to prevent natural dye from spreading [1]."],
+            propositions=[
+                "Cloth is soaked in buffalo milk to prevent natural dye from spreading [1]."
+            ],
             is_abstained=False,
         )
 
@@ -1273,5 +1275,3 @@ async def test_no_weakened_grounding_requirements_during_retries(
     assert answer.validation_report.faithfulness_ratio == 0.0
     assert answer.validation_report.entailed_propositions == 0
     assert answer.provenance.generation_attempts == 2
-
-

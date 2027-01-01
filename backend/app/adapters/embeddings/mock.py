@@ -41,8 +41,26 @@ class MockEmbeddingAdapter:
         import re
 
         stop_words = {
-            "what", "is", "the", "of", "and", "in", "to", "for", "with", "this",
-            "are", "a", "an", "on", "at", "by", "from", "it", "as", "be",
+            "what",
+            "is",
+            "the",
+            "of",
+            "and",
+            "in",
+            "to",
+            "for",
+            "with",
+            "this",
+            "are",
+            "a",
+            "an",
+            "on",
+            "at",
+            "by",
+            "from",
+            "it",
+            "as",
+            "be",
         }
         tokens = [
             t.lower()

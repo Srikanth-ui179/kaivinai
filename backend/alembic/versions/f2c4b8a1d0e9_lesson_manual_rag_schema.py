@@ -15,6 +15,7 @@ from collections.abc import Sequence
 
 import pgvector.sqlalchemy
 import sqlalchemy as sa
+
 from alembic import op
 
 # revision identifiers, used by Alembic.
@@ -35,15 +36,23 @@ def upgrade() -> None:
         sa.Column("title", sa.String(length=255), nullable=False),
         sa.Column("slug", sa.String(length=255), nullable=False),
         sa.Column("description", sa.Text(), nullable=True),
-        sa.Column("difficulty_level", sa.String(length=50), nullable=False, server_default="BEGINNER"),
+        sa.Column(
+            "difficulty_level", sa.String(length=50), nullable=False, server_default="BEGINNER"
+        ),
         sa.Column("status", sa.String(length=50), nullable=False, server_default="DRAFT"),
         sa.Column("video_media_id", sa.UUID(), nullable=True),
         sa.Column("video_external_url", sa.String(length=1024), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.ForeignKeyConstraint(["artisan_id"], ["artisan_profiles.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["tradition_id"], ["craft_traditions.id"], ondelete="RESTRICT"),
-        sa.ForeignKeyConstraint(["video_media_id"], ["master_media_assets.id"], ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(
+            ["video_media_id"], ["master_media_assets.id"], ondelete="SET NULL"
+        ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("slug", name="uq_lessons_slug"),
         sa.CheckConstraint(
@@ -78,10 +87,16 @@ def upgrade() -> None:
         sa.Column("total_characters", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("is_scanned_only", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.Column("processing_error", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.ForeignKeyConstraint(["lesson_id"], ["lessons.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["media_asset_id"], ["master_media_assets.id"], ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(
+            ["media_asset_id"], ["master_media_assets.id"], ondelete="RESTRICT"
+        ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("lesson_id", "version_number", name="uq_lesson_manual_version"),
         sa.UniqueConstraint("id", "lesson_id", name="uq_lesson_manuals_id_lesson_id"),
@@ -97,8 +112,12 @@ def upgrade() -> None:
         sa.CheckConstraint("total_pages >= 0", name="chk_manual_pages_non_negative"),
         sa.CheckConstraint("total_chunks >= 0", name="chk_manual_chunks_non_negative"),
     )
-    op.create_index(op.f("ix_lesson_manuals_lesson_id"), "lesson_manuals", ["lesson_id"], unique=False)
-    op.create_index(op.f("ix_lesson_manuals_media_asset_id"), "lesson_manuals", ["media_asset_id"], unique=False)
+    op.create_index(
+        op.f("ix_lesson_manuals_lesson_id"), "lesson_manuals", ["lesson_id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_lesson_manuals_media_asset_id"), "lesson_manuals", ["media_asset_id"], unique=False
+    )
     op.create_index(op.f("ix_lesson_manuals_status"), "lesson_manuals", ["status"], unique=False)
     op.create_index(
         "uq_lesson_active_manual",
@@ -122,8 +141,12 @@ def upgrade() -> None:
         sa.Column("model_id", sa.UUID(), nullable=False),
         sa.Column("expected_dimensions", sa.Integer(), nullable=False, server_default="1024"),
         sa.Column("embedding", pgvector.sqlalchemy.vector.VECTOR(dim=1024), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.ForeignKeyConstraint(
             ["manual_id", "lesson_id"],
             ["lesson_manuals.id", "lesson_manuals.lesson_id"],
@@ -180,11 +203,19 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema removing lesson RAG tables."""
-    op.drop_index("ix_manual_chunks_embedding_hnsw", table_name="lesson_manual_chunks", postgresql_using="hnsw")
+    op.drop_index(
+        "ix_manual_chunks_embedding_hnsw",
+        table_name="lesson_manual_chunks",
+        postgresql_using="hnsw",
+    )
     op.drop_index("ix_manual_chunks_lookup", table_name="lesson_manual_chunks")
     op.drop_table("lesson_manual_chunks")
 
-    op.drop_index("uq_lesson_active_manual", table_name="lesson_manuals", postgresql_where=sa.text("is_active = TRUE"))
+    op.drop_index(
+        "uq_lesson_active_manual",
+        table_name="lesson_manuals",
+        postgresql_where=sa.text("is_active = TRUE"),
+    )
     op.drop_index(op.f("ix_lesson_manuals_status"), table_name="lesson_manuals")
     op.drop_index(op.f("ix_lesson_manuals_media_asset_id"), table_name="lesson_manuals")
     op.drop_index(op.f("ix_lesson_manuals_lesson_id"), table_name="lesson_manuals")

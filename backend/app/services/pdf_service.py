@@ -59,7 +59,6 @@ from app.repositories.lesson_repo import LessonRepository
 logger = logging.getLogger("kaivinai.services.pdf")
 
 
-
 # ==============================================================================
 # Domain Exceptions
 # ==============================================================================
@@ -188,7 +187,6 @@ class ManualIngestionResult(BaseModel):
     is_scanned_only: bool = False
     error: str | None = None
     error_code: str | None = None
-
 
 
 class PDFPageStatus(StrEnum):
@@ -462,7 +460,9 @@ def chunk_page_text(
                 next_cursor = overlap_window_start + best_match.end()
 
         # 2. Look for a clause boundary (semicolon, comma, colon, bullet)
-        if (next_cursor == -1 or next_cursor <= cursor) and overlap_window_start < overlap_window_end:
+        if (
+            next_cursor == -1 or next_cursor <= cursor
+        ) and overlap_window_start < overlap_window_end:
             overlap_window = normalized[overlap_window_start:overlap_window_end]
             clause_matches = list(re.finditer(r"[,;:\u2022\u00B7\uF0B7]\s+", overlap_window))
             if clause_matches:
@@ -481,7 +481,9 @@ def chunk_page_text(
                 and normalized[candidate] != " "
             ):
                 prev_space = normalized.rfind(" ", cursor, candidate)
-                next_cursor = prev_space + 1 if (prev_space != -1 and prev_space > cursor) else candidate
+                next_cursor = (
+                    prev_space + 1 if (prev_space != -1 and prev_space > cursor) else candidate
+                )
             else:
                 c = candidate
                 while c < break_point and c < len(normalized) and normalized[c] == " ":
@@ -973,14 +975,20 @@ class ManualIngestionService:
             is_scanned_only = extraction_result.is_scanned_only
 
             # 5. Handle scanned, empty, or unextractable PDFs
-            if is_scanned_only or pages_with_text == 0 or not extraction_result.has_extractable_content:
+            if (
+                is_scanned_only
+                or pages_with_text == 0
+                or not extraction_result.has_extractable_content
+            ):
                 raise ScannedPDFError(
                     "The uploaded PDF contains only scanned images with no extractable text. Text manuals are required for AI tutoring."
                 )
 
             chunks = extraction_result.chunks
             if not chunks:
-                raise EmptyPDFError("The PDF document does not contain any extractable text chunks.")
+                raise EmptyPDFError(
+                    "The PDF document does not contain any extractable text chunks."
+                )
             total_chunks = len(chunks)
 
             # 6. Verify and retrieve registered embedding model
@@ -1091,7 +1099,6 @@ class ManualIngestionService:
                 except Exception as audit_exc:
                     logger.warning("Audit logging failed for manual activation: %s", audit_exc)
 
-
             return ManualIngestionResult(
                 manual_id=activated_manual.id,
                 lesson_id=lesson_id,
@@ -1113,7 +1120,9 @@ class ManualIngestionService:
 
             if isinstance(exc, ScannedPDFError):
                 error_code = "SCANNED_PDF_REJECTED"
-                safe_message = "The uploaded PDF contains only scanned images with no extractable text."
+                safe_message = (
+                    "The uploaded PDF contains only scanned images with no extractable text."
+                )
                 is_scanned_only = True
             elif isinstance(exc, EmptyPDFError):
                 error_code = "EMPTY_PDF_REJECTED"
@@ -1131,7 +1140,9 @@ class ManualIngestionService:
                 error_code = exc.code
                 safe_message = exc.message
             else:
-                logger.exception("Unexpected error during manual ingestion for lesson '%s': %s", lesson_id, exc)
+                logger.exception(
+                    "Unexpected error during manual ingestion for lesson '%s': %s", lesson_id, exc
+                )
 
             # Record failure state on manual version in database (preserves previous active version)
             await self._lesson_repo.record_manual_failure(
@@ -1283,8 +1294,8 @@ class LessonManualRetrievalService:
             raise NotFoundError(f"Lesson '{lesson_id}' not found.", code="LESSON_NOT_FOUND")
 
         if security_context is not None:
-            is_author = (security_context.user_id == lesson.artisan_id)
-            is_admin = (security_context.role == UserRole.ADMIN)
+            is_author = security_context.user_id == lesson.artisan_id
+            is_admin = security_context.role == UserRole.ADMIN
             if lesson.status != LessonStatus.PUBLISHED and not (is_author or is_admin):
                 # Learner or unauthorized user cannot see draft or archived lessons
                 raise NotFoundError(f"Lesson '{lesson_id}' not found.", code="LESSON_NOT_FOUND")
@@ -1415,8 +1426,8 @@ class LessonQAService:
         if lesson is None:
             raise NotFoundError(f"Lesson '{lesson_id}' not found.", code="LESSON_NOT_FOUND")
 
-        is_author = (security_context.user_id == lesson.artisan_id)
-        is_admin = (security_context.role == UserRole.ADMIN)
+        is_author = security_context.user_id == lesson.artisan_id
+        is_admin = security_context.role == UserRole.ADMIN
         if lesson.status != LessonStatus.PUBLISHED and not (is_author or is_admin):
             raise NotFoundError(f"Lesson '{lesson_id}' not found.", code="LESSON_NOT_FOUND")
 
@@ -1470,24 +1481,28 @@ class LessonQAService:
         for _idx, chunk in enumerate(retrieved_chunks, start=1):
             claim_id = f"chunk-{chunk.chunk_id}"
             chunks_by_claim_id[claim_id] = chunk
-            claims.append({
-                "id": claim_id,
-                "claim_id": claim_id,
-                "assertion": chunk.content,
-                "page_number": chunk.page_number,
-                "chunk_index": chunk.chunk_index,
-                "lesson_id": str(lesson_id),
-                "manual_id": str(active_manual.id),
-                "version_number": active_manual.version_number,
-            })
-            anchors.append({
-                "anchor_id": f"anc-{chunk.chunk_id}",
-                "claim_id": claim_id,
-                "evidence_ref": f"p{chunk.page_number}c{chunk.chunk_index}",
-                "media_type": "DOCUMENT",
-                "page_number": chunk.page_number,
-                "transcript_excerpt": chunk.content[:200],
-            })
+            claims.append(
+                {
+                    "id": claim_id,
+                    "claim_id": claim_id,
+                    "assertion": chunk.content,
+                    "page_number": chunk.page_number,
+                    "chunk_index": chunk.chunk_index,
+                    "lesson_id": str(lesson_id),
+                    "manual_id": str(active_manual.id),
+                    "version_number": active_manual.version_number,
+                }
+            )
+            anchors.append(
+                {
+                    "anchor_id": f"anc-{chunk.chunk_id}",
+                    "claim_id": claim_id,
+                    "evidence_ref": f"p{chunk.page_number}c{chunk.chunk_index}",
+                    "media_type": "DOCUMENT",
+                    "page_number": chunk.page_number,
+                    "transcript_excerpt": chunk.content[:200],
+                }
+            )
 
         evidence_bundle = RetrievedEvidenceBundle(
             query=clean_question,
@@ -1528,7 +1543,12 @@ class LessonQAService:
 
         # If generation adapter itself abstained:
         if draft.is_abstained:
-            cat = str(draft.abstention_category.value if hasattr(draft.abstention_category, "value") else (draft.abstention_category or AbstentionCategory.INSUFFICIENT_EVIDENCE.value))
+            abstention_cat = draft.abstention_category
+            cat = str(
+                getattr(abstention_cat, "value", abstention_cat)
+                if abstention_cat is not None
+                else AbstentionCategory.INSUFFICIENT_EVIDENCE.value
+            )
             return LessonQAResult(
                 lesson_id=lesson_id,
                 manual_id=active_manual.id,
@@ -1537,7 +1557,8 @@ class LessonQAService:
                 citations=[],
                 is_abstained=True,
                 abstention_category=cat,
-                abstention_reason=draft.abstention_reason or "The manual does not provide sufficient evidence to answer this inquiry.",
+                abstention_reason=draft.abstention_reason
+                or "The manual does not provide sufficient evidence to answer this inquiry.",
                 retrieved_chunks=retrieved_chunks,
             )
 
@@ -1593,7 +1614,8 @@ class LessonQAService:
                     citations=[],
                     is_abstained=True,
                     abstention_category=AbstentionCategory.GENERATION_VALIDATION_FAILURE.value,
-                    abstention_reason=validation_report.rejection_reason or "Grounding validation rejected candidate propositions.",
+                    abstention_reason=validation_report.rejection_reason
+                    or "Grounding validation rejected candidate propositions.",
                     retrieved_chunks=retrieved_chunks,
                 )
 
@@ -1657,5 +1679,3 @@ __all__ = [
     "normalize_page_text",
     "pdf_service",
 ]
-
-

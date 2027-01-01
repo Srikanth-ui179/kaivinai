@@ -348,7 +348,7 @@ class DeterministicGroundingValidatorAdapter(GroundingValidatorProvider):
 
         # Fail-closed: Empty evidence bundle cannot support any proposition
         if not evidence_bundle.claims:
-            evaluations = [
+            empty_evaluations = [
                 PropositionEvaluation(
                     text=p,
                     entailment_status=EntailmentStatus.UNSUPPORTED,
@@ -367,7 +367,7 @@ class DeterministicGroundingValidatorAdapter(GroundingValidatorProvider):
             )
             return ValidationReport(
                 verdict=ValidationVerdict.REJECTED,
-                propositions=evaluations,
+                propositions=empty_evaluations,
                 unsupported_claim_rate=1.0 if candidate_propositions else 0.0,
                 is_grounded=False,
                 rejection_reason="Evidence bundle contains no authorized claims.",

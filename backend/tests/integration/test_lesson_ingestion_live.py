@@ -19,10 +19,12 @@ import asyncio
 import math
 import uuid
 from collections.abc import Generator
+from typing import Any
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.interfaces import EmbeddingProvider
 from app.adapters.storage.base import (
@@ -34,12 +36,11 @@ from app.adapters.storage.base import (
 )
 from app.core.errors import AuthorizationError, ValidationError
 from app.db.models.lesson import (
-    LessonManual as LessonManualORM,
     LessonManualChunk as LessonManualChunkORM,
 )
 from app.db.session import check_database_health, dispose_engine, get_async_session
 from app.domain.consent import AccessScope, UsageRights
-from app.domain.evidence import MasterMediaAsset, MediaType
+from app.domain.evidence import MediaType
 from app.domain.lessons import (
     LessonDifficulty,
     LessonManualChunk,
@@ -148,7 +149,9 @@ class ControlledTestEmbeddingProvider(EmbeddingProvider):
     def __init__(self, dimension: int = 1024) -> None:
         self.dimension = dimension
 
-    async def embed_texts(self, texts: list[str], input_type: str = "DOCUMENT") -> list[list[float]]:
+    async def embed_texts(
+        self, texts: list[str], input_type: str = "DOCUMENT"
+    ) -> list[list[float]]:
         val = 1.0 / math.sqrt(self.dimension)
         return [[val] * self.dimension for _ in texts]
 
@@ -158,10 +161,10 @@ class ControlledTestEmbeddingProvider(EmbeddingProvider):
 # ==============================================================================
 
 
-async def _setup_test_prerequisites(session):
+async def _setup_test_prerequisites(session: AsyncSession) -> dict[str, Any]:
     """Create transient test records for user, tradition, artisan, media, model, and lesson."""
-    from app.repositories import UserRepository
     from app.domain.identity import UserRole
+    from app.repositories import UserRepository
 
     craft_repo = CraftRepository(session)
     evidence_repo = EvidenceRepository(session)
@@ -236,7 +239,7 @@ async def _setup_test_prerequisites(session):
 
 
 @pytest.mark.asyncio
-async def test_live_lesson_manual_chunks_persistence_and_pgvector_query():
+async def test_live_lesson_manual_chunks_persistence_and_pgvector_query() -> None:
     """Verify chunks persist with 1024-dim vectors in PostgreSQL and support cosine distance queries."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -301,6 +304,7 @@ async def test_live_lesson_manual_chunks_persistence_and_pgvector_query():
             assert len(retrieved_chunks) == 3
             assert retrieved_chunks[0].chunk_index == 0
             assert retrieved_chunks[0].page_number == 1
+            assert retrieved_chunks[0].embedding is not None
             assert len(retrieved_chunks[0].embedding) == 1024
 
             # Verify directly via raw pgvector SQL cosine distance operator (<=>)
@@ -322,7 +326,7 @@ async def test_live_lesson_manual_chunks_persistence_and_pgvector_query():
 
 
 @pytest.mark.asyncio
-async def test_live_postgres_rejects_invalid_vector_dimensions():
+async def test_live_postgres_rejects_invalid_vector_dimensions() -> None:
     """Verify that PostgreSQL rejects vector dimensions != 1024 via database check constraint."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -359,11 +363,13 @@ async def test_live_postgres_rejects_invalid_vector_dimensions():
             with pytest.raises(IntegrityError) as exc_info:
                 await session.flush()
 
-            assert "chk_manual_chunk_dimensions" in str(exc_info.value) or "CheckConstraint" in str(exc_info.value)
+            assert "chk_manual_chunk_dimensions" in str(exc_info.value) or "CheckConstraint" in str(
+                exc_info.value
+            )
 
 
 @pytest.mark.asyncio
-async def test_live_atomic_activation_under_row_lock():
+async def test_live_atomic_activation_under_row_lock() -> None:
     """Verify activate_manual_version transitions target to PUBLISHED/active and marks prior active manual SUPERSEDED."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -467,7 +473,7 @@ async def test_live_atomic_activation_under_row_lock():
 
 
 @pytest.mark.asyncio
-async def test_live_postgres_partial_unique_index_enforces_single_active_manual():
+async def test_live_postgres_partial_unique_index_enforces_single_active_manual() -> None:
     """Verify that PostgreSQL partial index uq_lesson_active_manual blocks having two active manuals."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -480,21 +486,25 @@ async def test_live_postgres_partial_unique_index_enforces_single_active_manual(
             model = data["model"]
             lesson_repo = LessonRepository(session)
 
-            v1 = await lesson_repo.create_manual_version(lesson_id=lesson.id, media_asset_id=media.id)
-            await lesson_repo.persist_chunks([
-                LessonManualChunk(
-                    lesson_id=lesson.id,
-                    manual_id=v1.id,
-                    page_number=1,
-                    chunk_index=0,
-                    content="Chunk",
-                    char_count=5,
-                    word_count=1,
-                    model_id=model.id,
-                    expected_dimensions=1024,
-                    embedding=_make_1024_unit_vector(0),
-                )
-            ])
+            v1 = await lesson_repo.create_manual_version(
+                lesson_id=lesson.id, media_asset_id=media.id
+            )
+            await lesson_repo.persist_chunks(
+                [
+                    LessonManualChunk(
+                        lesson_id=lesson.id,
+                        manual_id=v1.id,
+                        page_number=1,
+                        chunk_index=0,
+                        content="Chunk",
+                        char_count=5,
+                        word_count=1,
+                        model_id=model.id,
+                        expected_dimensions=1024,
+                        embedding=_make_1024_unit_vector(0),
+                    )
+                ]
+            )
             await lesson_repo.activate_manual_version(
                 lesson_id=lesson.id,
                 manual_id=v1.id,
@@ -504,24 +514,30 @@ async def test_live_postgres_partial_unique_index_enforces_single_active_manual(
                 total_characters=5,
             )
 
-            v2 = await lesson_repo.create_manual_version(lesson_id=lesson.id, media_asset_id=media.id)
+            v2 = await lesson_repo.create_manual_version(
+                lesson_id=lesson.id, media_asset_id=media.id
+            )
 
             # Try to force v2 is_active=True directly in PostgreSQL while v1 is still active
             # Using sub-savepoint so transaction can cleanly recover
             try:
                 async with session.begin_nested():
                     await session.execute(
-                        text("UPDATE lesson_manuals SET is_active = TRUE, status = 'PUBLISHED' WHERE id = :v2_id"),
+                        text(
+                            "UPDATE lesson_manuals SET is_active = TRUE, status = 'PUBLISHED' WHERE id = :v2_id"
+                        ),
                         {"v2_id": v2.id},
                     )
                     await session.flush()
-                pytest.fail("Expected IntegrityError on uq_lesson_active_manual partial index violation.")
+                pytest.fail(
+                    "Expected IntegrityError on uq_lesson_active_manual partial index violation."
+                )
             except IntegrityError as exc:
                 assert "uq_lesson_active_manual" in str(exc)
 
 
 @pytest.mark.asyncio
-async def test_live_sequential_version_numbering_under_row_lock():
+async def test_live_sequential_version_numbering_under_row_lock() -> None:
     """Verify sequential manual version allocation (1, 2, 3) is strictly monotonic in PostgreSQL."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -533,9 +549,15 @@ async def test_live_sequential_version_numbering_under_row_lock():
             media = data["media"]
             lesson_repo = LessonRepository(session)
 
-            m1 = await lesson_repo.create_manual_version(lesson_id=lesson.id, media_asset_id=media.id)
-            m2 = await lesson_repo.create_manual_version(lesson_id=lesson.id, media_asset_id=media.id)
-            m3 = await lesson_repo.create_manual_version(lesson_id=lesson.id, media_asset_id=media.id)
+            m1 = await lesson_repo.create_manual_version(
+                lesson_id=lesson.id, media_asset_id=media.id
+            )
+            m2 = await lesson_repo.create_manual_version(
+                lesson_id=lesson.id, media_asset_id=media.id
+            )
+            m3 = await lesson_repo.create_manual_version(
+                lesson_id=lesson.id, media_asset_id=media.id
+            )
 
             assert m1.version_number == 1
             assert m2.version_number == 2
@@ -543,7 +565,7 @@ async def test_live_sequential_version_numbering_under_row_lock():
 
 
 @pytest.mark.asyncio
-async def test_live_persist_chunks_idempotency_clears_old_chunks():
+async def test_live_persist_chunks_idempotency_clears_old_chunks() -> None:
     """Verify persist_chunks purges prior chunks for the same manual version without duplicate errors."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -556,7 +578,9 @@ async def test_live_persist_chunks_idempotency_clears_old_chunks():
             model = data["model"]
             lesson_repo = LessonRepository(session)
 
-            manual = await lesson_repo.create_manual_version(lesson_id=lesson.id, media_asset_id=media.id)
+            manual = await lesson_repo.create_manual_version(
+                lesson_id=lesson.id, media_asset_id=media.id
+            )
 
             # Initial run: 2 chunks
             chunks_v1 = [
@@ -636,7 +660,7 @@ async def test_live_persist_chunks_idempotency_clears_old_chunks():
 
 
 @pytest.mark.asyncio
-async def test_live_cross_lesson_chunk_rejected_by_composite_fk():
+async def test_live_cross_lesson_chunk_rejected_by_composite_fk() -> None:
     """Verify composite foreign key fk_manual_chunk_manual_lesson_composite prevents cross-lesson chunks."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -688,7 +712,7 @@ async def test_live_cross_lesson_chunk_rejected_by_composite_fk():
 
 
 @pytest.mark.asyncio
-async def test_live_failed_ingestion_preserves_previous_active_manual():
+async def test_live_failed_ingestion_preserves_previous_active_manual() -> None:
     """Verify that recording a failure on candidate manual version keeps prior active manual intact."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -702,21 +726,25 @@ async def test_live_failed_ingestion_preserves_previous_active_manual():
             lesson_repo = LessonRepository(session)
 
             # Active V1
-            v1 = await lesson_repo.create_manual_version(lesson_id=lesson.id, media_asset_id=media.id)
-            await lesson_repo.persist_chunks([
-                LessonManualChunk(
-                    lesson_id=lesson.id,
-                    manual_id=v1.id,
-                    page_number=1,
-                    chunk_index=0,
-                    content="V1 Valid",
-                    char_count=8,
-                    word_count=2,
-                    model_id=model.id,
-                    expected_dimensions=1024,
-                    embedding=_make_1024_unit_vector(0),
-                )
-            ])
+            v1 = await lesson_repo.create_manual_version(
+                lesson_id=lesson.id, media_asset_id=media.id
+            )
+            await lesson_repo.persist_chunks(
+                [
+                    LessonManualChunk(
+                        lesson_id=lesson.id,
+                        manual_id=v1.id,
+                        page_number=1,
+                        chunk_index=0,
+                        content="V1 Valid",
+                        char_count=8,
+                        word_count=2,
+                        model_id=model.id,
+                        expected_dimensions=1024,
+                        embedding=_make_1024_unit_vector(0),
+                    )
+                ]
+            )
             await lesson_repo.activate_manual_version(
                 lesson_id=lesson.id,
                 manual_id=v1.id,
@@ -727,7 +755,9 @@ async def test_live_failed_ingestion_preserves_previous_active_manual():
             )
 
             # V2 fails during processing
-            v2 = await lesson_repo.create_manual_version(lesson_id=lesson.id, media_asset_id=media.id)
+            v2 = await lesson_repo.create_manual_version(
+                lesson_id=lesson.id, media_asset_id=media.id
+            )
             failed_v2 = await lesson_repo.record_manual_failure(
                 manual_id=v2.id,
                 error_message="CORRUPTED_PDF_REJECTED: File was corrupt",
@@ -746,7 +776,7 @@ async def test_live_failed_ingestion_preserves_previous_active_manual():
 
 
 @pytest.mark.asyncio
-async def test_live_end_to_end_pipeline_with_real_pdf_and_pgvector():
+async def test_live_end_to_end_pipeline_with_real_pdf_and_pgvector() -> None:
     """Verify complete end-to-end ingestion pipeline with synthetic PDF against PostgreSQL 16 + pgvector."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -808,6 +838,7 @@ async def test_live_end_to_end_pipeline_with_real_pdf_and_pgvector():
             for idx, chunk in enumerate(persisted_chunks):
                 assert chunk.chunk_index == idx
                 assert chunk.page_number == idx + 1
+                assert chunk.embedding is not None
                 assert len(chunk.embedding) == 1024
                 assert chunk.lesson_id == lesson.id
 
@@ -826,7 +857,7 @@ async def test_live_end_to_end_pipeline_with_real_pdf_and_pgvector():
 
 
 @pytest.mark.asyncio
-async def test_live_ingestion_fails_closed_on_revoked_consent():
+async def test_live_ingestion_fails_closed_on_revoked_consent() -> None:
     """Verify that revoked consent deed fails closed before creating manual in PostgreSQL."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")

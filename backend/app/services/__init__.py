@@ -35,7 +35,6 @@ from app.services.pdf_service import (
     extract_pdf_pages,
     pdf_service,
 )
-
 from app.services.policy_service import PolicyAction, PolicyDecision, PolicyService
 from app.services.retrieval_service import RetrievalService
 from app.services.review_service import ReviewService
@@ -81,7 +80,6 @@ __all__ = [
     "ReviewService",
     "RetrievedManualChunk",
     "ScannedPDFError",
-
     "VernacularGlossaryPrimaryStore",
     "chunk_extracted_pages",
     "chunk_page_text",

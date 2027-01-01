@@ -66,9 +66,9 @@ EXPECTED_TABLES = {
 def test_22_authoritative_tables_preserved() -> None:
     """Verify that Base.metadata contains exactly the 22 locked Phase 3 tables."""
     registered = set(Base.metadata.tables.keys())
-    assert EXPECTED_TABLES.issubset(registered) and (registered - EXPECTED_TABLES).issubset({'lessons', 'lesson_manuals', 'lesson_manual_chunks'}), (
-        f"Mismatch in registered Phase 3 tables: {registered.symmetric_difference(EXPECTED_TABLES)}"
-    )
+    assert EXPECTED_TABLES.issubset(registered) and (registered - EXPECTED_TABLES).issubset(
+        {"lessons", "lesson_manuals", "lesson_manual_chunks"}
+    ), f"Mismatch in registered Phase 3 tables: {registered.symmetric_difference(EXPECTED_TABLES)}"
 
 
 def test_domain_entities_decoupled_from_sqlalchemy() -> None:

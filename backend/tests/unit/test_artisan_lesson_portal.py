@@ -25,7 +25,6 @@ from __future__ import annotations
 import uuid
 from unittest.mock import AsyncMock
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import (
@@ -66,7 +65,7 @@ def create_mock_security_context(
     )
 
 
-def test_artisan_lesson_api_routes_registered():
+def test_artisan_lesson_api_routes_registered() -> None:
     """Verify newly implemented artisan portal endpoints are registered in OpenAPI schema."""
     openapi = app.openapi()
     paths = set(openapi["paths"].keys())
@@ -76,7 +75,7 @@ def test_artisan_lesson_api_routes_registered():
     assert "/v1/lessons/{lesson_id}/publish" in paths
 
 
-def test_create_lesson_success():
+def test_create_lesson_success() -> None:
     """Verify artisan can create a draft lesson with external video URL."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -140,7 +139,7 @@ def test_create_lesson_success():
         app.dependency_overrides.clear()
 
 
-def test_create_lesson_auto_provisions_artisan_profile():
+def test_create_lesson_auto_provisions_artisan_profile() -> None:
     """Verify artisan without existing profile is auto-provisioned."""
     artisan_user_id = uuid.uuid4()
     tradition_id = uuid.UUID("0192a000-0000-7000-8000-000000000002")
@@ -198,7 +197,7 @@ def test_create_lesson_auto_provisions_artisan_profile():
         app.dependency_overrides.clear()
 
 
-def test_create_lesson_cross_artisan_video_prohibited():
+def test_create_lesson_cross_artisan_video_prohibited() -> None:
     """Verify creating a lesson with another artisan's video media asset fails closed."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -213,7 +212,10 @@ def test_create_lesson_cross_artisan_video_prohibited():
         id=tradition_id, name="Test Tradition", code="test"
     )
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     mock_evidence_repo = AsyncMock(spec=EvidenceRepository)
@@ -252,7 +254,7 @@ def test_create_lesson_cross_artisan_video_prohibited():
         app.dependency_overrides.clear()
 
 
-def test_list_my_lessons():
+def test_list_my_lessons() -> None:
     """Verify GET /v1/lessons/mine returns only lessons owned by the current artisan."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -262,7 +264,10 @@ def test_list_my_lessons():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     lesson1 = Lesson(
@@ -308,7 +313,7 @@ def test_list_my_lessons():
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_success():
+def test_publish_lesson_success() -> None:
     """Verify publishing a draft lesson with valid video source and active manual with usable chunks."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -368,10 +373,16 @@ def test_publish_lesson_success():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
     mock_craft_repo.get_artisan.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
     mock_craft_repo.get_tradition.return_value = CraftTradition(
         id=tradition_id, name="Tradition Name", code="trad"
@@ -394,12 +405,14 @@ def test_publish_lesson_success():
         data = response.json()
         assert data["status"] == "PUBLISHED"
         assert data["active_manual"]["id"] == str(manual_id)
-        mock_lesson_repo.update_lesson_status.assert_called_once_with(lesson_id, LessonStatus.PUBLISHED)
+        mock_lesson_repo.update_lesson_status.assert_called_once_with(
+            lesson_id, LessonStatus.PUBLISHED
+        )
     finally:
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_missing_manual_rejected():
+def test_publish_lesson_missing_manual_rejected() -> None:
     """Verify publishing is rejected with MISSING_ACTIVE_MANUAL when no manual exists."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -420,7 +433,10 @@ def test_publish_lesson_missing_manual_rejected():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     mock_lesson_repo = AsyncMock(spec=LessonRepository)
@@ -442,7 +458,7 @@ def test_publish_lesson_missing_manual_rejected():
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_manual_processing_rejected():
+def test_publish_lesson_manual_processing_rejected() -> None:
     """Verify publishing is rejected with MANUAL_PROCESSING when manual ingestion is in flight."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -472,7 +488,10 @@ def test_publish_lesson_manual_processing_rejected():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     mock_lesson_repo = AsyncMock(spec=LessonRepository)
@@ -494,7 +513,7 @@ def test_publish_lesson_manual_processing_rejected():
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_manual_failed_rejected():
+def test_publish_lesson_manual_failed_rejected() -> None:
     """Verify publishing is rejected with MANUAL_FAILED when manual ingestion failed."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -525,7 +544,10 @@ def test_publish_lesson_manual_failed_rejected():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     mock_lesson_repo = AsyncMock(spec=LessonRepository)
@@ -547,7 +569,7 @@ def test_publish_lesson_manual_failed_rejected():
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_manual_scanned_only_rejected():
+def test_publish_lesson_manual_scanned_only_rejected() -> None:
     """Verify publishing is rejected with MANUAL_SCANNED_ONLY when manual has no text."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -582,7 +604,10 @@ def test_publish_lesson_manual_scanned_only_rejected():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     mock_lesson_repo = AsyncMock(spec=LessonRepository)
@@ -603,7 +628,7 @@ def test_publish_lesson_manual_scanned_only_rejected():
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_manual_zero_chunks_rejected():
+def test_publish_lesson_manual_zero_chunks_rejected() -> None:
     """Verify publishing is rejected with MANUAL_NO_USABLE_CHUNKS when chunks count is zero."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -638,7 +663,10 @@ def test_publish_lesson_manual_zero_chunks_rejected():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     mock_lesson_repo = AsyncMock(spec=LessonRepository)
@@ -659,7 +687,7 @@ def test_publish_lesson_manual_zero_chunks_rejected():
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_manual_no_persisted_chunks_rejected():
+def test_publish_lesson_manual_no_persisted_chunks_rejected() -> None:
     """Verify publishing is rejected with MANUAL_NO_USABLE_CHUNKS when database has no persisted chunks."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -694,7 +722,10 @@ def test_publish_lesson_manual_no_persisted_chunks_rejected():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     mock_lesson_repo = AsyncMock(spec=LessonRepository)
@@ -717,7 +748,7 @@ def test_publish_lesson_manual_no_persisted_chunks_rejected():
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_unauthorized_other_artisan():
+def test_publish_lesson_unauthorized_other_artisan() -> None:
     """Verify artisan cannot publish another artisan's lesson."""
     caller_user_id = uuid.uuid4()
     caller_artisan_id = uuid.uuid4()
@@ -759,7 +790,7 @@ def test_publish_lesson_unauthorized_other_artisan():
         app.dependency_overrides.clear()
 
 
-def test_publish_lesson_missing_video_source():
+def test_publish_lesson_missing_video_source() -> None:
     """Verify publication is rejected if lesson has no video source."""
     artisan_user_id = uuid.uuid4()
     artisan_profile_id = uuid.uuid4()
@@ -781,7 +812,10 @@ def test_publish_lesson_missing_video_source():
 
     mock_craft_repo = AsyncMock(spec=CraftRepository)
     mock_craft_repo.get_artisan_by_user_id.return_value = ArtisanProfile(
-        id=artisan_profile_id, tradition_id=tradition_id, user_id=artisan_user_id, full_name="Artisan"
+        id=artisan_profile_id,
+        tradition_id=tradition_id,
+        user_id=artisan_user_id,
+        full_name="Artisan",
     )
 
     mock_lesson_repo = AsyncMock(spec=LessonRepository)

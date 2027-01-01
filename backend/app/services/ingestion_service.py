@@ -77,7 +77,6 @@ SUPPORTED_MIME_TYPES: dict[str, tuple[str, MediaType]] = {
 }
 
 
-
 class MediaUploadInitiateRequest(BaseModel):
     """Payload to initiate a media upload session."""
 

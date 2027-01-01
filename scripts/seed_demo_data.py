@@ -113,12 +113,20 @@ async def seed_demo(dry_run: bool = False) -> None:
 
     if dry_run:
         print(f"[DRY RUN] Target DB: {settings.DATABASE_URL.split('@')[-1]}")
-        print(f"[DRY RUN] Would ensure {len(CANONICAL_CRAFT_TRADITIONS)} canonical craft traditions.")
+        print(
+            f"[DRY RUN] Would ensure {len(CANONICAL_CRAFT_TRADITIONS)} canonical craft traditions."
+        )
         print(f"[DRY RUN] Would ensure synthetic user: {DEMO_EMAIL} (role=ARTISAN)")
-        print("[DRY RUN] Would ensure synthetic consent deed (allows_ai_processing=False, allows_evaluation_use=False)")
-        print(f"[DRY RUN] Would seed {len(SAMPLE_CLAIMS)} [SAMPLE] CANDIDATE claims (zero fabricated approvals):")
+        print(
+            "[DRY RUN] Would ensure synthetic consent deed (allows_ai_processing=False, allows_evaluation_use=False)"
+        )
+        print(
+            f"[DRY RUN] Would seed {len(SAMPLE_CLAIMS)} [SAMPLE] CANDIDATE claims (zero fabricated approvals):"
+        )
         for item in SAMPLE_CLAIMS:
-            print(f"  - {item['topic_code']} ({item['tradition_code']}): {item['assertion_normalized_en'][:90]}...")
+            print(
+                f"  - {item['topic_code']} ({item['tradition_code']}): {item['assertion_normalized_en'][:90]}..."
+            )
         return
 
     sf = get_session_factory()
@@ -154,7 +162,9 @@ async def seed_demo(dry_run: bool = False) -> None:
         # Synthetic artisan profile
         existing_profile = (
             await session.execute(
-                select(ArtisanProfileORM).where(ArtisanProfileORM.user_id == demo_user_id)
+                select(ArtisanProfileORM).where(
+                    ArtisanProfileORM.user_id == demo_user_id
+                )
             )
         ).scalar_one_or_none()
         if existing_profile is None:
@@ -199,7 +209,9 @@ async def seed_demo(dry_run: bool = False) -> None:
         for item in SAMPLE_CLAIMS:
             existing_lineage = (
                 await session.execute(
-                    select(ClaimLineageORM).where(ClaimLineageORM.topic_code == item["topic_code"])
+                    select(ClaimLineageORM).where(
+                        ClaimLineageORM.topic_code == item["topic_code"]
+                    )
                 )
             ).scalar_one_or_none()
             if existing_lineage is not None:
@@ -263,20 +275,35 @@ async def seed_demo(dry_run: bool = False) -> None:
                 confidence_score=0.0,
             )
             created_count += 1
-            print(f"[CREATED] [SAMPLE] CANDIDATE claim: {item['topic_code']} ({claim.id})")
+            print(
+                f"[CREATED] [SAMPLE] CANDIDATE claim: {item['topic_code']} ({claim.id})"
+            )
 
         await session.commit()
-        print(f"Done. Newly created sample CANDIDATE claims: {created_count} (0 fabricated approvals).")
+        print(
+            f"Done. Newly created sample CANDIDATE claims: {created_count} (0 fabricated approvals)."
+        )
 
     await dispose_engine()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed clearly labelled synthetic demo data for Kaivinai.")
-    parser.add_argument("--dry-run", action="store_true", help="Print planned inserts without writing to DB.")
+    parser = argparse.ArgumentParser(
+        description="Seed clearly labelled synthetic demo data for Kaivinai."
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print planned inserts without writing to DB.",
+    )
     args = parser.parse_args()
-    if os.environ.get("ENVIRONMENT", "development").lower() in ("staging", "production"):
-        raise SystemExit("Refusing to seed synthetic demo data in staging/production environment.")
+    if os.environ.get("ENVIRONMENT", "development").lower() in (
+        "staging",
+        "production",
+    ):
+        raise SystemExit(
+            "Refusing to seed synthetic demo data in staging/production environment."
+        )
     asyncio.run(seed_demo(dry_run=args.dry_run))
 
 

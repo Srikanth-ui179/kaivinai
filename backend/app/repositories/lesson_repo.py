@@ -9,7 +9,6 @@ Manages:
 
 import math
 import uuid
-from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +17,11 @@ from app.core.errors import NotFoundError, ValidationError
 from app.db.base import generate_uuid7, utc_now
 from app.db.models.lesson import (
     Lesson as LessonORM,
+)
+from app.db.models.lesson import (
     LessonManual as LessonManualORM,
+)
+from app.db.models.lesson import (
     LessonManualChunk as LessonManualChunkORM,
 )
 from app.domain.lessons import (
@@ -105,9 +108,7 @@ class LessonRepository:
         orm = result.scalar_one_or_none()
         return _to_domain_lesson(orm) if orm else None
 
-    async def list_published_lessons(
-        self, limit: int = 50, offset: int = 0
-    ) -> list[Lesson]:
+    async def list_published_lessons(self, limit: int = 50, offset: int = 0) -> list[Lesson]:
         """List published lessons ordered by created_at descending."""
         stmt = (
             select(LessonORM)
@@ -241,9 +242,9 @@ class LessonRepository:
         if lesson_res.scalar_one_or_none() is None:
             raise NotFoundError(f"Lesson '{lesson_id}' not found.")
 
-        version_stmt = select(
-            func.coalesce(func.max(LessonManualORM.version_number), 0)
-        ).where(LessonManualORM.lesson_id == lesson_id)
+        version_stmt = select(func.coalesce(func.max(LessonManualORM.version_number), 0)).where(
+            LessonManualORM.lesson_id == lesson_id
+        )
         max_ver = (await self._session.execute(version_stmt)).scalar() or 0
         next_ver = max_ver + 1
 
@@ -347,10 +348,14 @@ class LessonRepository:
         if lesson_res.scalar_one_or_none() is None:
             raise NotFoundError(f"Lesson '{lesson_id}' not found.")
 
-        target_manual_stmt = select(LessonManualORM).where(
-            LessonManualORM.id == manual_id,
-            LessonManualORM.lesson_id == lesson_id,
-        ).with_for_update()
+        target_manual_stmt = (
+            select(LessonManualORM)
+            .where(
+                LessonManualORM.id == manual_id,
+                LessonManualORM.lesson_id == lesson_id,
+            )
+            .with_for_update()
+        )
         manual_orm = (await self._session.execute(target_manual_stmt)).scalar_one_or_none()
         if manual_orm is None:
             raise NotFoundError(f"Manual '{manual_id}' not found for lesson '{lesson_id}'.")
@@ -445,7 +450,7 @@ class LessonRepository:
                 dom_chunk = _to_domain_chunk(chunk_orm)
                 vec = dom_chunk.embedding or []
                 if len(vec) == 1024:
-                    dot = sum(a * b for a, b in zip(query_vector, vec))
+                    dot = sum(a * b for a, b in zip(query_vector, vec, strict=False))
                     mag_q = math.sqrt(sum(a * a for a in query_vector))
                     mag_v = math.sqrt(sum(b * b for b in vec))
                     sim = (dot / (mag_q * mag_v)) if (mag_q > 0 and mag_v > 0) else 0.0
@@ -456,7 +461,7 @@ class LessonRepository:
 
         # PostgreSQL: Pure pgvector cosine distance operator (<=>)
         dist_col = LessonManualChunkORM.embedding.cosine_distance(query_vector)
-        stmt = (
+        pg_stmt = (
             select(
                 LessonManualChunkORM,
                 dist_col.label("distance"),
@@ -476,14 +481,12 @@ class LessonRepository:
             .order_by(dist_col.asc(), LessonManualChunkORM.chunk_index.asc())
             .limit(top_k)
         )
-        result = await self._session.execute(stmt)
+        pg_result = await self._session.execute(pg_stmt)
         matches: list[tuple[LessonManualChunk, float, int]] = []
-        for row in result.all():
-            chunk_orm = row[0]
-            dist = float(row[1])
-            ver_num = int(row[2])
+        for chunk_orm, raw_dist, raw_ver_num in pg_result.all():
+            dist = float(raw_dist)
+            ver_num = int(raw_ver_num)
             sim = 1.0 - dist
             if sim >= min_similarity:
                 matches.append((_to_domain_chunk(chunk_orm), sim, ver_num))
         return matches
-

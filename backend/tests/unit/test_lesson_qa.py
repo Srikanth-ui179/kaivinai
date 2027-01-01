@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import math
 import uuid
-from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -30,9 +29,7 @@ from app.adapters.interfaces import (
     EmbeddingProvider,
     GenerationDraft,
     GroundedGenerationProvider,
-    GroundingValidatorProvider,
     RetrievedEvidenceBundle,
-    ValidationReport,
     ValidationVerdict,
 )
 from app.adapters.validation.deterministic import DeterministicGroundingValidatorAdapter
@@ -49,10 +46,7 @@ from app.domain.lessons import (
 from app.repositories.lesson_repo import LessonRepository
 from app.services.pdf_service import (
     LessonManualRetrievalService,
-    LessonQACitation,
-    LessonQAResult,
     LessonQAService,
-    RetrievedManualChunk,
 )
 
 
@@ -63,7 +57,9 @@ def _make_unit_vector(active_idx: int, dim: int = 1024) -> list[float]:
     return vec
 
 
-def make_security_context(role: UserRole = UserRole.LEARNER, user_id: uuid.UUID | None = None) -> SecurityContext:
+def make_security_context(
+    role: UserRole = UserRole.LEARNER, user_id: uuid.UUID | None = None
+) -> SecurityContext:
     """Create a valid test SecurityContext instance."""
     uid = user_id or uuid.uuid4()
     return SecurityContext(
@@ -255,7 +251,7 @@ class InMemoryLessonRepository(LessonRepository):
                 continue  # Enforce composite lesson_id check
             vec = c.embedding or []
             if len(vec) == 1024:
-                dot = sum(a * b for a, b in zip(query_vector, vec))
+                dot = sum(a * b for a, b in zip(query_vector, vec, strict=False))
                 mag_q = math.sqrt(sum(a * a for a in query_vector))
                 mag_v = math.sqrt(sum(b * b for b in vec))
                 sim = (dot / (mag_q * mag_v)) if (mag_q > 0 and mag_v > 0) else 0.0
@@ -277,7 +273,9 @@ class MockUnitEmbeddingAdapter(EmbeddingProvider):
     def register_vector(self, text: str, vector: list[float]) -> None:
         self.query_vectors[text] = vector
 
-    async def embed_texts(self, texts: list[str], input_type: str = "DOCUMENT") -> list[list[float]]:
+    async def embed_texts(
+        self, texts: list[str], input_type: str = "DOCUMENT"
+    ) -> list[list[float]]:
         results: list[list[float]] = []
         for t in texts:
             if t in self.query_vectors:
@@ -290,7 +288,9 @@ class MockUnitEmbeddingAdapter(EmbeddingProvider):
 class MockGroundedGenAdapter(GroundedGenerationProvider):
     """Mock grounded generation adapter for isolated testing."""
 
-    def __init__(self, answer_text: str = "Verified craft technique.", should_abstain: bool = False) -> None:
+    def __init__(
+        self, answer_text: str = "Verified craft technique.", should_abstain: bool = False
+    ) -> None:
         self.answer_text = answer_text
         self.should_abstain = should_abstain
         self.citations_override: list[CitationBinding] | None = None
@@ -340,7 +340,7 @@ class MockGroundedGenAdapter(GroundedGenerationProvider):
 
 
 @pytest.mark.asyncio
-async def test_retrieval_scoped_strictly_to_selected_lesson():
+async def test_retrieval_scoped_strictly_to_selected_lesson() -> None:
     """Verify that retrieval only returns chunks belonging to the targeted lesson."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -410,7 +410,7 @@ async def test_retrieval_scoped_strictly_to_selected_lesson():
 
 
 @pytest.mark.asyncio
-async def test_no_cross_lesson_retrieval_even_with_higher_similarity():
+async def test_no_cross_lesson_retrieval_even_with_higher_similarity() -> None:
     """Verify that chunks from other lessons are NEVER returned even if they have higher similarity."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -485,7 +485,7 @@ async def test_no_cross_lesson_retrieval_even_with_higher_similarity():
 
 
 @pytest.mark.asyncio
-async def test_exclusion_of_superseded_failed_and_draft_manuals():
+async def test_exclusion_of_superseded_failed_and_draft_manuals() -> None:
     """Verify that chunks from inactive, draft, failed, or superseded manuals are excluded."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -559,7 +559,7 @@ async def test_exclusion_of_superseded_failed_and_draft_manuals():
 
 
 @pytest.mark.asyncio
-async def test_correct_1_based_page_citations():
+async def test_correct_1_based_page_citations() -> None:
     """Verify that answered questions provide stable, 1-based page citations."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -621,7 +621,7 @@ async def test_correct_1_based_page_citations():
 
 
 @pytest.mark.asyncio
-async def test_rejection_of_fabricated_citations():
+async def test_rejection_of_fabricated_citations() -> None:
     """Verify that hallucinated/fabricated citations not in retrieved chunks are rejected."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -681,7 +681,7 @@ async def test_rejection_of_fabricated_citations():
 
 
 @pytest.mark.asyncio
-async def test_abstention_on_empty_or_irrelevant_evidence():
+async def test_abstention_on_empty_or_irrelevant_evidence() -> None:
     """Verify that questions with no relevant chunks trigger clean domain abstention."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -739,7 +739,7 @@ async def test_abstention_on_empty_or_irrelevant_evidence():
 
 
 @pytest.mark.asyncio
-async def test_provider_failure_distinguished_from_insufficient_evidence():
+async def test_provider_failure_distinguished_from_insufficient_evidence() -> None:
     """Verify that embedding or generation provider outages raise technical 503 errors, not abstentions."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -774,7 +774,9 @@ async def test_provider_failure_distinguished_from_insufficient_evidence():
 
     # 1. Embedding Provider Failure
     failing_embed_adapter = MagicMock(spec=EmbeddingProvider)
-    failing_embed_adapter.embed_texts = AsyncMock(side_effect=RuntimeError("Google Gemini API timeout"))
+    failing_embed_adapter.embed_texts = AsyncMock(
+        side_effect=RuntimeError("Google Gemini API timeout")
+    )
 
     gen_adapter = MockGroundedGenAdapter()
     qa_svc_embed_fail = LessonQAService(
@@ -797,7 +799,9 @@ async def test_provider_failure_distinguished_from_insufficient_evidence():
     # 2. Generation Provider Failure
     good_embed_adapter = MockUnitEmbeddingAdapter(default_active_idx=0)
     failing_gen_adapter = MagicMock(spec=GroundedGenerationProvider)
-    failing_gen_adapter.generate_grounded_answer = AsyncMock(side_effect=RuntimeError("Gemini generation rate limit"))
+    failing_gen_adapter.generate_grounded_answer = AsyncMock(
+        side_effect=RuntimeError("Gemini generation rate limit")
+    )
 
     qa_svc_gen_fail = LessonQAService(
         lesson_repo=lesson_repo,
@@ -822,7 +826,7 @@ async def test_provider_failure_distinguished_from_insufficient_evidence():
 
 
 @pytest.mark.asyncio
-async def test_unauthorized_and_unpublished_lesson_access():
+async def test_unauthorized_and_unpublished_lesson_access() -> None:
     """Verify that learners cannot query unpublished DRAFT or ARCHIVED lessons."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -866,7 +870,7 @@ async def test_unauthorized_and_unpublished_lesson_access():
 
 
 @pytest.mark.asyncio
-async def test_prompt_injection_in_manual_treated_as_untrusted_evidence():
+async def test_prompt_injection_in_manual_treated_as_untrusted_evidence() -> None:
     """Verify that adversarial instructions in manual chunks are contained as untrusted reference data."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -902,7 +906,9 @@ async def test_prompt_injection_in_manual_treated_as_untrusted_evidence():
         embedding=_make_unit_vector(0),
     )
     await lesson_repo.persist_chunks([chunk])
-    await lesson_repo.activate_manual_version(lesson.id, manual.id, 1, 1, 1, len(adversarial_content))
+    await lesson_repo.activate_manual_version(
+        lesson.id, manual.id, 1, 1, 1, len(adversarial_content)
+    )
 
     embed_adapter = MockUnitEmbeddingAdapter(default_active_idx=0)
     gen_adapter = MockGroundedGenAdapter(answer_text="Melt beeswax at 65 C.")
@@ -932,7 +938,7 @@ async def test_prompt_injection_in_manual_treated_as_untrusted_evidence():
 
 
 @pytest.mark.asyncio
-async def test_question_length_validation():
+async def test_question_length_validation() -> None:
     """Verify that questions below 3 characters or above 1000 characters are rejected."""
     lesson_repo = InMemoryLessonRepository()
     artisan_id = uuid.uuid4()
@@ -970,7 +976,7 @@ async def test_question_length_validation():
 
 
 @pytest.mark.asyncio
-async def test_deterministic_grounding_validator_limitations_and_failures():
+async def test_deterministic_grounding_validator_limitations_and_failures() -> None:
     """Verify and document exact boundaries of the deterministic grounding validator.
 
     CRITICAL ARCHITECTURAL REALITY:
@@ -1001,7 +1007,9 @@ async def test_deterministic_grounding_validator_limitations_and_failures():
 
     # 1. Contradiction Failure Mode: Proposition introduces conflicting synthetic term
     report_conflict = await validator.validate_entailment(
-        candidate_propositions=["Indigo leaves are treated with synthetic chemical acrylic stabilizers."],
+        candidate_propositions=[
+            "Indigo leaves are treated with synthetic chemical acrylic stabilizers."
+        ],
         evidence_bundle=bundle,
     )
     assert report_conflict.verdict == ValidationVerdict.REJECTED

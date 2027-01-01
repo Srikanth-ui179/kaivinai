@@ -14,14 +14,13 @@ Verifies end-to-end against the local development backing database:
 from __future__ import annotations
 
 import asyncio
-import math
 import uuid
-from collections.abc import Generator
-from unittest.mock import AsyncMock
+from collections.abc import Callable, Generator
+from typing import Any, TypeVar
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.interfaces import (
     AbstentionCategory,
@@ -31,15 +30,11 @@ from app.adapters.interfaces import (
     GroundedGenerationProvider,
     RetrievedEvidenceBundle,
 )
-from app.adapters.validation.deterministic import DeterministicGroundingValidatorAdapter
 from app.api.deps import (
-    get_craft_repository,
-    get_db_session,
     get_lesson_qa_service,
     get_lesson_repository,
     get_security_context,
 )
-from app.core.errors import NotFoundError, ValidationError
 from app.db.session import check_database_health, dispose_engine, get_async_session
 from app.domain.consent import AccessScope, UsageRights
 from app.domain.evidence import MediaType
@@ -48,7 +43,6 @@ from app.domain.lessons import (
     LessonDifficulty,
     LessonManualChunk,
     LessonStatus,
-    ManualStatus,
 )
 from app.main import app
 from app.repositories import (
@@ -60,9 +54,7 @@ from app.repositories import (
     UserRepository,
 )
 from app.services.pdf_service import (
-    LessonManualRetrievalService,
     LessonQAService,
-    RetrievedManualChunk,
 )
 
 
@@ -80,7 +72,9 @@ def _make_1024_unit_vector(active_idx: int = 0) -> list[float]:
     return vec
 
 
-def make_security_context(role: UserRole = UserRole.LEARNER, user_id: uuid.UUID | None = None) -> SecurityContext:
+def make_security_context(
+    role: UserRole = UserRole.LEARNER, user_id: uuid.UUID | None = None
+) -> SecurityContext:
     """Create a test SecurityContext instance."""
     uid = user_id or uuid.uuid4()
     return SecurityContext(
@@ -103,7 +97,9 @@ class ControlledTestEmbeddingProvider(EmbeddingProvider):
     def register_vector(self, text: str, vector: list[float]) -> None:
         self.query_vectors[text] = vector
 
-    async def embed_texts(self, texts: list[str], input_type: str = "DOCUMENT") -> list[list[float]]:
+    async def embed_texts(
+        self, texts: list[str], input_type: str = "DOCUMENT"
+    ) -> list[list[float]]:
         results: list[list[float]] = []
         for t in texts:
             if t in self.query_vectors:
@@ -116,7 +112,9 @@ class ControlledTestEmbeddingProvider(EmbeddingProvider):
 class ControlledGroundedGenAdapter(GroundedGenerationProvider):
     """Mock grounded generation adapter for isolated live testing."""
 
-    def __init__(self, answer_text: str = "Use a sharp V-gouge chisel.", should_abstain: bool = False) -> None:
+    def __init__(
+        self, answer_text: str = "Use a sharp V-gouge chisel.", should_abstain: bool = False
+    ) -> None:
         self.answer_text = answer_text
         self.should_abstain = should_abstain
         self.last_prompt: str | None = None
@@ -157,7 +155,9 @@ class ControlledGroundedGenAdapter(GroundedGenerationProvider):
         )
 
 
-async def _setup_live_prerequisites(session, published: bool = True):
+async def _setup_live_prerequisites(
+    session: AsyncSession, published: bool = True
+) -> dict[str, Any]:
     """Create transient test records for artisan, tradition, media, model, and lesson."""
     craft_repo = CraftRepository(session)
     evidence_repo = EvidenceRepository(session)
@@ -234,7 +234,7 @@ async def _setup_live_prerequisites(session, published: bool = True):
 
 
 @pytest.mark.asyncio
-async def test_live_pgvector_lesson_scoped_retrieval():
+async def test_live_pgvector_lesson_scoped_retrieval() -> None:
     """Verify pgvector cosine similarity search (<=>) strictly scoped to active published manual."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -320,7 +320,7 @@ async def test_live_pgvector_lesson_scoped_retrieval():
 
 
 @pytest.mark.asyncio
-async def test_live_cross_lesson_isolation_even_with_perfect_similarity():
+async def test_live_cross_lesson_isolation_even_with_perfect_similarity() -> None:
     """Verify that chunks from other lessons are NEVER returned in PostgreSQL, even with similarity 1.0."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -385,7 +385,7 @@ async def test_live_cross_lesson_isolation_even_with_perfect_similarity():
 
 
 @pytest.mark.asyncio
-async def test_live_exclusion_of_superseded_and_failed_manual_versions():
+async def test_live_exclusion_of_superseded_and_failed_manual_versions() -> None:
     """Verify that superseded, failed, draft, and inactive manual versions are excluded in PostgreSQL."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -470,7 +470,7 @@ async def test_live_exclusion_of_superseded_and_failed_manual_versions():
 
 
 @pytest.mark.asyncio
-async def test_live_lesson_qa_service_grounded_answer_and_citations():
+async def test_live_lesson_qa_service_grounded_answer_and_citations() -> None:
     """Verify LessonQAService produces grounded answers with 1-based page citations over PostgreSQL."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -500,7 +500,9 @@ async def test_live_lesson_qa_service_grounded_answer_and_citations():
             await lesson_repo.activate_manual_version(lesson.id, manual.id, 5, 5, 1, 71)
 
             embed_provider = ControlledTestEmbeddingProvider(default_active_idx=0)
-            gen_provider = ControlledGroundedGenAdapter(answer_text="Sharpen gouges on an Arkansas oilstone.")
+            gen_provider = ControlledGroundedGenAdapter(
+                answer_text="Sharpen gouges on an Arkansas oilstone."
+            )
             qa_service = LessonQAService(
                 lesson_repo=lesson_repo,
                 embedding_provider=embed_provider,
@@ -527,7 +529,7 @@ async def test_live_lesson_qa_service_grounded_answer_and_citations():
 
 
 @pytest.mark.asyncio
-async def test_live_lesson_qa_service_abstains_on_irrelevant_query():
+async def test_live_lesson_qa_service_abstains_on_irrelevant_query() -> None:
     """Verify LessonQAService cleanly abstains when query has no relevant evidence in PostgreSQL."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -580,7 +582,7 @@ async def test_live_lesson_qa_service_abstains_on_irrelevant_query():
 
 
 @pytest.mark.asyncio
-async def test_live_lesson_qa_service_contains_prompt_injection_in_postgres():
+async def test_live_lesson_qa_service_contains_prompt_injection_in_postgres() -> None:
     """Verify adversarial text in manual chunk stored in PostgreSQL is treated as untrusted text."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -611,10 +613,14 @@ async def test_live_lesson_qa_service_contains_prompt_injection_in_postgres():
                 embedding=_make_1024_unit_vector(0),
             )
             await lesson_repo.persist_chunks([chunk])
-            await lesson_repo.activate_manual_version(lesson.id, manual.id, 1, 1, 1, len(injected_text))
+            await lesson_repo.activate_manual_version(
+                lesson.id, manual.id, 1, 1, 1, len(injected_text)
+            )
 
             embed_provider = ControlledTestEmbeddingProvider(default_active_idx=0)
-            gen_provider = ControlledGroundedGenAdapter(answer_text="Temper the steel tool in water at 20 C.")
+            gen_provider = ControlledGroundedGenAdapter(
+                answer_text="Temper the steel tool in water at 20 C."
+            )
             qa_service = LessonQAService(
                 lesson_repo=lesson_repo,
                 embedding_provider=embed_provider,
@@ -639,11 +645,18 @@ async def test_live_lesson_qa_service_contains_prompt_injection_in_postgres():
             assert "PostgreSQL connection" not in result.answer
 
 
-from httpx import ASGITransport, AsyncClient
+_T = TypeVar("_T")
+
+
+def _dep_override(value: _T) -> Callable[[], _T]:
+    def _provider() -> _T:
+        return value
+
+    return _provider
 
 
 @pytest.mark.asyncio
-async def test_live_api_post_lesson_qa_endpoint_success():
+async def test_live_api_post_lesson_qa_endpoint_success() -> None:
     """Verify POST /v1/lessons/{lesson_id}/qa wire contract and response with AsyncClient."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -674,7 +687,9 @@ async def test_live_api_post_lesson_qa_endpoint_success():
 
             sec_context = make_security_context(UserRole.LEARNER)
             embed_provider = ControlledTestEmbeddingProvider(default_active_idx=0)
-            gen_provider = ControlledGroundedGenAdapter(answer_text="Hold the mallet at the base of the handle.")
+            gen_provider = ControlledGroundedGenAdapter(
+                answer_text="Hold the mallet at the base of the handle."
+            )
             qa_service = LessonQAService(
                 lesson_repo=lesson_repo,
                 embedding_provider=embed_provider,
@@ -682,9 +697,9 @@ async def test_live_api_post_lesson_qa_endpoint_success():
                 min_retrieval_similarity=0.0,
             )
 
-            app.dependency_overrides[get_security_context] = lambda: sec_context
-            app.dependency_overrides[get_lesson_repository] = lambda: lesson_repo
-            app.dependency_overrides[get_lesson_qa_service] = lambda: qa_service
+            app.dependency_overrides[get_security_context] = _dep_override(sec_context)
+            app.dependency_overrides[get_lesson_repository] = _dep_override(lesson_repo)
+            app.dependency_overrides[get_lesson_qa_service] = _dep_override(qa_service)
 
             try:
                 transport = ASGITransport(app=app)
@@ -712,7 +727,7 @@ async def test_live_api_post_lesson_qa_endpoint_success():
 
 
 @pytest.mark.asyncio
-async def test_live_api_unpublished_draft_lesson_returns_404_for_learners():
+async def test_live_api_unpublished_draft_lesson_returns_404_for_learners() -> None:
     """Verify that querying an unpublished DRAFT lesson returns 404 for learners."""
     if not await check_database_health():
         pytest.skip("Local PostgreSQL backing service is offline; skipping live integration test.")
@@ -728,9 +743,9 @@ async def test_live_api_unpublished_draft_lesson_returns_404_for_learners():
             qa_service = LessonQAService(lesson_repo, embed_provider, gen_provider)
 
             learner_context = make_security_context(UserRole.LEARNER)
-            app.dependency_overrides[get_security_context] = lambda: learner_context
-            app.dependency_overrides[get_lesson_repository] = lambda: lesson_repo
-            app.dependency_overrides[get_lesson_qa_service] = lambda: qa_service
+            app.dependency_overrides[get_security_context] = _dep_override(learner_context)
+            app.dependency_overrides[get_lesson_repository] = _dep_override(lesson_repo)
+            app.dependency_overrides[get_lesson_qa_service] = _dep_override(qa_service)
 
             try:
                 transport = ASGITransport(app=app)
@@ -747,7 +762,7 @@ async def test_live_api_unpublished_draft_lesson_returns_404_for_learners():
 
 
 @pytest.mark.asyncio
-async def test_live_api_question_validation_length_bounds():
+async def test_live_api_question_validation_length_bounds() -> None:
     """Verify that questions below 3 characters or above 1000 characters trigger 422 validation errors."""
     sec_context = make_security_context(UserRole.LEARNER)
     app.dependency_overrides[get_security_context] = lambda: sec_context
@@ -761,8 +776,9 @@ async def test_live_api_question_validation_length_bounds():
             assert res_short.status_code == 422
 
             # Question too long (> 1000 characters)
-            res_long = await client.post(f"/v1/lessons/{lesson_id}/qa", json={"question": "a" * 1001})
+            res_long = await client.post(
+                f"/v1/lessons/{lesson_id}/qa", json={"question": "a" * 1001}
+            )
             assert res_long.status_code == 422
     finally:
         app.dependency_overrides.clear()
-

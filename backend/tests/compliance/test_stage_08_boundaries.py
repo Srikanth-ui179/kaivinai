@@ -49,7 +49,9 @@ EXPECTED_TABLES = {
 def test_all_phase_3_tables_registered_in_base_metadata() -> None:
     """Verify that Base.metadata contains exactly the 22 locked Phase 3 tables."""
     registered = set(Base.metadata.tables.keys())
-    assert EXPECTED_TABLES.issubset(registered) and (registered - EXPECTED_TABLES).issubset({'lessons', 'lesson_manuals', 'lesson_manual_chunks'}), (
+    assert EXPECTED_TABLES.issubset(registered) and (registered - EXPECTED_TABLES).issubset(
+        {"lessons", "lesson_manuals", "lesson_manual_chunks"}
+    ), (
         f"Mismatch in registered Phase 3 tables. "
         f"Missing: {EXPECTED_TABLES - registered}, Extra: {registered - EXPECTED_TABLES}"
     )
