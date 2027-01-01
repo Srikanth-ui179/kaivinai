@@ -32,6 +32,14 @@ export function GoogleSignInButton({
 
       const res = await apiClient.auth.getGoogleUrl(targetRedirect);
       if (res && res.url) {
+        if (
+          res.url.includes("client_id=mock-google-client-id") ||
+          res.url.includes("your-google-oauth-client-id")
+        ) {
+          throw new Error(
+            "Google OAuth is not configured locally. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your .env file."
+          );
+        }
         window.location.href = res.url;
       } else {
         throw new Error("Unable to retrieve Google authorization endpoint.");

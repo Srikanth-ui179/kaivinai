@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "type-check": "tsc --noEmit",
-    "test": "npx tsx --test tests/api-client.test.ts tests/stage27-experiences.test.ts tests/artisan-portal.test.ts"
+    "test": "npx tsx --test tests/api-client.test.ts tests/stage27-experiences.test.ts tests/artisan-portal.test.ts tests/lesson-experience.test.ts"
   },
   "dependencies": {
     "next": "^14.2.15",

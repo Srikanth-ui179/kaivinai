@@ -14,9 +14,11 @@ from fastapi import APIRouter
 
 from app.api.v1.auth import router as auth_router
 from app.api.v1.claims import router as claims_router
+from app.api.v1.consent import router as consent_router
 from app.api.v1.ingest import media_router
 from app.api.v1.ingest import router as ingest_router
 from app.api.v1.jobs import router as jobs_router
+from app.api.v1.lessons import router as lessons_router
 from app.api.v1.qa import router as qa_router
 from app.api.v1.review import router as review_router
 from app.api.v1.terms import router as terms_router
@@ -25,6 +27,7 @@ api_v1_router = APIRouter()
 
 # Mount finalized /v1/* routers
 api_v1_router.include_router(auth_router)
+api_v1_router.include_router(consent_router)
 api_v1_router.include_router(ingest_router)
 api_v1_router.include_router(media_router)
 api_v1_router.include_router(review_router)
@@ -32,3 +35,5 @@ api_v1_router.include_router(claims_router)
 api_v1_router.include_router(qa_router)
 api_v1_router.include_router(terms_router)
 api_v1_router.include_router(jobs_router)
+api_v1_router.include_router(lessons_router)
+

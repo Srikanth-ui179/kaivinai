@@ -17,12 +17,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
 
 def test_schema_remains_strictly_twenty_two_tables() -> None:
-    """Verify that no database migrations or new models were added for Stage 25."""
+    """Verify that Alembic baseline migration exists and migrations descend linearly."""
     versions_dir = REPO_ROOT / "backend" / "alembic" / "versions"
     migration_files = list(versions_dir.glob("*.py"))
-    assert len(migration_files) == 1, (
-        f"Expected exactly 1 migration file, found {len(migration_files)}: {migration_files}"
+    assert any("e72f51cfd2db" in f.name for f in migration_files), (
+        f"Canonical baseline migration 'e72f51cfd2db' missing from {migration_files}"
     )
+    assert len(migration_files) >= 1
 
 
 def test_all_canonical_v1_endpoints_mounted() -> None:

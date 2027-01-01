@@ -70,6 +70,7 @@ class EmbeddingService:
         audit_repo: AuditRepository | None = None,
         default_model_name: str = DEFAULT_EMBEDDING_MODEL_NAME,
         default_dimension: int = DEFAULT_EMBEDDING_DIMENSION,
+        default_provider: str = DEFAULT_EMBEDDING_PROVIDER,
     ) -> None:
         self._embedding_repo = embedding_repo
         self._claim_repo = claim_repo
@@ -79,12 +80,13 @@ class EmbeddingService:
         self._audit_repo = audit_repo
         self._default_model_name = default_model_name
         self._default_dimension = default_dimension
+        self._default_provider = default_provider
 
     async def get_or_ensure_default_model(self) -> EmbeddingModel:
         """Retrieve or register the canonical active embedding model."""
         return await self._embedding_repo.get_or_create_model(
             model_name=self._default_model_name,
-            provider=DEFAULT_EMBEDDING_PROVIDER,
+            provider=self._default_provider,
             dimension=self._default_dimension,
             is_active=True,
         )

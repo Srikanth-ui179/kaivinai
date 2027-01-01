@@ -19,6 +19,7 @@ function PlayerContent() {
   const [resolvedStream, setResolvedStream] = useState<EvidenceStreamResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [correlationId, setCorrelationId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,6 +38,7 @@ function PlayerContent() {
 
     setIsLoading(true);
     setError(null);
+    setErrorStatus(null);
     setCorrelationId(null);
 
     try {
@@ -48,7 +50,12 @@ function PlayerContent() {
     } catch (err) {
       setResolvedStream(null);
       if (err instanceof KaivinaiAPIError) {
-        setError(err.message);
+        setErrorStatus(err.status);
+        setError(
+          err.status === 401
+            ? "Sign-in is currently required by the archive gateway to resolve protected demonstration streams. Please sign in via Artisan Portal and try again."
+            : err.message
+        );
         setCorrelationId(err.correlationId || null);
       } else if (err instanceof Error) {
         setError(err.message);
@@ -125,13 +132,22 @@ function PlayerContent() {
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
             <span>{error}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => resolveToken(evidenceRef)}
-            >
-              Try again
-            </Button>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              {errorStatus === 401 && (
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                  <Button variant="primary" size="sm">
+                    Sign In →
+                  </Button>
+                </Link>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => resolveToken(evidenceRef)}
+              >
+                Try again
+              </Button>
+            </div>
           </div>
         </Alert>
       )}

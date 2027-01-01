@@ -144,7 +144,15 @@ class ModalityEntailmentValidator:
         # Check for direct contradictions with cited assertions
         contradiction_terms = ("synthetic", "chemical", "acrylic", "machine-made", "artificial")
         claim_texts = " ".join(
-            str(c.get("assertion_original") or c.get("assertion") or "") for c in cited_claims
+            str(
+                c.get("assertion")
+                or c.get("assertion_original")
+                or c.get("assertion_normalized_en")
+                or c.get("text")
+                or c.get("claim_text")
+                or ""
+            )
+            for c in cited_claims
         ).lower()
         prop_lower = prop_text.lower()
 
@@ -390,11 +398,19 @@ class GroundedQAService:
 
             # If generator itself determined abstention, honor domain abstention
             if draft.is_abstained:
-                cat = (
-                    draft.abstention_category
-                    if isinstance(draft.abstention_category, AbstentionCategory)
-                    else AbstentionCategory.NO_EVIDENCE
+                raw_cat = (
+                    draft.abstention_category.value
+                    if hasattr(draft.abstention_category, "value")
+                    else str(draft.abstention_category or "")
                 )
+                try:
+                    cat = (
+                        AbstentionCategory(raw_cat)
+                        if raw_cat
+                        else AbstentionCategory.INSUFFICIENT_EVIDENCE
+                    )
+                except ValueError:
+                    cat = AbstentionCategory.INSUFFICIENT_EVIDENCE
                 return self._build_abstention_answer(
                     bundle=evidence_bundle,
                     query=effective_query,
@@ -441,6 +457,16 @@ class GroundedQAService:
                         f"Citation {cit.citation_index} references fabricated/out-of-bundle evidence_ref '{ref}'."
                     )
                     continue
+
+                if ref:
+                    anchor_meta_check = bundle_anchor_map.get(ref, {})
+                    anc_claim = str(anchor_meta_check.get("claim_id") or "")
+                    if anc_claim and anc_claim != cid:
+                        citation_violations.append(
+                            f"Citation {cit.citation_index} references evidence_ref '{ref}' which belongs to "
+                            f"claim '{anc_claim}', not cited claim '{cid}'."
+                        )
+                        continue
 
                 anchor_meta = bundle_anchor_map.get(ref, {})
                 claim_meta = bundle_claim_map[cid]
@@ -603,7 +629,9 @@ class GroundedQAService:
                         entailment_status=final_entailment,
                         modality_status=final_modality,
                         supporting_claim_ids=[
-                            c["claim_id"] for c in prop_claims if "claim_id" in c
+                            str(cid)
+                            for c in prop_claims
+                            if (cid := c.get("claim_id") or c.get("id"))
                         ],
                         supporting_evidence_refs=[
                             c.evidence_ref
@@ -955,12 +983,34 @@ class GroundedQAService:
             execution_duration_ms=duration_ms,
             generated_at=utc_now(),
         )
+        if category == AbstentionCategory.GENERATION_VALIDATION_FAILURE:
+            abstention_message = (
+                "The craft synthesis service encountered a temporary provider error. "
+                "Please try again shortly."
+            )
+            explanation_vernacular = (
+                "பதில் தொகுப்பின் போது தற்காலிக சேவைப் பிழை ஏற்பட்டது. "
+                "சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்."
+            )
+            answer_text = abstention_message
+        elif category == AbstentionCategory.CONFLICTING_EVIDENCE:
+            abstention_message = (
+                "The archives contain conflicting verified artisan evidence "
+                "regarding this craft technique."
+            )
+            explanation_vernacular = "காப்பகத்தில் உள்ள சான்றுகளில் முரண்பாடுகள் காணப்படுகின்றன."
+            answer_text = abstention_message
+        else:
+            abstention_message = self.DEFAULT_ABSTENTION_TEXT
+            explanation_vernacular = "காப்பகத்தில் சரிபார்க்கப்பட்ட சான்றுகள் போதிய அளவில் இல்லை."
+            answer_text = self.DEFAULT_ABSTENTION_TEXT
+
         abstention_payload = AbstentionPayload(
             is_abstained=True,
             category=category,
             reason=reason,
-            abstention_message=self.DEFAULT_ABSTENTION_TEXT,
-            explanation_vernacular="காப்பகத்தில் சரிபார்க்கப்பட்ட சான்றுகள் போதிய அளவில் இல்லை.",
+            abstention_message=abstention_message,
+            explanation_vernacular=explanation_vernacular,
             candidate_claims_evaluated=len(bundle.claims),
         )
         if existing_report is not None:
@@ -992,7 +1042,7 @@ class GroundedQAService:
         return GroundedAnswer(
             query=query,
             target_language=target_language,
-            answer_text=self.DEFAULT_ABSTENTION_TEXT,
+            answer_text=answer_text,
             status=GroundedAnswerStatus.ABSTAINED,
             propositions=[],
             citations=[],

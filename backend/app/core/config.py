@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     """Authoritative platform configuration and secrets."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
@@ -132,6 +132,38 @@ class Settings(BaseSettings):
     LOG_LEVEL: LogLevelType = "INFO"
     LOG_FORMAT: LogFormatType = "json"
 
+    # Grounded Q&A Generation Provider Settings
+    GENERATION_PROVIDER: Literal["mock", "gemini"] = "mock"
+    GEMINI_API_KEY: str | None = None
+    GOOGLE_API_KEY: str | None = None
+    GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_TIMEOUT_SECONDS: float = 30.0
+
+    # Default embedding dimension matches the 1024-dim pgvector tables (claim_embeddings_1024, lesson_manual_chunks).
+    EMBEDDING_PROVIDER: Literal["mock", "gemini"] = "mock"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
+    EMBEDDING_DIMENSION: int = 1024
+
+    # Grounded Q&A Validation Provider Settings
+    VALIDATION_PROVIDER: Literal["mock", "deterministic"] = "deterministic"
+
+    @property
+    def effective_gemini_api_key(self) -> str | None:
+        """Resolve effective Gemini API key checking GEMINI_API_KEY then GOOGLE_API_KEY."""
+        import os
+
+        return (
+            self.GEMINI_API_KEY
+            or self.GOOGLE_API_KEY
+            or os.environ.get("GEMINI_API_KEY")
+            or os.environ.get("GOOGLE_API_KEY")
+        )
+
+    @property
+    def is_gemini_configured(self) -> bool:
+        """Check whether Gemini API credentials are configured."""
+        return bool(self.effective_gemini_api_key)
+
     @model_validator(mode="after")
     def validate_environment_and_fail_fast(self) -> "Settings":
         """Enforce fail-fast security constraints and driver requirements."""
@@ -183,6 +215,11 @@ class Settings(BaseSettings):
             if "postgres:postgres" in self.DATABASE_URL:
                 raise ValueError(
                     f"Default PostgreSQL credentials (postgres:postgres) are prohibited in '{self.ENVIRONMENT}'"
+                )
+
+            if self.GENERATION_PROVIDER == "gemini" and not self.is_gemini_configured:
+                raise ValueError(
+                    f"GEMINI_API_KEY (or GOOGLE_API_KEY) must be provided when GENERATION_PROVIDER is 'gemini' in '{self.ENVIRONMENT}'"
                 )
 
         return self

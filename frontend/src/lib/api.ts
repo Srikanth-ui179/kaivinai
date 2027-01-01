@@ -21,6 +21,9 @@ import {
   ClaimReviewResponse,
   ClaimsListResponse,
   ClaimVersionDetail,
+  ConsentDeedCreateRequest,
+  ConsentDeedListResponse,
+  ConsentDeedResponse,
   DirectUploadResponse,
   EvidenceResolutionRequest,
   EvidenceStreamResponse,
@@ -35,6 +38,15 @@ import {
   IngestionJobResponse,
   IngestionRequest,
   KnowledgeClaimResponse,
+  LessonCreateRequest,
+  LessonDetailResponse,
+  LessonManualDocumentResponse,
+  LessonManualIngestRequest,
+  LessonManualIngestionResponse,
+  LessonManualResponse,
+  LessonQARequest,
+  LessonQAResponse,
+  LessonSummaryResponse,
   LoginRequest,
   LogoutRequest,
   LogoutResponse,
@@ -57,6 +69,24 @@ import {
   TokenResponse,
   UserProfile,
 } from "./types";
+
+const CANONICAL_TRADITION_IDS: Record<string, string> = {
+  thanjavur_painting: "0192a000-0000-7000-8000-000000000001",
+  swamimalai_bronze: "0192a000-0000-7000-8000-000000000002",
+  wood_carving: "0192a000-0000-7000-8000-000000000003",
+  sikalnayakanpet_kalamkari: "0192a000-0000-7000-8000-000000000004",
+  kanchipuram_silk: "0192a000-0000-7000-8000-000000000005",
+};
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function resolveCanonicalTraditionId(scope?: string | null): string | undefined {
+  if (!scope) return undefined;
+  const trimmed = scope.trim();
+  if (!trimmed) return undefined;
+  if (UUID_PATTERN.test(trimmed)) return trimmed;
+  return CANONICAL_TRADITION_IDS[trimmed.toLowerCase()];
+}
 
 export class KaivinaiAPIError extends Error {
   public readonly code: string;
@@ -352,12 +382,24 @@ export class KaivinaiClient {
   // =========================================================================
   public readonly claims = {
     list: (
-      params?: PaginationParams & { craft_scope?: string },
+      params?: PaginationParams & {
+        craft_scope?: string;
+        tradition_id?: string;
+        craft_category?: string;
+      },
       options?: RequestOptions
     ): Promise<ClaimsListResponse> => {
+      const resolvedTraditionId =
+        params?.tradition_id ?? resolveCanonicalTraditionId(params?.craft_scope);
+      const queryParams: Record<string, string | number | boolean | undefined> = {
+        limit: params?.limit,
+        offset: params?.offset,
+        tradition_id: resolvedTraditionId,
+        craft_category: params?.craft_category,
+      };
       return this.request<ClaimsListResponse>("/v1/claims", {
         method: "GET",
-        params: params as Record<string, string | number | boolean>,
+        params: queryParams,
         ...options,
       });
     },
@@ -588,6 +630,153 @@ export class KaivinaiClient {
     getJobStatus: (jobId: string, options?: RequestOptions): Promise<AsyncJobResponse> => {
       return this.request<AsyncJobResponse>(`/v1/jobs/${jobId}`, {
         method: "GET",
+        ...options,
+      });
+    },
+  };
+
+  // =========================================================================
+  // 10. Lessons, Manuals & Grounded Q&A (/v1/lessons/*)
+  // =========================================================================
+  public readonly lessons = {
+    list: (
+      params?: { limit?: number; offset?: number },
+      options?: RequestOptions
+    ): Promise<LessonSummaryResponse[]> => {
+      const q = new URLSearchParams();
+      if (params?.limit != null) q.set("limit", String(params.limit));
+      if (params?.offset != null) q.set("offset", String(params.offset));
+      const qs = q.toString() ? `?${q.toString()}` : "";
+      return this.request<LessonSummaryResponse[]>(`/v1/lessons${qs}`, {
+        method: "GET",
+        ...options,
+      });
+    },
+    get: (lessonId: string, options?: RequestOptions): Promise<LessonDetailResponse> => {
+      return this.request<LessonDetailResponse>(`/v1/lessons/${lessonId}`, {
+        method: "GET",
+        ...options,
+      });
+    },
+    getActiveManual: (
+      lessonId: string,
+      options?: RequestOptions
+    ): Promise<LessonManualResponse> => {
+      return this.request<LessonManualResponse>(`/v1/lessons/${lessonId}/manuals/active`, {
+        method: "GET",
+        ...options,
+      });
+    },
+    getActiveManualDocument: (
+      lessonId: string,
+      options?: RequestOptions
+    ): Promise<LessonManualDocumentResponse> => {
+      return this.request<LessonManualDocumentResponse>(
+        `/v1/lessons/${lessonId}/manuals/active/document`,
+        {
+          method: "GET",
+          ...options,
+        }
+      );
+    },
+    askQuestion: (
+      lessonId: string,
+      payload: LessonQARequest,
+      options?: RequestOptions
+    ): Promise<LessonQAResponse> => {
+      return this.request<LessonQAResponse>(`/v1/lessons/${lessonId}/qa`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+        ...options,
+      });
+    },
+    create: (
+      payload: LessonCreateRequest,
+      options?: RequestOptions
+    ): Promise<LessonDetailResponse> => {
+      return this.request<LessonDetailResponse>("/v1/lessons", {
+        method: "POST",
+        body: JSON.stringify(payload),
+        ...options,
+      });
+    },
+    listMine: (
+      params?: { limit?: number; offset?: number },
+      options?: RequestOptions
+    ): Promise<LessonSummaryResponse[]> => {
+      const q = new URLSearchParams();
+      if (params?.limit != null) q.set("limit", String(params.limit));
+      if (params?.offset != null) q.set("offset", String(params.offset));
+      const qs = q.toString() ? `?${q.toString()}` : "";
+      return this.request<LessonSummaryResponse[]>(`/v1/lessons/mine${qs}`, {
+        method: "GET",
+        ...options,
+      });
+    },
+    publish: (
+      lessonId: string,
+      options?: RequestOptions
+    ): Promise<LessonDetailResponse> => {
+      return this.request<LessonDetailResponse>(`/v1/lessons/${lessonId}/publish`, {
+        method: "POST",
+        ...options,
+      });
+    },
+    listManuals: (
+      lessonId: string,
+      options?: RequestOptions
+    ): Promise<LessonManualResponse[]> => {
+      return this.request<LessonManualResponse[]>(`/v1/lessons/${lessonId}/manuals`, {
+        method: "GET",
+        ...options,
+      });
+    },
+    ingestManual: (
+      lessonId: string,
+      payload: LessonManualIngestRequest,
+      options?: RequestOptions
+    ): Promise<LessonManualIngestionResponse> => {
+      return this.request<LessonManualIngestionResponse>(
+        `/v1/lessons/${lessonId}/manuals`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+          ...options,
+        }
+      );
+    },
+  };
+
+  // =========================================================================
+  // 11. Sovereign Artisan Consent Deeds (/v1/consent/*)
+  // =========================================================================
+  public readonly consent = {
+    listDeeds: (
+      params?: { artisan_id?: string; include_revoked?: boolean },
+      options?: RequestOptions
+    ): Promise<ConsentDeedListResponse> => {
+      return this.request<ConsentDeedListResponse>("/v1/consent/deeds", {
+        method: "GET",
+        params: params as Record<string, string | number | boolean>,
+        ...options,
+      });
+    },
+    createDeed: (
+      payload: ConsentDeedCreateRequest,
+      options?: RequestOptions
+    ): Promise<ConsentDeedResponse> => {
+      return this.request<ConsentDeedResponse>("/v1/consent/deeds", {
+        method: "POST",
+        body: JSON.stringify(payload),
+        ...options,
+      });
+    },
+    revokeDeed: (
+      deedId: string,
+      options?: RequestOptions
+    ): Promise<ConsentDeedResponse> => {
+      return this.request<ConsentDeedResponse>(`/v1/consent/deeds/${deedId}/revoke`, {
+        method: "POST",
         ...options,
       });
     },

@@ -1150,3 +1150,61 @@ test("Network Error Message: returns explicit archive gateway offline message on
     globalThis.fetch = origFetch;
   }
 });
+
+test("Claims List Contract: resolves canonical craft_scope slug to tradition_id UUID query param", async () => {
+  const client = new KaivinaiClient("http://mock-api");
+  const origFetch = globalThis.fetch;
+  let capturedUrl = "";
+
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    capturedUrl = String(input);
+    return mockJsonResponse({
+      claims: [],
+      total: 0,
+      limit: 15,
+      offset: 0,
+    });
+  };
+
+  try {
+    await client.claims.list({
+      craft_scope: "swamimalai_bronze",
+      limit: 15,
+      offset: 0,
+    });
+    const parsed = new URL(capturedUrl);
+    assert.equal(parsed.pathname, "/v1/claims");
+    assert.equal(parsed.searchParams.get("tradition_id"), "0192a000-0000-7000-8000-000000000002");
+    assert.equal(parsed.searchParams.get("craft_scope"), null);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("GroundedAnswerView: renders structured abstention explanation (en/ta) from backend payload", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(GroundedAnswerView, {
+      query: "How do I cast plastic miniatures?",
+      answer: {
+        answer_text: null,
+        answer_status: "ABSTAINED",
+        propositions: [],
+        variation_summary: null,
+        abstention_detail: {
+          reason_code: "OUT_OF_DOMAIN",
+          explanation: {
+            en: "No verified bronze casting recordings mention synthetic plastic.",
+            ta: "சரிபார்க்கப்பட்ட பதிவுகளில் பிளாஸ்டிக் பற்றிய குறிப்பு இல்லை.",
+          },
+          suggested_inquiries: [],
+        },
+        retrieval_trace_id: "trc_ret_002",
+        generation_trace_id: "trc_gen_002",
+      },
+    })
+  );
+
+  assert.ok(html.includes("OUT_OF_DOMAIN"));
+  assert.ok(html.includes("No verified bronze casting recordings mention synthetic plastic."));
+  assert.ok(html.includes("சரிபார்க்கப்பட்ட பதிவுகளில் பிளாஸ்டிக் பற்றிய குறிப்பு இல்லை."));
+});

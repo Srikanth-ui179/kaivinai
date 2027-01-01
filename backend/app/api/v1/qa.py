@@ -12,7 +12,7 @@ Fulfills Phase 6 Section 11, Phase 10 Section 11 & 17.2, and Phase 12 Security:
 import logging
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import (
@@ -21,6 +21,7 @@ from app.api.deps import (
     get_optional_security_context,
     get_retrieval_service,
 )
+from app.core.config import get_settings
 from app.domain.craft import resolve_tradition_id
 from app.domain.identity import SecurityContext
 from app.domain.retrieval import FusionStrategy, RetrievalQuery
@@ -91,6 +92,7 @@ class GroundedAnswerResponse(BaseModel):
 )
 async def synthesize_grounded_answer(
     request: GroundedGenerationRequest,
+    response: Response,
     retrieval_service: Annotated[RetrievalService, Depends(get_retrieval_service)],
     evidence_service: Annotated[EvidenceService, Depends(get_evidence_service)],
     grounded_qa_service: Annotated[GroundedQAService, Depends(get_grounded_qa_service)],
@@ -98,6 +100,13 @@ async def synthesize_grounded_answer(
         SecurityContext | None, Depends(get_optional_security_context)
     ] = None,
 ) -> GroundedAnswerResponse:
+    settings = get_settings()
+    response.headers["X-AI-Generation-Provider"] = settings.GENERATION_PROVIDER
+    response.headers["X-AI-Embedding-Provider"] = settings.EMBEDDING_PROVIDER
+    response.headers["X-AI-Validation-Provider"] = settings.VALIDATION_PROVIDER
+    response.headers["X-AI-Generation-Model"] = (
+        settings.GEMINI_MODEL if settings.GENERATION_PROVIDER == "gemini" else "mock"
+    )
     # 1. Candidate Discovery via Phase 5 Retrieval Engine
     tradition_uuid = resolve_tradition_id(request.craft_scope)
 

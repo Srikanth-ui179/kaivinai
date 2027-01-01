@@ -15,6 +15,8 @@ class MediaType(StrEnum):
     VIDEO = "VIDEO"
     AUDIO = "AUDIO"
     IMAGE = "IMAGE"
+    DOCUMENT = "DOCUMENT"
+
 
 
 class MasterMediaAsset(BaseModel):

@@ -1,11 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { apiClient } from "../lib/api";
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -15,40 +13,6 @@ import {
 } from "../components/ui";
 
 export default function HomePage() {
-  const [apiProbeResult, setApiProbeResult] = useState<{
-    status: string;
-    message: string;
-    latencyMs?: number;
-    details?: unknown;
-  } | null>(null);
-  const [isProbing, setIsProbing] = useState(false);
-
-  const testApiGateway = async () => {
-    setIsProbing(true);
-    const start = Date.now();
-    try {
-      const ready = await apiClient.health.getReady();
-      const elapsed = Date.now() - start;
-      setApiProbeResult({
-        status: ready.status === "ready" ? "success" : "warning",
-        message: `Archive gateway responded with status: '${ready.status}' in ${elapsed}ms`,
-        latencyMs: elapsed,
-        details: ready,
-      });
-    } catch (err) {
-      const elapsed = Date.now() - start;
-      setApiProbeResult({
-        status: "error",
-        message:
-          err instanceof Error
-            ? `Connection to archive gateway failed: ${err.message}`
-            : "Archive gateway connection error",
-        latencyMs: elapsed,
-      });
-    } finally {
-      setIsProbing(false);
-    }
-  };
 
   return (
     <div>
@@ -118,19 +82,19 @@ export default function HomePage() {
                   marginBottom: "2.25rem",
                 }}
               >
-                <Link href="/explore" style={{ textDecoration: "none" }}>
+                <Link href="/lessons" style={{ textDecoration: "none" }}>
                   <Button variant="primary" size="lg">
-                    Explore crafts
+                    Browse craft lessons →
                   </Button>
                 </Link>
-                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                <Link href="/studio" style={{ textDecoration: "none" }}>
                   <Button variant="secondary" size="lg">
-                    Share your knowledge
+                    Artisan studio
                   </Button>
                 </Link>
-                <Link href="/qa" style={{ textDecoration: "none" }}>
+                <Link href="/explore" style={{ textDecoration: "none" }}>
                   <Button variant="outline" size="lg">
-                    Ask a question →
+                    Explore traditions
                   </Button>
                 </Link>
               </div>
@@ -614,11 +578,11 @@ export default function HomePage() {
                 <li>Receive truthful answers tied directly to video and audio proof.</li>
               </ul>
               <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-                <Link href="/explore" style={{ textDecoration: "none" }}>
-                  <Button variant="primary">Explore crafts</Button>
+                <Link href="/lessons" style={{ textDecoration: "none" }}>
+                  <Button variant="primary">Browse master lessons →</Button>
                 </Link>
-                <Link href="/qa" style={{ textDecoration: "none" }}>
-                  <Button variant="outline">Ask a question</Button>
+                <Link href="/explore" style={{ textDecoration: "none" }}>
+                  <Button variant="outline">Explore craft lineages</Button>
                 </Link>
               </div>
             </div>
@@ -654,14 +618,11 @@ export default function HomePage() {
                 <li>Keep sacred formulations protected and workshop variations recognized.</li>
               </ul>
               <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-                <Link href="/artisan" style={{ textDecoration: "none" }}>
-                  <Button variant="secondary">Artisan Portal</Button>
-                </Link>
                 <Link href="/studio" style={{ textDecoration: "none" }}>
-                  <Button variant="outline">Artisan Studio</Button>
+                  <Button variant="secondary">Enter Artisan Studio →</Button>
                 </Link>
-                <Link href="/player" style={{ textDecoration: "none" }}>
-                  <Button variant="ghost">Watch demonstrations →</Button>
+                <Link href="/artisan" style={{ textDecoration: "none" }}>
+                  <Button variant="outline">Artisan Portal</Button>
                 </Link>
               </div>
             </div>
@@ -669,58 +630,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6. DISCRETE ARCHIVE GATEWAY VERIFICATION SECTION */}
-      <section className="section-ivory" style={{ padding: "3rem 0" }}>
-        <div className="app-container" style={{ maxWidth: "700px", textAlign: "center" }}>
-          <span className="editorial-kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
-            Archive Verification Gate
-          </span>
-          <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "1rem" }}>
-            Verify real-time authoritative connectivity to the Kaivinai FastAPI archive gateway.
-          </p>
-          <div style={{ display: "flex", justifyContent: "center", gap: "1rem", alignItems: "center" }}>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={testApiGateway}
-              isLoading={isProbing}
-            >
-              Verify archive connection
-            </Button>
-          </div>
 
-          {apiProbeResult && (
-            <div style={{ marginTop: "1.25rem", textAlign: "left" }}>
-              <Alert
-                variant={
-                  apiProbeResult.status === "success"
-                    ? "success"
-                    : apiProbeResult.status === "warning"
-                    ? "warning"
-                    : "error"
-                }
-                title="Archive Gateway Response"
-              >
-                <p style={{ margin: 0 }}>{apiProbeResult.message}</p>
-                {Boolean(apiProbeResult.details) && (
-                  <pre
-                    style={{
-                      marginTop: "0.5rem",
-                      padding: "0.5rem",
-                      backgroundColor: "rgba(0,0,0,0.04)",
-                      borderRadius: "var(--radius-sm)",
-                      fontSize: "0.75rem",
-                      overflowX: "auto",
-                    }}
-                  >
-                    {JSON.stringify(apiProbeResult.details, null, 2)}
-                  </pre>
-                )}
-              </Alert>
-            </div>
-          )}
-        </div>
-      </section>
     </div>
   );
 }

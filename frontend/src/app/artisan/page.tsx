@@ -113,16 +113,39 @@ export default function ArtisanPortalPage() {
                   <strong style={{ fontSize: "1.15rem", color: "var(--text-primary)" }}>
                     {session.user.username}
                   </strong>
-                  <Badge variant="forest" size="sm">
-                    {session.user.role === "ARTISAN" ? "Artisan Contributor" : session.user.role}
+                  <Badge
+                    variant={
+                      session.user.role === "ARTISAN"
+                        ? "forest"
+                        : session.user.role === "CURATOR" || session.user.role === "ADMIN"
+                        ? "terracotta"
+                        : "default"
+                    }
+                    size="sm"
+                  >
+                    {session.user.role === "ARTISAN"
+                      ? "Artisan Contributor"
+                      : session.user.role === "CURATOR"
+                      ? "Heritage Curator"
+                      : session.user.role === "ADMIN"
+                      ? "Administrator"
+                      : session.user.role === "LEARNER"
+                      ? "Learner Account"
+                      : session.user.role}
                   </Badge>
                 </div>
                 <span style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: "0.25rem", display: "block" }}>
                   Email: <code>{session.user.email}</code> • ID: <code>{session.user.id}</code>
                 </span>
-                <p style={{ fontSize: "0.85rem", color: "var(--color-forest)", margin: "0.4rem 0 0 0", fontWeight: 500 }}>
-                  ✓ You are signed in and authorized to upload recordings and document craft traditions.
-                </p>
+                {session.user.role === "LEARNER" ? (
+                  <p style={{ fontSize: "0.85rem", color: "var(--color-ochre)", margin: "0.4rem 0 0 0", fontWeight: 500 }}>
+                    Signed in as Learner. Uploading workshop recordings, authoring lessons, and reviewing claims require an Artisan or Curator role assigned during onboarding.
+                  </p>
+                ) : (
+                  <p style={{ fontSize: "0.85rem", color: "var(--color-forest)", margin: "0.4rem 0 0 0", fontWeight: 500 }}>
+                    ✓ You are signed in and authorized to upload recordings and document craft traditions.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -184,8 +207,8 @@ export default function ArtisanPortalPage() {
                   marginBottom: "2rem",
                 }}
               >
-                Sign in with your Google account to unlock direct media uploads and workshop documentation.
-                No manual verification or role approval is required.
+                Sign in with your Google account to access your Kaivinai profile. New accounts default to Learner access;
+                Artisan and Curator privileges for uploading media and reviewing techniques are granted during workshop onboarding.
               </p>
 
               {authError && (

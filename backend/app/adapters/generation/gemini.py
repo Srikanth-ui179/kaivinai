@@ -1,0 +1,596 @@
+"""Google Gemini Grounded Generation Adapter for Kaivinai.
+
+Fulfills Phase 1 Real LLM Integration:
+- Implements GroundedGenerationProvider protocol using the official google-genai SDK.
+- Enforces strict evidence bounding: retrieved, authorized evidence is injected as explicit context.
+- Uses Pydantic structured output matching GenerationDraft requirements.
+- Strictly reads API credentials from application settings / environment (GEMINI_API_KEY, GOOGLE_API_KEY).
+- Never hardcodes secrets, logs keys, or leaks credentials.
+- Distinguishes provider failures (rate limits, timeouts, 5xx) from evidence-based abstentions.
+- Does not allow model-generated citations to bypass application-level validation.
+"""
+
+import asyncio
+import importlib
+import json
+import logging
+import time
+from datetime import UTC, datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.adapters.interfaces import (
+    AbstentionCategory,
+    CitationBinding,
+    CostTelemetry,
+    ExecutionTraceMetadata,
+    GenerationDraft,
+    GroundedGenerationProvider,
+    RetrievedEvidenceBundle,
+)
+from app.core.config import get_settings
+from app.core.errors import AppError, ErrorCategory
+
+logger = logging.getLogger("kaivinai.adapters.generation.gemini")
+
+
+# ==============================================================================
+# Adapter Exception Hierarchy
+# ==============================================================================
+
+
+class GeminiGenerationError(AppError):
+    """Base exception for Gemini generation adapter failures."""
+
+    def __init__(
+        self,
+        message: str,
+        code: str = "GEMINI_GENERATION_ERROR",
+        category: str = ErrorCategory.TECHNICAL_ERROR,
+        http_status: int = 500,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+            category=category,
+            http_status=http_status,
+            details=details,
+        )
+
+
+class GeminiConfigurationError(GeminiGenerationError):
+    """Raised when Gemini provider is selected but credentials or settings are missing."""
+
+    def __init__(
+        self,
+        message: str = "Gemini API credentials are not configured in this environment.",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code="GEMINI_NOT_CONFIGURED",
+            category=ErrorCategory.SERVICE_UNAVAILABLE,
+            http_status=503,
+            details=details,
+        )
+
+
+class GeminiProviderError(GeminiGenerationError):
+    """Raised when Google Gemini API encounters an upstream service or API error."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = None,
+        code: str = "GEMINI_PROVIDER_ERROR",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+            category=ErrorCategory.SERVICE_UNAVAILABLE,
+            http_status=status_code or 503,
+            details=details,
+        )
+        self.provider_status_code = status_code
+
+
+class GeminiRateLimitError(GeminiProviderError):
+    """Raised when Google Gemini API quota or rate limit (HTTP 429) is exceeded."""
+
+    def __init__(
+        self,
+        message: str = "Gemini API rate limit or quota exceeded.",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=429,
+            code="GEMINI_RATE_LIMIT_EXCEEDED",
+            details=details,
+        )
+
+
+class GeminiTimeoutError(GeminiProviderError):
+    """Raised when Google Gemini API call times out."""
+
+    def __init__(
+        self,
+        message: str = "Gemini API request timed out.",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=504,
+            code="GEMINI_REQUEST_TIMEOUT",
+            details=details,
+        )
+
+
+class GeminiResponseParsingError(GeminiGenerationError):
+    """Raised when Gemini returns malformed output that cannot be structured."""
+
+    def __init__(
+        self,
+        message: str = "Failed to parse structured output from Gemini model.",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code="GEMINI_RESPONSE_PARSING_ERROR",
+            category=ErrorCategory.TECHNICAL_ERROR,
+            http_status=502,
+            details=details,
+        )
+
+
+# ==============================================================================
+# Structured Output Schema for Gemini Model
+# ==============================================================================
+
+
+class GeminiCitationPayload(BaseModel):
+    """Citation binding generated by the Gemini model."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    citation_index: int = Field(
+        description="Sequential 1-based citation index corresponding to marker [N] in answer_text."
+    )
+    claim_id: str = Field(
+        description="Exact claim ID cited from the authorized claims list (e.g. 'claim-101')."
+    )
+    evidence_ref: str | None = Field(
+        default=None,
+        description="Optional evidence_ref token associated with this claim in the evidence bundle.",
+    )
+
+
+class GeminiGroundedResponsePayload(BaseModel):
+    """Expected JSON response schema enforced by Gemini structured outputs."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    is_abstained: bool = Field(
+        description="Set to false when the provided evidence claims answer the inquiry. Set to true ONLY if the provided evidence is empty, irrelevant, contradictory, or insufficient."
+    )
+    abstention_category: str | None = Field(
+        default=None,
+        description="Abstention category if is_abstained is true: 'NO_EVIDENCE', 'INSUFFICIENT_EVIDENCE', or 'CONFLICTING_EVIDENCE'. Null if is_abstained is false.",
+    )
+    abstention_reason: str | None = Field(
+        default=None,
+        description="Clear explanation of the evidentiary gap if abstaining, else null.",
+    )
+    answer_text: str = Field(
+        description="The natural language answer text. Must include inline citation markers [1], [2] when asserting verified craft facts."
+    )
+    propositions: list[str] = Field(
+        default_factory=list,
+        description="Atomic, discrete factual claims comprising the answer.",
+    )
+    citations: list[GeminiCitationPayload] = Field(
+        default_factory=list,
+        description="List of citation bindings linking citation indices [N] to exact claim IDs.",
+    )
+    variation_summary: str | None = Field(
+        default=None,
+        description="Summary of multi-artisan or regional variations if documented in relationships, else null.",
+    )
+
+
+# ==============================================================================
+# Prompt Construction Utilities
+# ==============================================================================
+
+
+def build_system_instruction(craft_scope: str | None = None) -> str:
+    """Build authoritative system instruction bounding Gemini to craft evidence."""
+    scope_desc = f" within the '{craft_scope}' craft tradition" if craft_scope else ""
+    return (
+        f"You are Kaivinai's authoritative craft preservation synthesis engine{scope_desc}.\n"
+        "Your task is to answer inquiries from craft learners strictly using the verified artisan "
+        "evidence claims provided in the context.\n\n"
+        "STRICT GROUNDING RULES:\n"
+        "1. GROUNDING BOUNDARY: You must answer ONLY using facts explicitly stated in the provided "
+        "evidence claims. NEVER introduce outside knowledge, modern industrial substitutes, speculative "
+        "steps, or unverified craft traditions.\n"
+        "2. CITATION DISCIPLINE: Every factual statement in 'answer_text' must include an inline citation "
+        "marker like [1], [2]. Each marker must map directly to an entry in 'citations' referencing the exact "
+        "claim_id provided in the evidence.\n"
+        "3. NO FABRICATION: Never invent claim IDs, evidence tokens, artisan names, or timestamps. Every cited "
+        "claim_id must exist in the provided Claims list.\n"
+        "4. GROUNDING & ABSTENTION MANDATE: When the provided evidence claims directly answer the inquiry, "
+        "you MUST set 'is_abstained' to false, synthesize a direct, clear answer in 'answer_text' citing the "
+        "claims with markers like [1], extract atomic statements into 'propositions', and populate 'citations'. "
+        "If and only if the provided evidence claims do NOT directly and adequately answer the learner's question, "
+        "or if the evidence is empty or conflicting, you MUST set 'is_abstained' to true, provide an 'abstention_category' "
+        "('NO_EVIDENCE' or 'INSUFFICIENT_EVIDENCE'), explain the archival gap in 'abstention_reason', and provide a polite "
+        "message in 'answer_text' explaining that the archives do not contain verified artisan evidence for this inquiry.\n"
+        "5. PROPOSITIONS: Break your answer into discrete, atomic factual statements in 'propositions'. Each "
+        "proposition should express a single verifiable craft fact.\n"
+        "6. STRUCTURED OUTPUT: Return your response strictly formatted according to the required JSON schema."
+    )
+
+
+def extract_claim_text(claim: dict[str, Any], target_language: str = "eng") -> str:
+    """Extract authoritative claim assertion across entity schemas, formats, and test bundles.
+
+    Supports canonical domain entities (assertion_original, assertion_normalized_en),
+    drafts/snapshots (assertion, assertion_snapshot), and test/client payloads (text, claim_text).
+    """
+    orig = str(claim.get("assertion_original") or "").strip()
+    norm_en = str(claim.get("assertion_normalized_en") or "").strip()
+
+    # If both original (e.g. Tamil) and normalized English are present and differ:
+    if orig and norm_en and orig != norm_en:
+        if target_language.lower().startswith("tam"):
+            return f"{orig} (English: {norm_en})"
+        return f"{norm_en} (Original: {orig})"
+
+    for key in (
+        "assertion",
+        "assertion_normalized_en"
+        if not target_language.lower().startswith("tam")
+        else "assertion_original",
+        "assertion_original",
+        "text",
+        "claim_text",
+        "assertion_snapshot",
+        "corrected_assertion",
+        "content",
+    ):
+        val = claim.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+
+    return "Verified craft technique."
+
+
+def format_evidence_bundle_prompt(
+    prompt: str,
+    evidence_bundle: RetrievedEvidenceBundle,
+    target_language: str = "tam",
+) -> str:
+    """Format the evidence bundle into bounded prompt context."""
+    lines: list[str] = [
+        f"Learner Inquiry: {prompt}",
+        f"Desired Answer Language: {target_language.upper()}",
+        "",
+        "=== AUTHORIZED VERIFIED CRAFT EVIDENCE CLAIMS ===",
+    ]
+
+    if not evidence_bundle.claims:
+        lines.append("(No evidence claims found in retrieved bundle.)")
+    else:
+        for idx, claim in enumerate(evidence_bundle.claims, start=1):
+            cid = str(
+                claim.get("id") or claim.get("claim_id") or claim.get("cid") or f"claim-{idx}"
+            )
+            assertion = extract_claim_text(claim, target_language=target_language)
+            artisan = str(claim.get("artisan_id") or claim.get("artisan") or "Artisan")
+            tradition = str(claim.get("tradition_id") or claim.get("tradition") or "Tradition")
+            lines.append(f"[{cid}] (Artisan: {artisan}, Tradition: {tradition}): {assertion}")
+
+    # Append evidence anchors if present (opaque references and modality details)
+    if evidence_bundle.evidence_anchors:
+        lines.append("")
+        lines.append("=== EVIDENCE ANCHORS ===")
+        for idx, anchor in enumerate(evidence_bundle.evidence_anchors, start=1):
+            anc_id = str(anchor.get("anchor_id") or anchor.get("id") or f"anc-{idx}")
+            anc_claim = str(anchor.get("claim_id") or anchor.get("claim") or "unknown")
+            ref = str(
+                anchor.get("evidence_ref")
+                or anchor.get("ref")
+                or anchor.get("token")
+                or anchor.get("anchor_ref")
+                or "token"
+            )
+            media = str(
+                anchor.get("media_type") or anchor.get("media") or anchor.get("modality") or "VIDEO"
+            )
+            excerpt = str(
+                anchor.get("transcript_excerpt")
+                or anchor.get("excerpt")
+                or anchor.get("transcript")
+                or ""
+            )
+            excerpt_str = f" Transcript: '{excerpt}'" if excerpt else ""
+            lines.append(
+                f"- Anchor {anc_id} (Claim: {anc_claim}, Ref: {ref}, Media: {media}){excerpt_str}"
+            )
+
+    # Append relationships (variations, conflicts)
+    if evidence_bundle.relationships:
+        lines.append("")
+        lines.append("=== DOCUMENTED RELATIONSHIPS & VARIATIONS ===")
+        for rel in evidence_bundle.relationships:
+            rel_type = str(rel.get("relationship_type", "RELATED_TO"))
+            src = str(rel.get("source_claim_id") or rel.get("source", ""))
+            tgt = str(rel.get("target_claim_id") or rel.get("target", ""))
+            lines.append(f"- Relationship: {src} {rel_type} {tgt}")
+
+    lines.append("")
+    lines.append(
+        "Synthesize a grounded craft answer or abstain if the evidence above is insufficient."
+    )
+    return "\n".join(lines)
+
+
+# ==============================================================================
+# Gemini Grounded Generation Adapter Implementation
+# ==============================================================================
+
+
+class GeminiGroundedGenerationAdapter(GroundedGenerationProvider):
+    """Real Google Gemini generation adapter implementing GroundedGenerationProvider."""
+
+    DEFAULT_FALLBACK_ABSTENTION_TEXT = (
+        "The archives currently possess no verified, artisan-approved evidence "
+        "answering this inquiry. Kaivinai abstains from generating speculative assertions."
+    )
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        model_id: str | None = None,
+        timeout_seconds: float | None = None,
+        client: Any | None = None,
+    ) -> None:
+        """Initialize the Gemini Grounded Generation Adapter.
+
+        Args:
+            api_key: Optional explicit Gemini API key. If omitted, reads from
+                     Settings (GEMINI_API_KEY / GOOGLE_API_KEY).
+            model_id: Model identifier (e.g. 'gemini-2.5-flash', 'gemini-3.8-flash').
+            timeout_seconds: Request timeout in seconds.
+            client: Optional injected GenAI client for testing.
+
+        Raises:
+            GeminiConfigurationError: If no API key is available and no client is injected.
+        """
+        settings = get_settings()
+        self.model_id = model_id or settings.GEMINI_MODEL or "gemini-2.5-flash"
+        self.timeout_seconds = (
+            timeout_seconds if timeout_seconds is not None else settings.GEMINI_TIMEOUT_SECONDS
+        )
+        self.provider_id = "google-gemini"
+
+        # Resolve API key securely
+        resolved_key = api_key or settings.effective_gemini_api_key
+
+        if client is not None:
+            self._client = client
+        else:
+            if not resolved_key:
+                raise GeminiConfigurationError(
+                    "Gemini API key is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY "
+                    "in environment or application settings."
+                )
+            try:
+                genai = importlib.import_module("google.genai")
+                self._client = genai.Client(api_key=resolved_key)
+            except Exception as e:
+                raise GeminiConfigurationError(
+                    f"Failed to initialize Google GenAI SDK client: {e}"
+                ) from e
+
+    async def generate_grounded_answer(
+        self,
+        prompt: str,
+        evidence_bundle: RetrievedEvidenceBundle,
+    ) -> GenerationDraft:
+        """Synthesize answer bounded strictly by authorized evidence bundle using Gemini."""
+        start_time_iso = datetime.now(UTC).isoformat()
+        start_time_ns = time.perf_counter_ns()
+
+        # Abstention Invariant: Empty evidence bundle triggers fail-safe abstention
+        if not evidence_bundle.claims:
+            trace = ExecutionTraceMetadata(
+                capability="grounded_generation",
+                provider_id=self.provider_id,
+                model_id=self.model_id,
+                model_version=self.model_id,
+                execution_start_time=start_time_iso,
+                execution_duration_ms=0,
+                cost_telemetry=CostTelemetry(
+                    input_tokens=len(prompt.split()),
+                    output_tokens=30,
+                    estimated_cost_usd=0.0,
+                ),
+            )
+            return GenerationDraft(
+                answer_text=self.DEFAULT_FALLBACK_ABSTENTION_TEXT,
+                citations=[],
+                propositions=[],
+                is_abstained=True,
+                abstention_category=AbstentionCategory.NO_EVIDENCE,
+                abstention_reason="No authoritative evidence claims found in retrieved evidence bundle.",
+                trace=trace,
+            )
+
+        # Build prompt & system instructions
+        has_tamil_script = any("\u0b80" <= ch <= "\u0bff" for ch in prompt)
+        has_tamil_keyword = "tamil" in set(
+            prompt.lower().replace("?", " ").replace(".", " ").replace(",", " ").split()
+        )
+        target_lang = "tam" if (has_tamil_script or has_tamil_keyword) else "eng"
+
+        system_instruction = build_system_instruction(craft_scope=evidence_bundle.craft_scope)
+        user_content = format_evidence_bundle_prompt(
+            prompt=prompt,
+            evidence_bundle=evidence_bundle,
+            target_language=target_lang,
+        )
+
+        # Build fast lookup map for valid evidence anchors in bundle
+        anchor_map: dict[str, str] = {}
+        for a in evidence_bundle.evidence_anchors:
+            c_id = str(a.get("claim_id") or a.get("claim") or a.get("id") or "")
+            ref = str(
+                a.get("evidence_ref") or a.get("ref") or a.get("token") or a.get("anchor_ref") or ""
+            )
+            if c_id and ref:
+                anchor_map[c_id] = ref
+
+        # Call Gemini model
+        try:
+            types = importlib.import_module("google.genai.types")
+
+            config = types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_mime_type="application/json",
+                response_schema=GeminiGroundedResponsePayload,
+                temperature=0.0,
+            )
+
+            response = await asyncio.wait_for(
+                self._client.aio.models.generate_content(
+                    model=self.model_id,
+                    contents=user_content,
+                    config=config,
+                ),
+                timeout=self.timeout_seconds,
+            )
+
+        except TimeoutError as err:
+            logger.error("Gemini request timed out after %.1fs", self.timeout_seconds)
+            raise GeminiTimeoutError(
+                f"Gemini API request timed out after {self.timeout_seconds} seconds."
+            ) from err
+
+        except Exception as err:
+            # Check for google.genai.errors.APIError or rate limits
+            err_code = getattr(err, "code", None)
+            err_msg = getattr(err, "message", str(err))
+
+            if err_code == 429 or "resource_exhausted" in str(err).lower():
+                logger.warning("Gemini API rate limit exceeded: %s", err_msg)
+                raise GeminiRateLimitError(
+                    f"Gemini API rate limit or quota exceeded: {err_msg}"
+                ) from err
+
+            logger.error("Gemini API provider error: %s (code=%s)", err_msg, err_code)
+            raise GeminiProviderError(
+                message=f"Gemini API provider failure: {err_msg}",
+                status_code=err_code if isinstance(err_code, int) else 503,
+            ) from err
+
+        # Calculate duration and token telemetry
+        duration_ms = int((time.perf_counter_ns() - start_time_ns) / 1_000_000)
+        in_tokens = 0
+        out_tokens = 0
+        usage = getattr(response, "usage_metadata", None)
+        if usage:
+            in_tokens = getattr(usage, "prompt_token_count", 0) or 0
+            out_tokens = getattr(usage, "candidates_token_count", 0) or 0
+
+        trace = ExecutionTraceMetadata(
+            capability="grounded_generation",
+            provider_id=self.provider_id,
+            model_id=self.model_id,
+            model_version=self.model_id,
+            execution_start_time=start_time_iso,
+            execution_duration_ms=duration_ms,
+            cost_telemetry=CostTelemetry(
+                input_tokens=in_tokens,
+                output_tokens=out_tokens,
+                estimated_cost_usd=0.0,
+            ),
+        )
+
+        # Parse structured JSON payload
+        raw_text = getattr(response, "text", "") or ""
+        if not raw_text.strip():
+            raise GeminiResponseParsingError("Gemini model returned empty response text.")
+
+        try:
+            parsed_json = json.loads(raw_text)
+            parsed_payload = GeminiGroundedResponsePayload.model_validate(parsed_json)
+        except Exception as parse_err:
+            logger.error("Failed to parse Gemini structured response: %s", parse_err)
+            raise GeminiResponseParsingError(
+                f"Failed to parse Gemini structured output: {parse_err}",
+                details={"raw_text_preview": raw_text[:200]},
+            ) from parse_err
+
+        # Check for model-indicated domain abstention
+        if parsed_payload.is_abstained:
+            cat_str = parsed_payload.abstention_category or "INSUFFICIENT_EVIDENCE"
+            cat = (
+                AbstentionCategory[cat_str]
+                if cat_str in AbstentionCategory.__members__
+                else AbstentionCategory.INSUFFICIENT_EVIDENCE
+            )
+            return GenerationDraft(
+                answer_text=parsed_payload.answer_text or self.DEFAULT_FALLBACK_ABSTENTION_TEXT,
+                citations=[],
+                propositions=[],
+                is_abstained=True,
+                abstention_category=cat,
+                abstention_reason=parsed_payload.abstention_reason
+                or "Gemini model indicated insufficient evidence in archive.",
+                variation_summary=None,
+                trace=trace,
+            )
+
+        # Construct sanitized CitationBinding instances
+        # Application-level integrity rule: Preserve model's claim_id and evidence_ref,
+        # resolving evidence_ref from bundle if omitted by model, but allowing raw
+        # fabricated IDs to reach downstream validator so validation fails closed.
+        citations: list[CitationBinding] = []
+        for c in parsed_payload.citations:
+            resolved_ref: str | None = c.evidence_ref or anchor_map.get(c.claim_id)
+            citations.append(
+                CitationBinding(
+                    citation_index=c.citation_index,
+                    claim_id=c.claim_id,
+                    evidence_ref=resolved_ref,
+                )
+            )
+
+        return GenerationDraft(
+            answer_text=parsed_payload.answer_text,
+            citations=citations,
+            propositions=parsed_payload.propositions,
+            is_abstained=False,
+            variation_summary=parsed_payload.variation_summary,
+            trace=trace,
+        )
+
+
+__all__ = [
+    "GeminiConfigurationError",
+    "GeminiGenerationError",
+    "GeminiGroundedGenerationAdapter",
+    "GeminiGroundedResponsePayload",
+    "GeminiProviderError",
+    "GeminiRateLimitError",
+    "GeminiResponseParsingError",
+    "GeminiTimeoutError",
+    "build_system_instruction",
+    "extract_claim_text",
+    "format_evidence_bundle_prompt",
+]

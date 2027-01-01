@@ -14,12 +14,25 @@ from fastapi import Depends, Header, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.generation import MockGroundedGenerationAdapter
+from app.adapters.embeddings import GeminiEmbeddingAdapter, MockEmbeddingAdapter
+from app.adapters.generation import (
+    GeminiConfigurationError,
+    GeminiGroundedGenerationAdapter,
+    MockGroundedGenerationAdapter,
+)
+from app.adapters.interfaces import (
+    EmbeddingProvider,
+    GroundedGenerationProvider,
+    GroundingValidatorProvider,
+)
 from app.adapters.storage import S3StorageAdapter, StorageAdapter
 from app.adapters.storage.base import StorageError
 from app.adapters.translation import MockTranslationAdapter
 from app.adapters.transliteration import MockTransliterationAdapter
-from app.adapters.validation import MockGroundingValidatorAdapter
+from app.adapters.validation import (
+    DeterministicGroundingValidatorAdapter,
+    MockGroundingValidatorAdapter,
+)
 from app.core.config import get_settings
 from app.core.errors import (
     AppError,
@@ -36,11 +49,17 @@ from app.repositories.consent_repo import ConsentRepository
 from app.repositories.craft_repo import CraftRepository
 from app.repositories.embedding_repo import EmbeddingRepository
 from app.repositories.evidence_repo import EvidenceRepository
+from app.repositories.lesson_repo import LessonRepository
 from app.repositories.user_repo import UserRepository
 from app.services.auth_service import AuthService
 from app.services.evidence_service import EvidenceService
 from app.services.grounded_qa_service import GroundedQAService
 from app.services.ingestion_service import IngestionService
+from app.services.pdf_service import (
+    LessonManualRetrievalService,
+    LessonQAService,
+    ManualIngestionService,
+)
 from app.services.policy_service import PolicyService
 from app.services.retrieval_service import RetrievalService
 from app.services.review_service import ReviewService
@@ -101,6 +120,14 @@ async def get_audit_repository(
 ) -> AuditRepository:
     """Provide AuditRepository instance bound to the request database session."""
     return AuditRepository(session)
+
+
+async def get_lesson_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> LessonRepository:
+    """Provide LessonRepository instance bound to the request database session."""
+    return LessonRepository(session)
+
 
 
 class StorageNotConfiguredError(StorageError, AppError):
@@ -254,12 +281,27 @@ async def get_retrieval_service(
     policy_service: Annotated[PolicyService, Depends(get_policy_service)],
 ) -> RetrievalService:
     """Provide RetrievalService instance bound to session repositories and policy engine."""
+    settings = get_settings()
+    embedding_provider = (
+        GeminiEmbeddingAdapter(
+            api_key=settings.effective_gemini_api_key,
+            model_id=settings.GEMINI_EMBEDDING_MODEL,
+            dimension=settings.EMBEDDING_DIMENSION,
+        )
+        if settings.EMBEDDING_PROVIDER == "gemini"
+        else MockEmbeddingAdapter(
+            dimension=settings.EMBEDDING_DIMENSION,
+            model_id=f"mock-embedding-{settings.EMBEDDING_DIMENSION}-v1",
+        )
+    )
     return RetrievalService(
         claim_repo=claim_repo,
         embedding_repo=embedding_repo,
         consent_repo=consent_repo,
         evidence_repo=evidence_repo,
         policy_service=policy_service,
+        embedding_provider=embedding_provider,
+        default_model_dimension=settings.EMBEDDING_DIMENSION,
     )
 
 
@@ -280,14 +322,131 @@ async def get_evidence_service(
     )
 
 
+def get_embedding_provider() -> EmbeddingProvider:
+    """Provide configured EmbeddingProvider based on application settings."""
+    settings = get_settings()
+    if settings.EMBEDDING_PROVIDER == "gemini":
+        from app.adapters.embeddings import GeminiEmbeddingConfigurationError
+
+        if not settings.effective_gemini_api_key:
+            raise GeminiEmbeddingConfigurationError(
+                "Gemini embeddings are selected but GEMINI_API_KEY is not configured."
+            )
+        return GeminiEmbeddingAdapter(
+            api_key=settings.effective_gemini_api_key,
+            model_id=settings.GEMINI_EMBEDDING_MODEL,
+            dimension=settings.EMBEDDING_DIMENSION,
+        )
+    return MockEmbeddingAdapter(
+        dimension=settings.EMBEDDING_DIMENSION,
+        model_id=f"mock-embedding-{settings.EMBEDDING_DIMENSION}-v1",
+    )
+
+
+async def get_manual_ingestion_service(
+    lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repository)],
+    consent_repo: Annotated[ConsentRepository, Depends(get_consent_repository)],
+    embedding_repo: Annotated[EmbeddingRepository, Depends(get_embedding_repository)],
+    storage_adapter: Annotated[StorageAdapter, Depends(get_storage_adapter)],
+    audit_repo: Annotated[AuditRepository, Depends(get_audit_repository)],
+    embedding_provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
+) -> ManualIngestionService:
+    """Provide configured ManualIngestionService instance."""
+    settings = get_settings()
+    return ManualIngestionService(
+        lesson_repo=lesson_repo,
+        evidence_repo=evidence_repo,
+        consent_repo=consent_repo,
+        embedding_repo=embedding_repo,
+        storage_adapter=storage_adapter,
+        embedding_provider=embedding_provider,
+        audit_repo=audit_repo,
+        default_model_name=(
+            settings.GEMINI_EMBEDDING_MODEL
+            if settings.EMBEDDING_PROVIDER == "gemini"
+            else f"mock-embedding-{settings.EMBEDDING_DIMENSION}-v1"
+        ),
+        default_dimension=settings.EMBEDDING_DIMENSION,
+    )
+
+
+async def get_lesson_retrieval_service(
+    lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
+    embedding_provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
+) -> LessonManualRetrievalService:
+    """Provide LessonManualRetrievalService instance."""
+    settings = get_settings()
+    return LessonManualRetrievalService(
+        lesson_repo=lesson_repo,
+        embedding_provider=embedding_provider,
+        default_dimension=settings.EMBEDDING_DIMENSION,
+    )
+
+
+def get_generation_adapter() -> GroundedGenerationProvider:
+    """Provide configured GroundedGenerationProvider instance.
+
+    Defaults to MockGroundedGenerationAdapter for deterministic offline execution.
+    When GENERATION_PROVIDER is explicitly set to 'gemini', initializes GeminiGroundedGenerationAdapter.
+    If the API key is missing when 'gemini' is requested, fails clearly with GeminiConfigurationError.
+    DOES NOT silently fall back to mock mode.
+    """
+    settings = get_settings()
+    if settings.GENERATION_PROVIDER == "gemini":
+        if not settings.is_gemini_configured:
+            raise GeminiConfigurationError(
+                message="Gemini provider is selected (GENERATION_PROVIDER='gemini'), but no API key is configured. "
+                "Set GEMINI_API_KEY or GOOGLE_API_KEY in the environment."
+            )
+        return GeminiGroundedGenerationAdapter(
+            api_key=settings.effective_gemini_api_key,
+            model_id=settings.GEMINI_MODEL,
+            timeout_seconds=settings.GEMINI_TIMEOUT_SECONDS,
+        )
+    return MockGroundedGenerationAdapter()
+
+
+async def get_lesson_qa_service(
+    lesson_repo: Annotated[LessonRepository, Depends(get_lesson_repository)],
+    embedding_provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
+    generation_provider: Annotated[GroundedGenerationProvider, Depends(get_generation_adapter)],
+    retrieval_service: Annotated[LessonManualRetrievalService, Depends(get_lesson_retrieval_service)],
+    audit_repo: Annotated[AuditRepository, Depends(get_audit_repository)],
+) -> LessonQAService:
+    """Provide LessonQAService instance with retrieval, generation, validation, and audit tracking."""
+    settings = get_settings()
+    validator: GroundingValidatorProvider
+    if settings.VALIDATION_PROVIDER == "mock":
+        validator = MockGroundingValidatorAdapter()
+    else:
+        validator = DeterministicGroundingValidatorAdapter()
+    min_sim = 0.15 if settings.EMBEDDING_PROVIDER == "mock" else 0.3
+    return LessonQAService(
+        lesson_repo=lesson_repo,
+        embedding_provider=embedding_provider,
+        generation_provider=generation_provider,
+        validation_provider=validator,
+        retrieval_service=retrieval_service,
+        audit_repo=audit_repo,
+        default_dimension=settings.EMBEDDING_DIMENSION,
+        min_retrieval_similarity=min_sim,
+    )
+
+
 async def get_grounded_qa_service(
     policy_service: Annotated[PolicyService, Depends(get_policy_service)],
+    generation_provider: Annotated[GroundedGenerationProvider, Depends(get_generation_adapter)],
 ) -> GroundedQAService:
-    """Provide GroundedQAService instance with deterministic capability providers and policy engine."""
-    generator = MockGroundedGenerationAdapter()
-    validator = MockGroundingValidatorAdapter()
+    """Provide GroundedQAService instance with configured generation provider and policy engine."""
+    settings = get_settings()
+    validator: GroundingValidatorProvider
+    if settings.VALIDATION_PROVIDER == "mock":
+        validator = MockGroundingValidatorAdapter()
+    else:
+        validator = DeterministicGroundingValidatorAdapter()
     return GroundedQAService(
-        generation_provider=generator,
+        generation_provider=generation_provider,
         validation_provider=validator,
         policy_service=policy_service,
     )

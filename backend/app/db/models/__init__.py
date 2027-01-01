@@ -29,6 +29,11 @@ from app.db.models.knowledge import (
     ClaimVersion,
     KnowledgeClaim,
 )
+from app.db.models.lesson import (
+    Lesson,
+    LessonManual,
+    LessonManualChunk,
+)
 from app.db.models.media import (
     Keyframe,
     MasterMediaAsset,
@@ -65,4 +70,8 @@ __all__ = [
     "ConsentDeed",
     "ReviewEvent",
     "GovernanceAuditLog",
+    # Lessons & Manuals
+    "Lesson",
+    "LessonManual",
+    "LessonManualChunk",
 ]

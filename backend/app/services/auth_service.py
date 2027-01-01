@@ -358,18 +358,26 @@ class AuthService:
                 code="INVALID_GOOGLE_CREDENTIAL",
             )
 
-        # 1. Dev / Mock Fast Path for testing or local environments without Google credentials
-        if (
+        # 1. Dev / Mock Fast Path strictly restricted to development/test environments
+        is_mock_token = bool(
             (code and (code.startswith("mock_") or code.startswith("test_")))
             or (credential and (credential.startswith("mock_") or credential.startswith("test_")))
-            or (not settings.GOOGLE_CLIENT_ID and settings.ENVIRONMENT in ("development", "test"))
-        ):
+        )
+        is_mock_env = settings.ENVIRONMENT in ("development", "test")
+
+        if is_mock_token and not is_mock_env:
+            raise AuthenticationError(
+                message="Mock or test Google OAuth credentials are strictly prohibited in this environment.",
+                code="INVALID_GOOGLE_CREDENTIAL",
+            )
+
+        if is_mock_env and (is_mock_token or not settings.GOOGLE_CLIENT_ID):
             mock_id = (code or credential or "mock_user").replace("mock_", "").replace("test_", "")
             clean_email = f"{mock_id}@gmail.com" if "@" not in mock_id else mock_id
             google_profile = {
                 "sub": f"google_{mock_id}",
                 "email": clean_email,
-                "name": mock_id.replace("_", " ").title() or "Artisan Contributor",
+                "name": mock_id.replace("_", " ").title() or "Learner User",
                 "email_verified": True,
             }
         elif code:
@@ -464,10 +472,11 @@ class AuthService:
             clean_name = "".join(
                 c for c in raw_name.lower().replace(" ", "_") if c.isalnum() or c == "_"
             )[:40]
-            username = clean_name or "artisan"
+            username = clean_name or "learner"
             counter = 1
+            base_username = username
             while await self._user_repo.get_user_by_username(username):
-                username = f"{clean_name}_{counter}"
+                username = f"{base_username}_{counter}"
                 counter += 1
 
             random_pwd = secrets.token_urlsafe(32)
@@ -476,12 +485,12 @@ class AuthService:
                 email=clean_email,
                 username=username,
                 hashed_password=hashed_pwd,
-                role=UserRole.ARTISAN,
+                role=UserRole.LEARNER,
                 is_active=True,
             )
 
-        # 3. Ensure ArtisanProfile is provisioned for user to allow immediate uploads
-        if self._craft_repo:
+        # 3. Ensure ArtisanProfile is provisioned ONLY for users who already hold ARTISAN role
+        if self._craft_repo and user.role == UserRole.ARTISAN:
             try:
                 existing_profile = await self._craft_repo.get_artisan_by_user_id(user.id)
                 if not existing_profile:

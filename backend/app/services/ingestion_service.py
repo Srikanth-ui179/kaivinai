@@ -73,7 +73,9 @@ SUPPORTED_MIME_TYPES: dict[str, tuple[str, MediaType]] = {
     "image/jpeg": ("jpg", MediaType.IMAGE),
     "image/png": ("png", MediaType.IMAGE),
     "image/webp": ("webp", MediaType.IMAGE),
+    "application/pdf": ("pdf", MediaType.DOCUMENT),
 }
+
 
 
 class MediaUploadInitiateRequest(BaseModel):

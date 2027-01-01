@@ -225,6 +225,16 @@ class RetrievalService:
                 if claim is None:
                     continue
 
+                # Invariant 0: Respect explicit craft tradition filter across both lexical and vector channels
+                if query.tradition_id is not None and claim.tradition_id != query.tradition_id:
+                    logger.debug(
+                        "Discarding claim %s: tradition_id %s != requested %s",
+                        claim_id,
+                        claim.tradition_id,
+                        query.tradition_id,
+                    )
+                    continue
+
                 # Invariant 1: Status must be ARTISAN_APPROVED
                 if claim.status != ClaimStatus.ARTISAN_APPROVED:
                     logger.debug("Discarding claim %s: status is not ARTISAN_APPROVED", claim_id)

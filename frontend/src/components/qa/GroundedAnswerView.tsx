@@ -70,11 +70,35 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
             </p>
           </div>
 
-          {answer.abstention_detail && (
-            <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1.5rem" }}>
-              <strong>Boundary Code:</strong> {String(answer.abstention_detail.reason_code || answer.abstention_detail.reason || "INSUFFICIENT_EVIDENCE")}
-            </div>
-          )}
+          {answer.abstention_detail && (() => {
+            const detail = answer.abstention_detail;
+            const reasonCode = String(detail.reason_code || detail.reason || "INSUFFICIENT_EVIDENCE");
+            const explanation =
+              detail.explanation && typeof detail.explanation === "object"
+                ? (detail.explanation as { en?: string; ta?: string })
+                : null;
+            const messageText =
+              explanation?.en || (typeof detail.message === "string" ? detail.message : null);
+            const tamilText = explanation?.ta || null;
+
+            return (
+              <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1.5rem", lineHeight: 1.55 }}>
+                <div>
+                  <strong>Boundary Code:</strong> {reasonCode}
+                </div>
+                {messageText && (
+                  <p style={{ margin: "0.35rem 0 0 0", color: "var(--text-secondary)" }}>
+                    {messageText}
+                  </p>
+                )}
+                {tamilText && tamilText !== messageText && (
+                  <p style={{ margin: "0.25rem 0 0 0", color: "var(--text-secondary)" }}>
+                    {tamilText}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Constructive Pathways */}
           <div
@@ -236,17 +260,24 @@ export function GroundedAnswerView({ query, answer }: GroundedAnswerViewProps) {
 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
                     <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
-                      Opaque Ref: <code>{prop.evidence_ref.slice(0, 12)}...</code>
+                      Opaque Ref: <code>{prop.evidence_ref ? `${prop.evidence_ref.slice(0, 12)}...` : "unavailable"}</code>
                     </span>
 
-                    <Link
-                      href={`/player?evidence_ref=${encodeURIComponent(prop.evidence_ref)}`}
-                      style={{ textDecoration: "none" }}
-                    >
-                      <Button variant="secondary" size="sm">
-                        ▶ Watch Demonstration
-                      </Button>
-                    </Link>
+                    {prop.evidence_ref && prop.evidence_ref !== "ev_unknown" ? (
+                      <Link
+                        href={`/player?evidence_ref=${encodeURIComponent(prop.evidence_ref)}`}
+                        style={{ textDecoration: "none" }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Button variant="secondary" size="sm">
+                          ▶ Watch Demonstration
+                        </Button>
+                      </Link>
+                    ) : (
+                      <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                        Media preview unavailable
+                      </span>
+                    )}
                   </div>
                 </CardContent>
               </Card>

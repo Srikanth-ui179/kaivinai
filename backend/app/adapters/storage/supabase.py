@@ -215,8 +215,12 @@ class SupabaseStorageAdapter(StorageAdapter):
                         sha256_checksum=None,
                     )
                 raise StorageError(
-                    f"Supabase head_object failed with status {resp.status_code}: {resp.text}",
-                    details={"status": resp.status_code, "key": key},
+                    f"Supabase head_object failed with status {head_resp.status_code}: {head_resp.text}",
+                    details={
+                        "status": head_resp.status_code,
+                        "info_status": resp.status_code,
+                        "key": key,
+                    },
                 )
         except httpx.RequestError as exc:
             raise StorageError(

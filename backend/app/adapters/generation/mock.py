@@ -82,7 +82,12 @@ class MockGroundedGenerationAdapter:
         for idx, claim in enumerate(evidence_bundle.claims):
             claim_id = str(claim.get("id") or claim.get("claim_id") or f"claim-{idx + 1}")
             assertion = str(
-                claim.get("assertion_original") or claim.get("assertion") or "craft practice"
+                claim.get("assertion")
+                or claim.get("assertion_original")
+                or claim.get("assertion_normalized_en")
+                or claim.get("text")
+                or claim.get("claim_text")
+                or "craft practice"
             )
             evidence_ref = anchors_by_claim.get(claim_id)
 
