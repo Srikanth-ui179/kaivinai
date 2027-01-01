@@ -230,3 +230,57 @@ def test_development_defaults_retain_minio_credentials() -> None:
     assert settings.S3_ACCESS_KEY_ID == "minioadmin"
     assert settings.S3_SECRET_ACCESS_KEY == "minioadmin"
     assert settings.is_storage_configured is True
+
+
+def test_supabase_storage_configuration() -> None:
+    """Verify Supabase Storage configuration and backend resolution."""
+    settings = Settings(
+        ENVIRONMENT="production",
+        DEBUG=False,
+        SECRET_KEY="production-secure-random-token-32-chars-long",
+        DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+        REDIS_URL="rediss://default:token@redis.upstash.io:6379",
+        S3_ACCESS_KEY_ID=None,
+        S3_SECRET_ACCESS_KEY=None,
+        SUPABASE_URL="https://yojxslilnlczdplruqmh.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test-service-key",
+        SUPABASE_STORAGE_BUCKET="kaivinai-vault",
+    )
+    assert settings.is_supabase_storage_configured is True
+    assert settings.is_s3_storage_configured is False
+    assert settings.is_storage_configured is True
+    assert settings.effective_storage_backend == "supabase"
+    assert settings.SUPABASE_STORAGE_BUCKET == "kaivinai-vault"
+
+
+def test_production_fail_fast_on_partial_supabase_credentials() -> None:
+    """Verify production fails fast if only one of SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY is provided."""
+    # Only URL provided
+    with pytest.raises(ValidationError) as exc_info1:
+        Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="production-secure-random-token-32-chars-long",
+            DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@db.internal:5432/kaivinai_prod",
+            S3_ACCESS_KEY_ID=None,
+            S3_SECRET_ACCESS_KEY=None,
+            SUPABASE_URL="https://yojxslilnlczdplruqmh.supabase.co",
+            SUPABASE_SERVICE_ROLE_KEY=None,
+        )
+    assert "Both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be provided" in str(
+        exc_info1.value
+    )
+
+    # Only service role key provided
+    with pytest.raises(ValidationError) as exc_info2:
+        Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="production-secure-random-token-32-chars-long",
+            DATABASE_URL="postgresql+asyncpg://prod_user:strong_pass@db.internal:5432/kaivinai_prod",
+            S3_ACCESS_KEY_ID=None,
+            S3_SECRET_ACCESS_KEY=None,
+            SUPABASE_URL=None,
+            SUPABASE_SERVICE_ROLE_KEY="service-role-secret",
+        )
+    assert "Both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be provided" in str(
+        exc_info2.value
+    )

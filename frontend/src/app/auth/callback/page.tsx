@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiClient, KaivinaiAPIError } from "../../../lib/api";
@@ -10,12 +10,16 @@ import { Alert, Badge, Button, Card, CardContent } from "../../../components/ui"
 function AuthCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const exchangedRef = useRef(false);
 
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [correlationId, setCorrelationId] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
+    if (exchangedRef.current) return;
+    exchangedRef.current = true;
 
     async function handleExchange() {
       const errorParam = searchParams?.get("error");
@@ -71,6 +75,7 @@ function AuthCallbackContent() {
         setStatus("error");
         if (err instanceof KaivinaiAPIError) {
           setErrorMessage(err.message || "Failed to verify Google authentication with backend.");
+          setCorrelationId(err.correlationId || null);
         } else if (err instanceof Error) {
           setErrorMessage(err.message);
         } else {
@@ -166,7 +171,12 @@ function AuthCallbackContent() {
 
           {status === "error" && (
             <div>
-              <Alert variant="error" title="Sign-In Unsuccessful" style={{ marginBottom: "1.5rem", textAlign: "left" }}>
+              <Alert
+                variant="error"
+                title="Sign-In Unsuccessful"
+                correlationId={correlationId || undefined}
+                style={{ marginBottom: "1.5rem", textAlign: "left" }}
+              >
                 {errorMessage || "Unable to complete Google sign-in. Please try again."}
               </Alert>
 

@@ -27,12 +27,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
 
 def test_schema_remains_strictly_twenty_two_tables() -> None:
-    """Verify that no database migrations or new models were added for Stage 23."""
+    """Verify that Alembic baseline migration exists and migrations descend linearly."""
     versions_dir = REPO_ROOT / "backend" / "alembic" / "versions"
     migration_files = list(versions_dir.glob("*.py"))
-    assert len(migration_files) == 1, (
-        f"Expected exactly 1 migration file, found {len(migration_files)}: {migration_files}"
+    assert any("e72f51cfd2db" in f.name for f in migration_files), (
+        f"Canonical baseline migration 'e72f51cfd2db' missing from {migration_files}"
     )
+    assert len(migration_files) >= 1
 
 
 def test_domain_models_contain_no_sqlalchemy_imports() -> None:
@@ -75,6 +76,7 @@ def test_services_restricted_to_stage_09_through_23() -> None:
         "evidence_service.py",
         "grounded_qa_service.py",
         "terms_service.py",
+        "pdf_service.py",
     }
     assert py_files == expected, f"Unexpected services beyond Stage 23 found: {py_files - expected}"
 

@@ -20,14 +20,19 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from app.api.deps import (
+    get_consent_repository,
+    get_craft_repository,
     get_current_user,
     get_ingestion_service,
     get_redis,
     get_security_context,
 )
+from app.domain.consent import AccessScope, ConsentDeed, UsageRights
 from app.domain.evidence import MediaType
 from app.domain.identity import SecurityContext, User, UserRole
 from app.main import app
+from app.repositories.consent_repo import ConsentRepository
+from app.repositories.craft_repo import CraftRepository
 from app.services.ingestion_service import (
     IngestionService,
     MediaAssetResponse,
@@ -80,10 +85,34 @@ def test_client(
         scopes=["PUBLIC"],
     )
 
+    mock_craft_repo = MagicMock(spec=CraftRepository)
+    mock_craft_repo.get_artisan_by_user_id = AsyncMock(return_value=None)
+
+    mock_consent_repo = MagicMock(spec=ConsentRepository)
+    stable_deed_id = uuid.uuid4()
+
+    async def _list_active_deeds(target_artisan_id: uuid.UUID) -> list[ConsentDeed]:
+        return [
+            ConsentDeed(
+                id=stable_deed_id,
+                artisan_id=target_artisan_id,
+                access_scope=AccessScope.PUBLIC,
+                usage_rights=UsageRights.EDUCATIONAL_NON_COMMERCIAL,
+                allows_ai_processing=True,
+                allows_evaluation_use=True,
+                terms_text="Contract test active consent deed",
+                is_revoked=False,
+            )
+        ]
+
+    mock_consent_repo.list_active_deeds_for_artisan = AsyncMock(side_effect=_list_active_deeds)
+
     app.dependency_overrides[get_current_user] = lambda: artisan_user
     app.dependency_overrides[get_security_context] = lambda: security_ctx
     app.dependency_overrides[get_ingestion_service] = lambda: mock_ingestion_service
     app.dependency_overrides[get_redis] = lambda: mock_redis_cache
+    app.dependency_overrides[get_craft_repository] = lambda: mock_craft_repo
+    app.dependency_overrides[get_consent_repository] = lambda: mock_consent_repo
 
     client = TestClient(app)
     yield client

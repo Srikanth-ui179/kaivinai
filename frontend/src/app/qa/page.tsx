@@ -24,6 +24,7 @@ const CRAFT_SCOPE_OPTIONS = [
   { label: "Sikalnayakanpet Kalamkari", value: "sikalnayakanpet_kalamkari" },
   { label: "Thanjavur Sacred Art & Metalcraft", value: "thanjavur_painting" },
   { label: "Swamimalai Bronze Casting", value: "swamimalai_bronze" },
+  { label: "Traditional Wood Carving", value: "wood_carving" },
   { label: "Kanchipuram Silk Weaving", value: "kanchipuram_silk" },
 ];
 

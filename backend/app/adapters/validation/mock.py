@@ -67,7 +67,15 @@ class MockGroundingValidatorAdapter:
         claim_data: list[tuple[str, set[str]]] = []
         for idx, claim in enumerate(evidence_bundle.claims):
             c_id = str(claim.get("id") or claim.get("claim_id") or f"claim-{idx + 1}")
-            assertion = str(claim.get("assertion_original") or claim.get("assertion") or "")
+            assertion = str(
+                claim.get("assertion")
+                or claim.get("assertion_original")
+                or claim.get("assertion_normalized_en")
+                or claim.get("text")
+                or claim.get("claim_text")
+                or claim.get("assertion_snapshot")
+                or ""
+            )
             claim_data.append((c_id, self._tokenize(assertion)))
 
         for prop_text in candidate_propositions:

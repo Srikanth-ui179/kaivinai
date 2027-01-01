@@ -50,17 +50,17 @@ pnpm-debug.log*
 
 # Environment Variables & Secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
+!.env.template
 *.pem
 *.key
 
-# Local Media Scratch
+# Local Media Scratch & Runtime State
 scratch/
 tmp/
 *.log
+backend/app/data/glossary/craft_glossary.json
 
 # OS & Editor
 .DS_Store

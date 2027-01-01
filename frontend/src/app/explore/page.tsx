@@ -1,8 +1,9 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { apiClient, KaivinaiAPIError } from "../../lib/api";
+import { apiClient, KaivinaiAPIError, resolveCanonicalTraditionId } from "../../lib/api";
 import { KnowledgeClaimResponse, TermResponse } from "../../lib/types";
 import {
   Alert,
@@ -49,6 +50,7 @@ function ExploreContent() {
   const [activeTab, setActiveTab] = useState<"claims" | "glossary">("claims");
   const [terms, setTerms] = useState<TermResponse[]>([]);
   const [loadingTerms, setLoadingTerms] = useState(false);
+  const [loadedGlossaryCraft, setLoadedGlossaryCraft] = useState<string | null>(null);
 
   // Load initial claims on mount
   useEffect(() => {
@@ -65,13 +67,15 @@ function ExploreContent() {
     setError(null);
     setCorrelationId(null);
     try {
+      const resolvedTraditionId = resolveCanonicalTraditionId(craft);
       const response = await apiClient.claims.list({
+        tradition_id: resolvedTraditionId,
         craft_scope: craft || undefined,
         limit: 15,
         offset: 0,
       });
       setClaims(response.claims || []);
-      setTotalCount(response.total || response.claims?.length || 0);
+      setTotalCount(response.total ?? response.claims?.length ?? 0);
     } catch (err) {
       if (err instanceof KaivinaiAPIError) {
         setError(err.message);
@@ -129,25 +133,23 @@ function ExploreContent() {
   const loadGlossary = async (force: boolean = false, overrideCraft?: string) => {
     setActiveTab("glossary");
     const activeCraft = overrideCraft !== undefined ? overrideCraft : craftScope;
-    if (!force && terms.length > 0 && activeCraft === craftScope) return;
+    if (!force && loadedGlossaryCraft === activeCraft) return;
     setLoadingTerms(true);
     setError(null);
     setCorrelationId(null);
     try {
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeCraft);
-
-      // If a specific craft tradition slug is selected that is NOT Kalamkari (e.g. Thanjavur or Swamimalai),
-      // the archive currently holds no terms for that tradition.
-      // Do not make an unfiltered request that would misleadingly return Kalamkari terms under another tradition.
-      if (activeCraft && !isUuid && activeCraft !== "sikalnayakanpet_kalamkari") {
+      const resolvedTraditionId = resolveCanonicalTraditionId(activeCraft);
+      if (activeCraft && !resolvedTraditionId) {
         setTerms([]);
+        setLoadedGlossaryCraft(activeCraft);
         return;
       }
 
       const result = await apiClient.terms.list({
-        tradition_id: isUuid ? activeCraft : undefined,
+        tradition_id: resolvedTraditionId,
       });
       setTerms(result || []);
+      setLoadedGlossaryCraft(activeCraft);
     } catch (err) {
       if (err instanceof KaivinaiAPIError) {
         setError(err.message);
@@ -229,7 +231,9 @@ function ExploreContent() {
                     setCraftScope(val);
                     if (activeTab === "glossary") {
                       loadGlossary(true, val);
-                    } else if (!queryText.trim()) {
+                    } else if (queryText.trim()) {
+                      handleSearch(queryText, val, queryLanguage);
+                    } else {
                       loadInitialClaims(val);
                     }
                   }}
@@ -376,10 +380,10 @@ function ExploreContent() {
               <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.5rem", marginBottom: "0.5rem", color: "var(--text-primary)" }}>
                 No Recorded Techniques Found
               </h3>
-              <p style={{ color: "var(--text-secondary)", maxWidth: "520px", margin: "0 auto 1.75rem auto", lineHeight: 1.65 }}>
+              <p style={{ color: "var(--text-secondary)", maxWidth: "560px", margin: "0 auto 1.75rem auto", lineHeight: 1.65 }}>
                 {queryText
-                  ? `The archive does not currently have approved recordings matching "${queryText}". You can broaden your search terms or ask a question directly.`
-                  : "No approved techniques found for this selection. Try selecting a different craft tradition or resetting your filters."}
+                  ? `The archive does not currently have artisan-approved recordings matching "${queryText}". Broaden your search terms, check the Traditional Glossary tab, or ask a question directly.`
+                  : "No artisan-approved techniques are published for this filter yet. Candidate claims stay hidden from learners until an authorized artisan approves them in Artisan Studio."}
               </p>
               <div style={{ display: "flex", gap: "0.85rem", justifyContent: "center", flexWrap: "wrap" }}>
                 <Button
@@ -387,20 +391,18 @@ function ExploreContent() {
                   onClick={() => {
                     setQueryText("");
                     setCraftScope("");
-                    loadInitialClaims();
+                    setQueryLanguage("");
+                    loadInitialClaims("");
                   }}
                 >
                   Reset all filters
                 </Button>
                 {queryText && (
-                  <Button
-                    variant="primary"
-                    onClick={() => {
-                      window.location.href = `/qa?q=${encodeURIComponent(queryText)}`;
-                    }}
-                  >
-                    Ask about this craft →
-                  </Button>
+                  <Link href={`/qa?q=${encodeURIComponent(queryText)}`} style={{ textDecoration: "none" }}>
+                    <Button variant="primary">
+                      Ask about this craft →
+                    </Button>
+                  </Link>
                 )}
               </div>
             </Card>
@@ -424,7 +426,7 @@ function ExploreContent() {
       {!isLoading && !error && activeTab === "glossary" && (
         <div>
           {loadingTerms ? (
-            <div style={{ textAlign: "center", padding: "4rem 2rem", color: "var(--text-secondary)" }}>
+            <div role="status" aria-live="polite" style={{ textAlign: "center", padding: "4rem 2rem", color: "var(--text-secondary)" }}>
               Loading traditional terminology...
             </div>
           ) : terms.length === 0 ? (

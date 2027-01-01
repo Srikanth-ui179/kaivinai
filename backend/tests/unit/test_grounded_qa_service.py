@@ -22,7 +22,10 @@ Covers all 16 canonical Stage 22 verification scenarios:
 
 import pytest
 
-from app.adapters.generation import MockGroundedGenerationAdapter
+from app.adapters.generation import (
+    GeminiTimeoutError,
+    MockGroundedGenerationAdapter,
+)
 from app.adapters.interfaces import (
     CitationBinding,
     EntailmentStatus,
@@ -241,6 +244,48 @@ async def test_fabricated_or_out_of_bundle_citation(
     assert answer.validation_report.is_grounded is False
     assert len(answer.validation_report.diagnostics) >= 1
     assert "fabricated/out-of-bundle" in answer.validation_report.diagnostics[0]
+
+
+class GeneratorWithMismatchedEvidenceReference:
+    """Use a real bundled claim ID but cite an evidence token outside that bundle."""
+
+    async def generate_grounded_answer(
+        self, prompt: str, evidence_bundle: RetrievedEvidenceBundle
+    ) -> GenerationDraft:
+        claim_id = str(evidence_bundle.claims[0]["claim_id"])
+        return GenerationDraft(
+            answer_text="The claim is supported by this source [1].",
+            citations=[
+                CitationBinding(
+                    citation_index=1,
+                    claim_id=claim_id,
+                    evidence_ref="ev_not_in_this_bundle",
+                )
+            ],
+            propositions=["The claim is supported by this source."],
+            is_abstained=False,
+        )
+
+
+@pytest.mark.asyncio
+async def test_valid_claim_with_mismatched_evidence_reference_is_rejected(
+    sample_evidence_bundle: RetrievedEvidenceBundle,
+) -> None:
+    """Reject a fabricated evidence token even when the cited claim is in-bundle."""
+    service = GroundedQAService(
+        generation_provider=GeneratorWithMismatchedEvidenceReference(),
+        validation_provider=MockGroundingValidatorAdapter(),
+        default_config=GroundedGenerationConfig(max_regeneration_attempts=1),
+    )
+
+    answer = await service.synthesize_and_validate(evidence_bundle=sample_evidence_bundle)
+
+    assert answer.status == GroundedAnswerStatus.ABSTAINED
+    assert answer.validation_report.is_grounded is False
+    assert any(
+        "fabricated/out-of-bundle evidence_ref 'ev_not_in_this_bundle'" in diagnostic
+        for diagnostic in answer.validation_report.diagnostics
+    )
 
 
 # ------------------------------------------------------------------------------
@@ -981,3 +1026,252 @@ async def test_consent_preflight_excludes_ineligible_claims_and_their_anchors(
         "fabricated/out-of-bundle claim 'claim-102'" in d
         for d in answer.validation_report.diagnostics
     )
+
+
+# ==============================================================================
+# Transient Timeout, Retry Exhaustion & Strict Grounding Preservation Tests
+# ==============================================================================
+
+
+class GeneratorTimeoutThenSuccess:
+    """Mock generator that times out on attempt 1, then succeeds with fully grounded output on attempt 2."""
+
+    def __init__(self) -> None:
+        self.invocation_count = 0
+
+    async def generate_grounded_answer(
+        self, prompt: str, evidence_bundle: RetrievedEvidenceBundle
+    ) -> GenerationDraft:
+        self.invocation_count += 1
+        if self.invocation_count == 1:
+            raise GeminiTimeoutError("Gemini API request timed out after 30.0 seconds.")
+
+        return GenerationDraft(
+            answer_text="Cloth is soaked in buffalo milk to prevent natural dye from spreading [1].",
+            citations=[
+                CitationBinding(
+                    citation_index=1,
+                    claim_id="claim-101",
+                    evidence_ref="ev_milk_soaking_anchor_token",
+                )
+            ],
+            propositions=[
+                "Cloth is soaked in buffalo milk to prevent natural dye from spreading [1]."
+            ],
+            is_abstained=False,
+        )
+
+
+@pytest.mark.asyncio
+async def test_generation_timeout_attempt_one_recovers_on_attempt_two(
+    sample_evidence_bundle: RetrievedEvidenceBundle,
+) -> None:
+    """1. Generation timeout on attempt one followed by successful, fully grounded response on attempt two."""
+    generator = GeneratorTimeoutThenSuccess()
+    validator = MockGroundingValidatorAdapter()
+    service = GroundedQAService(
+        generation_provider=generator,
+        validation_provider=validator,
+        default_config=GroundedGenerationConfig(max_regeneration_attempts=2),
+    )
+
+    answer = await service.synthesize_and_validate(
+        evidence_bundle=sample_evidence_bundle,
+        query="How is buffalo milk used in kalamkari?",
+    )
+
+    assert generator.invocation_count == 2
+    assert answer.status == GroundedAnswerStatus.FULLY_GROUNDED
+    assert answer.validation_report.is_grounded is True
+    assert answer.validation_report.verdict == ValidationVerdict.PASSED
+    assert answer.provenance.generation_attempts == 2
+    assert len(answer.citations) == 1
+    assert answer.citations[0].claim_id == "claim-101"
+    assert answer.citations[0].evidence_ref == "ev_milk_soaking_anchor_token"
+    assert answer.abstention is None
+
+
+class GeneratorPersistentTimeout:
+    """Mock generator that consistently raises GeminiTimeoutError on all attempts."""
+
+    def __init__(self) -> None:
+        self.invocation_count = 0
+
+    async def generate_grounded_answer(
+        self, prompt: str, evidence_bundle: RetrievedEvidenceBundle
+    ) -> GenerationDraft:
+        self.invocation_count += 1
+        raise GeminiTimeoutError("Gemini API request timed out after 30.0 seconds.")
+
+
+@pytest.mark.asyncio
+async def test_generation_timeout_exhaustion_produces_structured_abstention_metadata(
+    sample_evidence_bundle: RetrievedEvidenceBundle,
+) -> None:
+    """2. Exhaustion of generation attempts producing a structured abstention with accurate attempt metadata."""
+    generator = GeneratorPersistentTimeout()
+    validator = MockGroundingValidatorAdapter()
+    service = GroundedQAService(
+        generation_provider=generator,
+        validation_provider=validator,
+        default_config=GroundedGenerationConfig(max_regeneration_attempts=3),
+    )
+
+    answer = await service.synthesize_and_validate(
+        evidence_bundle=sample_evidence_bundle,
+        query="How is buffalo milk used in kalamkari?",
+    )
+
+    assert generator.invocation_count == 3
+    assert answer.status == GroundedAnswerStatus.ABSTAINED
+    assert answer.abstention is not None
+    assert answer.abstention.is_abstained is True
+    assert answer.abstention.category == AbstentionCategory.GENERATION_VALIDATION_FAILURE
+    assert "timed out after 30.0 seconds" in answer.abstention.reason
+    assert answer.provenance.generation_attempts == 3
+    assert answer.validation_report.is_grounded is False
+
+
+class GeneratorTimeoutThenFabricatedCitation:
+    """Mock generator that times out on attempt 1, then attempts to inject a fabricated citation on attempt 2."""
+
+    def __init__(self) -> None:
+        self.invocation_count = 0
+
+    async def generate_grounded_answer(
+        self, prompt: str, evidence_bundle: RetrievedEvidenceBundle
+    ) -> GenerationDraft:
+        self.invocation_count += 1
+        if self.invocation_count == 1:
+            raise GeminiTimeoutError("Gemini API request timed out after 30.0 seconds.")
+
+        return GenerationDraft(
+            answer_text="Alum mordant was introduced in the 17th century [1].",
+            citations=[
+                CitationBinding(
+                    citation_index=1,
+                    claim_id="claim-fabricated-999",  # Out-of-bundle fabricated claim
+                    evidence_ref="ev_fabricated_token_999",  # Out-of-bundle fabricated ref
+                )
+            ],
+            propositions=["Alum mordant was introduced in the 17th century [1]."],
+            is_abstained=False,
+        )
+
+
+@pytest.mark.asyncio
+async def test_no_fabricated_citations_accepted_during_retries(
+    sample_evidence_bundle: RetrievedEvidenceBundle,
+) -> None:
+    """3a. Verify fabricated citations returned on retry attempts are strictly rejected and fail closed."""
+    generator = GeneratorTimeoutThenFabricatedCitation()
+    validator = MockGroundingValidatorAdapter()
+    service = GroundedQAService(
+        generation_provider=generator,
+        validation_provider=validator,
+        default_config=GroundedGenerationConfig(
+            max_regeneration_attempts=2,
+            allow_partial_grounding=False,
+        ),
+    )
+
+    answer = await service.synthesize_and_validate(
+        evidence_bundle=sample_evidence_bundle,
+        query="What is the history of alum mordant?",
+    )
+
+    assert generator.invocation_count == 2
+    assert answer.status == GroundedAnswerStatus.ABSTAINED
+    assert answer.validation_report.is_grounded is False
+    assert answer.validation_report.verdict == ValidationVerdict.ABSTAINED
+    assert any(
+        "fabricated/out-of-bundle claim 'claim-fabricated-999'" in d
+        for d in answer.validation_report.diagnostics
+    )
+    assert answer.provenance.generation_attempts == 2
+
+
+class GeneratorEmptyThenSpeculative:
+    """Mock generator that produces empty text on attempt 1 and speculative assertion on attempt 2."""
+
+    def __init__(self) -> None:
+        self.invocation_count = 0
+
+    async def generate_grounded_answer(
+        self, prompt: str, evidence_bundle: RetrievedEvidenceBundle
+    ) -> GenerationDraft:
+        self.invocation_count += 1
+        if self.invocation_count == 1:
+            return GenerationDraft(
+                answer_text="",
+                citations=[],
+                propositions=[],
+                is_abstained=False,
+            )
+        return GenerationDraft(
+            answer_text="Buffalo milk cures all known fabric defects during kalamkari [1].",
+            citations=[
+                CitationBinding(
+                    citation_index=1,
+                    claim_id="claim-101",
+                    evidence_ref="ev_milk_soaking_anchor_token",
+                )
+            ],
+            propositions=["Buffalo milk cures all known fabric defects during kalamkari [1]."],
+            is_abstained=False,
+        )
+
+
+class ValidatorRejectingSpeculativeOnRetry:
+    """Mock validator that rejects unevidenced assertions as unsupported on retry."""
+
+    async def validate_entailment(
+        self, candidate_propositions: list[str], evidence_bundle: RetrievedEvidenceBundle
+    ) -> ValidationReport:
+        return ValidationReport(
+            verdict=AdapterValidationVerdict.REJECTED,
+            is_grounded=False,
+            unsupported_claim_rate=1.0,
+            propositions=[
+                PropositionEvaluation(
+                    text=candidate_propositions[0],
+                    entailment_status=EntailmentStatus.UNSUPPORTED,
+                    supporting_claim_ids=[],
+                    confidence=0.2,
+                )
+            ],
+            rejection_reason="Assertion not entailed by evidence.",
+        )
+
+
+@pytest.mark.asyncio
+async def test_no_weakened_grounding_requirements_during_retries(
+    sample_evidence_bundle: RetrievedEvidenceBundle,
+) -> None:
+    """3b. Verify grounding thresholds (minimum faithfulness, zero unsupported tolerance) are strictly preserved on retry."""
+    generator = GeneratorEmptyThenSpeculative()
+    validator = ValidatorRejectingSpeculativeOnRetry()
+    service = GroundedQAService(
+        generation_provider=generator,
+        validation_provider=validator,
+        default_config=GroundedGenerationConfig(
+            max_regeneration_attempts=2,
+            minimum_faithfulness_ratio=1.0,
+            max_unsupported_rate=0.0,
+            allow_partial_grounding=False,
+        ),
+    )
+
+    answer = await service.synthesize_and_validate(
+        evidence_bundle=sample_evidence_bundle,
+        query="Does buffalo milk cure fabric defects?",
+    )
+
+    assert generator.invocation_count == 2
+    assert answer.status == GroundedAnswerStatus.ABSTAINED
+    assert answer.validation_report.is_grounded is False
+    assert answer.validation_report.verdict == ValidationVerdict.ABSTAINED
+    assert answer.validation_report.unsupported_claim_rate == 1.0
+    assert answer.validation_report.faithfulness_ratio == 0.0
+    assert answer.validation_report.entailed_propositions == 0
+    assert answer.provenance.generation_attempts == 2

@@ -7,7 +7,7 @@
  * - Stores presentation tokens safely without exposing infrastructure or database credentials.
  */
 
-import { apiClient } from "./api";
+import { apiClient, KaivinaiAPIError } from "./api";
 import { TokenResponse, UserProfile, UserRole } from "./types";
 
 const ACCESS_TOKEN_KEY = "kaivinai_access_token";
@@ -155,15 +155,26 @@ class SessionManager {
       this.session.isAuthenticated = true;
       this.persistToStorage();
       this.notifyListeners();
-    } catch {
+    } catch (err) {
+      const isAuthFailure =
+        err instanceof KaivinaiAPIError && (err.status === 401 || err.status === 403);
+      if (!isAuthFailure) {
+        // Backend unreachable or transiently unavailable — preserve cached session
+        return this.getSession();
+      }
       const refreshToken = this.session.refreshToken;
       if (refreshToken) {
         try {
           const newTokens = await apiClient.auth.refresh({ refresh_token: refreshToken });
           const user = await apiClient.auth.getMe({ token: newTokens.access_token });
           this.setSession(newTokens, user);
-        } catch {
-          this.clearSession();
+        } catch (refreshErr) {
+          const isRefreshRejected =
+            refreshErr instanceof KaivinaiAPIError &&
+            (refreshErr.status === 401 || refreshErr.status === 403);
+          if (isRefreshRejected) {
+            this.clearSession();
+          }
         }
       } else {
         this.clearSession();

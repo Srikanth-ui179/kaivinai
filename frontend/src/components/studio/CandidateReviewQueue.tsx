@@ -26,6 +26,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
   const [historyClaimId, setHistoryClaimId] = useState<string | null>(null);
   const [historyEvents, setHistoryEvents] = useState<ReviewEventDetail[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   // Review feedback banner
   const [reviewSuccessMessage, setReviewSuccessMessage] = useState<string | null>(null);
@@ -65,6 +66,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
     setIsSubmittingReview(true);
     setError(null);
     setCorrelationId(null);
+    setReviewSuccessMessage(null);
     try {
       await apiClient.review.reviewClaim(candidate.id, {
         action: "APPROVE",
@@ -77,6 +79,8 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
       if (err instanceof KaivinaiAPIError) {
         setError(err.message);
         setCorrelationId(err.correlationId || null);
+      } else if (err instanceof Error) {
+        setError(err.message);
       } else {
         setError("Failed to approve candidate claim.");
       }
@@ -89,6 +93,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
     setIsSubmittingReview(true);
     setError(null);
     setCorrelationId(null);
+    setReviewSuccessMessage(null);
     try {
       await apiClient.review.reviewClaim(candidate.id, {
         action: "REJECT",
@@ -101,6 +106,8 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
       if (err instanceof KaivinaiAPIError) {
         setError(err.message);
         setCorrelationId(err.correlationId || null);
+      } else if (err instanceof Error) {
+        setError(err.message);
       } else {
         setError("Failed to reject candidate claim.");
       }
@@ -113,6 +120,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
     setIsSubmittingReview(true);
     setError(null);
     setCorrelationId(null);
+    setReviewSuccessMessage(null);
     try {
       await apiClient.review.reviewClaim(candidate.id, {
         action: "FLAG_FOR_ATTENTION",
@@ -125,6 +133,8 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
       if (err instanceof KaivinaiAPIError) {
         setError(err.message);
         setCorrelationId(err.correlationId || null);
+      } else if (err instanceof Error) {
+        setError(err.message);
       } else {
         setError("Failed to flag candidate claim.");
       }
@@ -139,6 +149,7 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
     setIsSubmittingReview(true);
     setError(null);
     setCorrelationId(null);
+    setReviewSuccessMessage(null);
     try {
       await apiClient.review.reviewClaim(correctingCandidateId, {
         action: "CORRECT",
@@ -153,6 +164,8 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
       if (err instanceof KaivinaiAPIError) {
         setError(err.message);
         setCorrelationId(err.correlationId || null);
+      } else if (err instanceof Error) {
+        setError(err.message);
       } else {
         setError("Failed to submit correction.");
       }
@@ -163,15 +176,19 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
 
   const viewHistory = async (claimId: string) => {
     setHistoryClaimId(claimId);
+    setHistoryEvents([]);
+    setHistoryError(null);
     setLoadingHistory(true);
     try {
       const response = await apiClient.review.getHistory(claimId);
       setHistoryEvents(Array.isArray(response) ? response : []);
     } catch (err) {
       if (err instanceof KaivinaiAPIError) {
-        setError(err.message);
+        setHistoryError(err.message);
+      } else if (err instanceof Error) {
+        setHistoryError(err.message);
       } else {
-        setError("Failed to fetch review history.");
+        setHistoryError("Failed to fetch review history.");
       }
     } finally {
       setLoadingHistory(false);
@@ -435,6 +452,10 @@ export function CandidateReviewQueue({ traditionId, onReviewCompleted }: Candida
         <div>
           {loadingHistory ? (
             <p style={{ textAlign: "center", padding: "1.5rem", color: "var(--text-secondary)" }}>Loading review events...</p>
+          ) : historyError ? (
+            <Alert variant="error" title="History Unavailable" style={{ marginBottom: "1rem" }}>
+              {historyError}
+            </Alert>
           ) : historyEvents.length === 0 ? (
             <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
               No review events recorded yet for this claim.

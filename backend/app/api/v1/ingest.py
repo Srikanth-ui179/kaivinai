@@ -51,7 +51,6 @@ from app.core.errors import (
     ValidationError,
 )
 from app.domain.base import utc_now
-from app.domain.consent import AccessScope, UsageRights
 from app.domain.identity import SecurityContext, UserRole
 from app.repositories.consent_repo import ConsentRepository
 from app.repositories.craft_repo import CraftRepository
@@ -281,13 +280,13 @@ async def direct_media_upload(
     ] = None,
 ) -> MediaAssetResponse:
     """Upload media binary directly into staging and promote to immutable master vault."""
-    # If artisan_id is omitted by caller, auto-resolve or provision caller's profile
+    # If artisan_id is omitted by caller, auto-resolve existing profile or allow only privileged roles to provision
     target_artisan_id = artisan_id
     if target_artisan_id is None:
         artisan_profile = await craft_repo.get_artisan_by_user_id(security_context.user_id)
         if artisan_profile is not None:
             target_artisan_id = artisan_profile.id
-        else:
+        elif security_context.role in (UserRole.ARTISAN, UserRole.CURATOR, UserRole.ADMIN):
             user_name = (
                 security_context.email.split("@")[0].replace(".", " ").title()
                 if security_context.email
@@ -300,22 +299,42 @@ async def direct_media_upload(
                 biography="Authenticated Kaivinai community contributor",
             )
             target_artisan_id = artisan_profile.id
-
-    # Consent deed resolution: auto-provision digital deed if none specified and none active
-    if consent_deed_id is None and artisan_id is None:
-        active_deeds = await consent_repo.list_active_deeds_for_artisan(target_artisan_id)
-        if active_deeds:
-            consent_deed_id = active_deeds[0].id
         else:
-            new_deed = await consent_repo.create_deed(
-                artisan_id=target_artisan_id,
-                access_scope=AccessScope.PUBLIC,
-                usage_rights=UsageRights.EDUCATIONAL_NON_COMMERCIAL,
-                allows_ai_processing=True,
-                allows_evaluation_use=True,
-                terms_text="Digital affirmative consent deed for heritage documentation and preservation",
+            raise AuthorizationError(
+                message="An artisan profile is required to upload media.",
+                code="ARTISAN_PROFILE_REQUIRED",
             )
-            consent_deed_id = new_deed.id
+
+    # Consent deed resolution: require explicit or existing active unrevoked deed (never auto-create)
+    if consent_deed_id is None:
+        active_deeds = await consent_repo.list_active_deeds_for_artisan(target_artisan_id)
+        unrevoked_deeds = [d for d in active_deeds if not d.is_revoked and d.revoked_at is None]
+        if not unrevoked_deeds:
+            raise AuthorizationError(
+                message=(
+                    f"Artisan '{target_artisan_id}' has no valid, unrevoked consent deed on file. "
+                    "A valid consent deed is required before media upload."
+                ),
+                code="CONSENT_DEED_REQUIRED",
+            )
+        consent_deed_id = unrevoked_deeds[0].id
+    else:
+        deed = await consent_repo.get_deed(consent_deed_id)
+        if deed is None:
+            raise NotFoundError(
+                message=f"Consent deed '{consent_deed_id}' not found.",
+                code="CONSENT_DEED_NOT_FOUND",
+            )
+        if deed.artisan_id != target_artisan_id:
+            raise AuthorizationError(
+                message="Supplied consent deed does not belong to the contributing artisan.",
+                code="UNAUTHORIZED_CONSENT_DEED",
+            )
+        if deed.is_revoked or deed.revoked_at is not None:
+            raise AuthorizationError(
+                message="Supplied consent deed has been revoked.",
+                code="CONSENT_REVOKED",
+            )
 
     # Read bounded streaming chunks to avoid memory exhaustion from unbounded streams
     chunks: list[bytes] = []
@@ -328,7 +347,7 @@ async def direct_media_upload(
         total_bytes += len(chunk)
         if total_bytes > MAX_UPLOAD_SIZE_BYTES:
             raise ValidationError(
-                message=f"Uploaded media exceeds maximum permitted size of {MAX_UPLOAD_SIZE_BYTES} bytes.",
+                message=f"Uploaded media exceeds maximum permitted size of 50 MB ({MAX_UPLOAD_SIZE_BYTES} bytes).",
                 code="FILE_TOO_LARGE",
             )
         chunks.append(chunk)

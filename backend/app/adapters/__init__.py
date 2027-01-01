@@ -52,7 +52,10 @@ from app.adapters.storage import (
 from app.adapters.stt import MockSpeechToTextAdapter
 from app.adapters.translation import MockTranslationAdapter
 from app.adapters.transliteration import MockTransliterationAdapter
-from app.adapters.validation import MockGroundingValidatorAdapter
+from app.adapters.validation import (
+    DeterministicGroundingValidatorAdapter,
+    MockGroundingValidatorAdapter,
+)
 
 __all__ = [
     # Stage 11 Storage
@@ -96,6 +99,7 @@ __all__ = [
     "GenerationDraft",
     # Stage 13 Capability 6: Grounding Validator
     "GroundingValidatorProvider",
+    "DeterministicGroundingValidatorAdapter",
     "MockGroundingValidatorAdapter",
     "EntailmentStatus",
     "ValidationVerdict",

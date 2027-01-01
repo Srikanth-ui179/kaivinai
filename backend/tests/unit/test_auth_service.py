@@ -537,7 +537,7 @@ def test_google_auth_exchange_success(auth_client: Any) -> None:
     assert data["token_type"].lower() == "bearer"
 
     payload = decode_jwt_token(data["access_token"])
-    assert payload["role"] in ("ARTISAN", "LEARNER")
+    assert payload["role"] == "LEARNER"
     assert "google_auth_code" in payload["email"]
 
 

@@ -17,7 +17,8 @@ from typing import Any, TypeVar
 
 from celery import Task
 
-from app.adapters.embeddings.mock import MockEmbeddingAdapter
+from app.adapters.embeddings import GeminiEmbeddingAdapter, MockEmbeddingAdapter
+from app.core.config import get_settings
 from app.db.session import get_session_factory
 from app.domain.embeddings import IndexingStatus
 from app.repositories.audit_repo import AuditRepository
@@ -68,8 +69,19 @@ async def execute_claim_embedding_sync(
         evidence_repo = EvidenceRepository(session)
         audit_repo = AuditRepository(session)
 
-        # Use deterministic mock adapter by default; production capability routing configured via adapters
-        provider = MockEmbeddingAdapter(dimension=1024)
+        settings = get_settings()
+        provider = (
+            GeminiEmbeddingAdapter(
+                api_key=settings.effective_gemini_api_key,
+                model_id=settings.GEMINI_EMBEDDING_MODEL,
+                dimension=settings.EMBEDDING_DIMENSION,
+            )
+            if settings.EMBEDDING_PROVIDER == "gemini"
+            else MockEmbeddingAdapter(
+                dimension=settings.EMBEDDING_DIMENSION,
+                model_id=f"mock-embedding-{settings.EMBEDDING_DIMENSION}-v1",
+            )
+        )
 
         service = EmbeddingService(
             embedding_repo=embedding_repo,
@@ -78,6 +90,11 @@ async def execute_claim_embedding_sync(
             evidence_repo=evidence_repo,
             embedding_provider=provider,
             audit_repo=audit_repo,
+            default_model_name=provider.model_id,
+            default_dimension=settings.EMBEDDING_DIMENSION,
+            default_provider="google-gemini"
+            if settings.EMBEDDING_PROVIDER == "gemini"
+            else "mock-internal",
         )
 
         result = await service.sync_claim_embedding(claim_id=claim_id, model_name=model_name)

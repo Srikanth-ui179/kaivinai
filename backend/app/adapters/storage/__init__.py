@@ -27,6 +27,7 @@ from app.adapters.storage.s3 import (
     build_staging_key,
     build_vault_key,
 )
+from app.adapters.storage.supabase import SupabaseStorageAdapter
 
 __all__ = [
     "DERIVATIVES_PREFIX",
@@ -43,6 +44,7 @@ __all__ = [
     "StorageIntegrityError",
     "StorageObject",
     "StorageObjectMetadata",
+    "SupabaseStorageAdapter",
     "VAULT_PREFIX",
     "build_derivative_key",
     "build_staging_key",

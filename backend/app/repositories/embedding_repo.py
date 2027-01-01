@@ -120,9 +120,9 @@ class EmbeddingRepository:
         stmt = select(EmbeddingModelORM).where(EmbeddingModelORM.is_active == True)  # noqa: E712
         if dimension is not None:
             stmt = stmt.where(EmbeddingModelORM.dimension == dimension)
-        stmt = stmt.order_by(EmbeddingModelORM.created_at.asc())
+        stmt = stmt.order_by(EmbeddingModelORM.created_at.desc())
         result = await self._session.execute(stmt)
-        orm = result.scalar_one_or_none()
+        orm = result.scalars().first()
         return _to_domain_model(orm) if orm else None
 
     async def upsert_claim_embedding(

@@ -89,6 +89,14 @@ from app.domain.identity import (
     User,
     UserRole,
 )
+from app.domain.lessons import (
+    Lesson,
+    LessonDifficulty,
+    LessonManual,
+    LessonManualChunk,
+    LessonStatus,
+    ManualStatus,
+)
 from app.domain.multilingual import (
     DisplayPolicy,
     FidelityViolationError,
@@ -233,4 +241,11 @@ __all__ = [
     "ModalityEntailmentStatus",
     "ModalityType",
     "PropositionEntailmentStatus",
+    # Lessons & Manuals
+    "Lesson",
+    "LessonDifficulty",
+    "LessonManual",
+    "LessonManualChunk",
+    "LessonStatus",
+    "ManualStatus",
 ]

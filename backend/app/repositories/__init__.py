@@ -10,6 +10,7 @@ from app.repositories.consent_repo import ConsentRepository
 from app.repositories.craft_repo import CraftRepository
 from app.repositories.embedding_repo import EmbeddingRepository
 from app.repositories.evidence_repo import EvidenceRepository
+from app.repositories.lesson_repo import LessonRepository
 from app.repositories.user_repo import UserRepository
 
 __all__ = [
@@ -19,5 +20,6 @@ __all__ = [
     "CraftRepository",
     "EmbeddingRepository",
     "EvidenceRepository",
+    "LessonRepository",
     "UserRepository",
 ]

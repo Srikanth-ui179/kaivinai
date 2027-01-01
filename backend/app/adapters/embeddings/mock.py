@@ -32,14 +32,58 @@ class MockEmbeddingAdapter:
         self.provider_id = provider_id
 
     def _generate_vector(self, text: str) -> list[float]:
-        """Generate a deterministic, unit-normalized float32 vector for a string."""
-        # Seed pseudo-random generator deterministically with text digest
-        text_hash = hashlib.sha256(text.encode("utf-8")).digest()
-        seed = int.from_bytes(text_hash[:8], byteorder="big")
-        rng = random.Random(seed)
+        """Generate a deterministic, unit-normalized float32 vector for a string.
 
-        # Generate Gaussian-like samples and normalize
-        raw = [rng.gauss(0.0, 1.0) for _ in range(self.dimension)]
+        Uses deterministic pseudo-random Gaussian projections per content token so that
+        documents sharing vocabulary yield positive cosine similarity, enabling realistic
+        local retrieval, citation binding, and fail-safe domain abstentions without external AI APIs.
+        """
+        import re
+
+        stop_words = {
+            "what",
+            "is",
+            "the",
+            "of",
+            "and",
+            "in",
+            "to",
+            "for",
+            "with",
+            "this",
+            "are",
+            "a",
+            "an",
+            "on",
+            "at",
+            "by",
+            "from",
+            "it",
+            "as",
+            "be",
+        }
+        tokens = [
+            t.lower()
+            for t in re.findall(r"[a-zA-Z0-9]+", text)
+            if len(t) > 2 and t.lower() not in stop_words
+        ]
+
+        raw = [0.0] * self.dimension
+
+        if tokens:
+            for tok in tokens:
+                tok_hash = hashlib.sha256(tok.encode("utf-8")).digest()
+                tok_seed = int.from_bytes(tok_hash[:8], byteorder="big")
+                tok_rng = random.Random(tok_seed)
+                for i in range(self.dimension):
+                    raw[i] += tok_rng.gauss(0.0, 1.0)
+        else:
+            text_hash = hashlib.sha256(text.strip().lower().encode("utf-8")).digest()
+            seed = int.from_bytes(text_hash[:8], byteorder="big")
+            rng = random.Random(seed)
+            for i in range(self.dimension):
+                raw[i] += rng.gauss(0.0, 1.0)
+
         norm = math.sqrt(sum(x * x for x in raw))
         if norm == 0.0:
             return [1.0 / math.sqrt(self.dimension)] * self.dimension

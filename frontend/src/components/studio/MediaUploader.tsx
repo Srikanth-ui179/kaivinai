@@ -1,12 +1,42 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { apiClient, KaivinaiAPIError } from "../../lib/api";
 import { DirectUploadResponse, IngestionJobResponse } from "../../lib/types";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Select } from "../ui";
 
+function formatUploadError(err: KaivinaiAPIError): string {
+  switch (err.code) {
+    case "CONSENT_DEED_REQUIRED":
+      return "A verified Consent Deed UUID is required before uploading media. Please enter an active Consent Deed Reference ID above, or contact a curator during workshop onboarding to register your deed.";
+    case "CONSENT_DEED_NOT_FOUND":
+      return `${err.message} Verify that the Consent Deed Reference ID UUID is registered and active.`;
+    case "CONSENT_REVOKED":
+      return "The supplied Consent Deed has been revoked and cannot be used for new uploads. Please provide a valid, active Consent Deed Reference ID.";
+    case "UNAUTHORIZED_CONSENT_DEED":
+      return "The supplied Consent Deed does not belong to this contributing artisan account. Verify your Artisan ID and Consent Deed Reference ID.";
+    case "CONSENT_USAGE_RESTRICTION":
+      return "The linked Consent Deed does not permit automated AI extraction processing. A curator must verify a deed authorizing AI processing before dispatching the pipeline.";
+    case "MEDIA_OWNERSHIP_VIOLATION":
+      return "You can only dispatch extraction pipelines for media assets owned by your artisan account.";
+    case "UNAUTHORIZED_ARTISAN":
+    case "FORBIDDEN":
+    case "INSUFFICIENT_PERMISSIONS":
+      return "Your account does not have Artisan or Curator contributor permissions for this action. New Google accounts default to Learner access.";
+    default:
+      if (err.status === 401) {
+        return "Your session has expired or is missing. Please sign in again via Artisan Portal before uploading.";
+      }
+      if (err.status === 403) {
+        return err.message || "Permission denied. An Artisan or Curator role and valid Consent Deed are required to upload media.";
+      }
+      return err.message;
+  }
+}
+
 export interface MediaUploaderProps {
   currentArtisanId?: string;
+  selectedConsentDeedId?: string;
   onAssetRegistered?: (asset: DirectUploadResponse) => void;
 }
 
@@ -26,17 +56,22 @@ const ALLOWED_MIME_TYPES = [
   "audio/mp3",
   "image/jpeg",
   "image/png",
+  "application/pdf",
 ];
 
-const MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024; // 500MB
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB (Supabase Free limit)
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUploaderProps) {
+export function MediaUploader({
+  currentArtisanId,
+  selectedConsentDeedId,
+  onAssetRegistered,
+}: MediaUploaderProps) {
   const [file, setFile] = useState<File | null>(null);
   const [artisanId, setArtisanId] = useState(currentArtisanId || "");
   const [traditionId, setTraditionId] = useState(TRADITION_OPTIONS[0].value);
-  const [consentDeedId, setConsentDeedId] = useState("");
+  const [consentDeedId, setConsentDeedId] = useState(selectedConsentDeedId || "");
   const [consentConfirmed, setConsentConfirmed] = useState(false);
 
   const [isUploading, setIsUploading] = useState(false);
@@ -48,16 +83,37 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
 
   const [error, setError] = useState<string | null>(null);
   const [correlationId, setCorrelationId] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (pollTimerRef.current) {
+        clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Sync artisanId when currentArtisanId prop updates from session
-  React.useEffect(() => {
+  useEffect(() => {
     if (currentArtisanId) {
       setArtisanId(currentArtisanId);
     }
   }, [currentArtisanId]);
 
+  // Sync consentDeedId when selected via ConsentDeedManager
+  useEffect(() => {
+    if (selectedConsentDeedId) {
+      setConsentDeedId(selectedConsentDeedId);
+    }
+  }, [selectedConsentDeedId]);
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
+    setCorrelationId(null);
     if (!e.target.files || e.target.files.length === 0) {
       setFile(null);
       return;
@@ -65,7 +121,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
 
     const selected = e.target.files[0];
     if (selected.size > MAX_FILE_SIZE_BYTES) {
-      setError(`File size (${(selected.size / (1024 * 1024)).toFixed(1)}MB) exceeds maximum limit of 500MB.`);
+      setError(`File size (${(selected.size / (1024 * 1024)).toFixed(1)}MB) exceeds maximum limit of 50MB.`);
       setFile(null);
       return;
     }
@@ -138,7 +194,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
     } catch (err) {
       setUploadProgress(null);
       if (err instanceof KaivinaiAPIError) {
-        setError(err.message);
+        setError(formatUploadError(err));
         setCorrelationId(err.correlationId || null);
       } else if (err instanceof Error) {
         setError(err.message);
@@ -155,6 +211,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
 
     setIsDispatching(true);
     setError(null);
+    setCorrelationId(null);
     try {
       const mediaAssetId = registeredAsset.media_asset_id || registeredAsset.asset_id || "";
       const job = await apiClient.ingest.dispatch({
@@ -168,7 +225,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
       pollJobStatus(job.job_id);
     } catch (err) {
       if (err instanceof KaivinaiAPIError) {
-        setError(err.message);
+        setError(formatUploadError(err));
         setCorrelationId(err.correlationId || null);
       } else if (err instanceof Error) {
         setError(err.message);
@@ -181,12 +238,16 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
   };
 
   const pollJobStatus = async (jobId: string) => {
+    if (!isMountedRef.current) return;
     try {
       const res = await apiClient.jobs.getJobStatus(jobId);
+      if (!isMountedRef.current) return;
       setJobStatus(res.status);
 
       if (res.status === "PENDING" || res.status === "IN_PROGRESS") {
-        setTimeout(() => pollJobStatus(jobId), 2500);
+        pollTimerRef.current = setTimeout(() => {
+          void pollJobStatus(jobId);
+        }, 2500);
       }
     } catch {
       // In testing environments or offline, keep current status
@@ -260,7 +321,7 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
                     aria-required="true"
                   />
                   <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.5rem", display: "block" }}>
-                    Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG (Max 500 MB).
+                    Supported formats: MP4, WebM, MP3, WAV, JPEG, PNG (Max 50 MB).
                   </span>
                   {file && (
                     <div
@@ -309,11 +370,11 @@ export function MediaUploader({ currentArtisanId, onAssetRegistered }: MediaUplo
                 />
 
                 <Input
-                  label="Consent Deed Reference ID (Optional)"
+                  label="Consent Deed Reference ID (UUID)"
                   id="consent-deed-id-input"
                   value={consentDeedId}
                   onChange={(e) => setConsentDeedId(e.target.value)}
-                  placeholder="Optional registered Consent Deed UUID..."
+                  placeholder="Active registered Consent Deed UUID..."
                   disabled={isUploading}
                 />
               </div>
